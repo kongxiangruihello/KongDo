@@ -15,7 +15,7 @@ struct FocusRoom:View {
     @ObservedObject var store:Store
     @State private var page=0
     @State private var kind=ClockKind.tomato
-    @State private var immersive=false
+    @Binding var immersive:Bool
     @State private var confirm=false
     @AppStorage("focusWork") private var work=25
     @AppStorage("focusCountdown") private var countdown=45
@@ -67,7 +67,7 @@ struct FocusRoom:View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for:NSWindow.didExitFullScreenNotification)){note in
-            if let window=note.object as? NSWindow,window.title.contains("专注"){immersive=false}
+            if let window=note.object as? NSWindow,window.title.contains("KongDo"){immersive=false}
         }
         .alert("放弃本次计时？",isPresented:$confirm){
             Button("取消",role:.cancel){}

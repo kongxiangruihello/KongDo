@@ -1,5 +1,5 @@
 set -euo pipefail
-version=1.5.0
+version=1.6.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -45,7 +45,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>6</string>
+<key>CFBundleVersion</key><string>7</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -64,8 +64,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v1.4.0/KongDo-1.4.0.dmg -o "$qa/previous.dmg"
-echo "d8b92e6bd51e9af7a79e66f9de7369655496f95e98e5302f95af5d50762e7914  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v1.5.0/KongDo-1.5.0.dmg -o "$qa/previous.dmg"
+echo "e8f53b30aad09d4951b8904f0f335250c8c78dc28a6613c10761a7bd891d9c75  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -83,7 +83,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='1.4.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='1.5.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

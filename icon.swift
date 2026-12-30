@@ -1,37 +1,32 @@
 import AppKit
-let image = NSImage(size:NSSize(width:1024,height:1024))
-image.lockFocus()
-func panel(_ x:Int,_ y:Int,_ w:Int,_ h:Int,_ r:Int,_ a:Int,_ b:Int) {
-    func color(_ rgb:Int)->NSColor {
-        NSColor(srgbRed:CGFloat(rgb>>16)/255,green:CGFloat((rgb>>8)&255)/255,blue:CGFloat(rgb&255)/255,alpha:1)
-    }
-    let shape = NSBezierPath(roundedRect:NSRect(x:CGFloat(x),y:CGFloat(y),width:CGFloat(w),height:CGFloat(h)),xRadius:CGFloat(r),yRadius:CGFloat(r))
-    NSGraphicsContext.saveGraphicsState()
-    let shadow=NSShadow()
-    shadow.shadowBlurRadius=20
-    shadow.shadowOffset=NSSize(width:0,height:-12)
-    shadow.shadowColor=NSColor.black.withAlphaComponent(0.26)
-    shadow.set()
-    color(b).setFill()
-    shape.fill()
-    NSGraphicsContext.restoreGraphicsState()
-    NSGradient(starting:color(a),ending:color(b))!.draw(in:shape,angle:-65)
-}
-panel(100,100,824,824,186,0x42edcf,0x005469)
-panel(249,219,526,580,88,0xffffff,0xc9eff0)
-panel(331,642,337,39,19,0x83cecf,0x5297ac)
-panel(331,551,196,39,19,0x83cecf,0x5297ac)
-let tick=NSBezierPath()
-tick.move(to:NSPoint(x:383,y:415))
-tick.line(to:NSPoint(x:516,y:292))
-tick.line(to:NSPoint(x:796,y:572))
-tick.lineWidth=91
-tick.lineCapStyle = .round
-tick.lineJoinStyle = .round
-NSColor(srgbRed:0.01,green:0.43,blue:0.46,alpha:1).setStroke()
-tick.stroke()
-tick.transform(using:AffineTransform(translationByX:0,byY:15))
-NSColor(srgbRed:0,green:0.76,blue:0.62,alpha:1).setStroke()
-tick.stroke()
-image.unlockFocus()
-try NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"icon.png"))
+let source=NSImage(contentsOfFile:"KongDo.webp")!
+let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1024,pixelsHigh:1024,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+let context=NSGraphicsContext(bitmapImageRep:bitmap)!
+NSGraphicsContext.saveGraphicsState()
+NSGraphicsContext.current=context
+context.imageInterpolation = .high
+let cg=context.cgContext
+let shape=CGMutablePath()
+shape.move(to:CGPoint(x:330,y:100))
+shape.addLine(to:CGPoint(x:694,y:100))
+shape.addCurve(to:CGPoint(x:924,y:330),control1:CGPoint(x:849,y:100),control2:CGPoint(x:924,y:175))
+shape.addLine(to:CGPoint(x:924,y:694))
+shape.addCurve(to:CGPoint(x:694,y:924),control1:CGPoint(x:924,y:849),control2:CGPoint(x:849,y:924))
+shape.addLine(to:CGPoint(x:330,y:924))
+shape.addCurve(to:CGPoint(x:100,y:694),control1:CGPoint(x:175,y:924),control2:CGPoint(x:100,y:849))
+shape.addLine(to:CGPoint(x:100,y:330))
+shape.addCurve(to:CGPoint(x:330,y:100),control1:CGPoint(x:100,y:175),control2:CGPoint(x:175,y:100))
+shape.closeSubpath()
+cg.saveGState()
+cg.setShadow(offset:CGSize(width:0,height:-12),blur:21,color:NSColor.black.withAlphaComponent(0.26).cgColor)
+cg.addPath(shape)
+cg.setFillColor(NSColor.systemTeal.cgColor)
+cg.fillPath()
+cg.restoreGState()
+cg.addPath(shape)
+cg.clip()
+source.draw(in:NSRect(x:100,y:100,width:824,height:824),from:NSRect(x:168,y:168,width:688,height:688),operation:.copy,fraction:1)
+context.flushGraphics()
+NSGraphicsContext.restoreGraphicsState()
+precondition(bitmap.colorAt(x:0,y:0)!.alphaComponent==0 && bitmap.colorAt(x:512,y:512)!.alphaComponent>0.99)
+try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"icon.png"))

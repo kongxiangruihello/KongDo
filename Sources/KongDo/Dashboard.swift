@@ -1,0 +1,175 @@
+import SwiftUI
+
+struct Dashboard:View {
+    @ObservedObject var store:Store
+    @State private var now=Date()
+    @State private var editing:Todo?
+    @AppStorage("showSchedule") private var schedule=true
+    @AppStorage("showFocus") private var focus=true
+    @AppStorage("showHabits") private var habits=true
+    @AppStorage("showOverdue") private var overdue=true
+    @AppStorage("showToday") private var today=true
+    @AppStorage("showDone") private var showDone=false
+    private var left:Bool {today || schedule}
+    private var right:Bool {habits || overdue || focus}
+    var body:some View {
+        let plan=TodayPlan(store.data,now:now)
+        return ScrollView {
+            VStack(spacing:18){
+                banner(plan)
+                HStack(alignment:.top,spacing:18){
+                    if left {
+                        VStack(spacing:16){
+                            if today {tasksPanel(plan)}
+                            if schedule {timePanel(plan)}
+                        }.frame(maxWidth:.infinity)
+                    }
+                    if right {
+                        VStack(spacing:16){
+                            if focus {focusPanel(plan)}
+                            if habits {habitPanel(plan)}
+                            if overdue {latePanel(plan)}
+                        }.frame(width:left ? 340:nil).frame(maxWidth:left ? nil:.infinity)
+                    }
+                }
+                if !left && !right {Button("恢复首页内容"){reset()}}
+            }.padding(24).frame(maxWidth:1320).frame(maxWidth:.infinity)
+        }.background(Color(nsColor:.underPageBackgroundColor).opacity(0.5))
+        .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
+        .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
+    }
+    private func reset(){today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
+    private func banner(_ plan:TodayPlan)->some View {
+        HStack(spacing:24){
+            ZStack{
+                Circle().stroke(.white.opacity(0.17),lineWidth:9)
+                Circle().trim(from:0,to:CGFloat(plan.ratio)).stroke(Color(red:1,green:0.73,blue:0.49),style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
+                Text("\(Int(plan.ratio*100))%").font(.system(size:24,weight:.medium,design:.rounded))
+            }.frame(width:95,height:95)
+            VStack(alignment:.leading,spacing:10){
+                Text(now.formatted(.dateTime.year().month().day().weekday())+"   ·   "+Civil.label(now)).font(.callout).opacity(0.86)
+                Text("今日概览").font(.system(size:30,weight:.semibold,design:.serif))
+                Text(plan.due.isEmpty ? "今天还没有到期任务":"今日到期 \(plan.due.count) 项，已完成 \(plan.complete) 项").font(.body)
+            }
+            Spacer()
+            VStack(alignment:.trailing,spacing:22){
+                Menu{
+                    Toggle("今日任务",isOn:$today)
+                    Toggle("显示已完成任务",isOn:$showDone)
+                    Toggle("时间轴",isOn:$schedule)
+                    Toggle("专注",isOn:$focus)
+                    Toggle("习惯",isOn:$habits)
+                    Toggle("逾期任务",isOn:$overdue)
+                    Divider()
+                    Button("恢复默认"){reset()}
+                }label:{Label("自定义首页",systemImage:"slider.horizontal.3")}.menuStyle(.borderlessButton).fixedSize()
+                Button{
+                    store.listFilter="today";store.listSearch="";store.listSelection=nil
+                    store.taskAction="new";store.module = .tasks
+                }label:{Label("添加今日任务",systemImage:"plus").padding(.horizontal,14).padding(.vertical,9).background(.white.opacity(0.15),in:Capsule())}.buttonStyle(.plain)
+            }
+        }.padding(.horizontal,30).padding(.vertical,23).foregroundStyle(.white)
+        .background(LinearGradient(colors:[Color(red:0.025,green:0.26,blue:0.28),Color(red:0.02,green:0.49,blue:0.45)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:20))
+    }
+    private func panel<Content:View>(_ name:String,_ icon:String,_ color:Color,_ action:@escaping ()->Void,@ViewBuilder rows:()->Content)->some View {
+        VStack(alignment:.leading,spacing:14){
+            Button(action:action){
+                HStack{
+                    Image(systemName:icon).foregroundStyle(color).frame(width:30,height:30).background(color.opacity(0.1),in:RoundedRectangle(cornerRadius:9))
+                    Text(name).font(.title3.bold())
+                    Spacer()
+                    Image(systemName:"chevron.right").foregroundStyle(.secondary).font(.caption)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            rows()
+        }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
+        .background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:16))
+        .overlay(RoundedRectangle(cornerRadius:16).stroke(Color.secondary.opacity(0.12)))
+    }
+    private func list(_ filter:String){
+        store.listFilter=filter;store.listSearch="";store.listSelection=nil;store.module = .tasks
+    }
+    private func taskRow(_ t:Todo)->some View {
+        HStack(spacing:10){
+            Button{store.data.setCompleted([t.id],t.completed==nil)}label:{
+                Image(systemName:t.completed==nil ? "circle":"checkmark.circle.fill").font(.title3).foregroundStyle([Color.red,.orange,.blue,.teal][t.priority-1])
+            }.buttonStyle(.plain).help("切换完成状态")
+            Button{editing=t}label:{
+                Text(t.title).lineLimit(2).strikethrough(t.completed != nil).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            if let due=t.due {
+                if due<Civil.cal.startOfDay(for:now) {Text(due.formatted(.dateTime.month().day())).font(.caption).foregroundStyle(.orange)}
+                else if t.timed {Text(due.formatted(date:.omitted,time:.shortened)).monospacedDigit().foregroundStyle(.secondary)}
+            }
+        }
+    }
+    private func tasksPanel(_ plan:TodayPlan)->some View {
+        let tasks=plan.due.filter{showDone || $0.completed==nil}
+        return panel("今日任务","checklist",.teal,{list("today")}){
+            if tasks.isEmpty {Text(plan.due.isEmpty ? "点击右上角添加第一项任务。":"今天到期的任务已全部完成。").foregroundStyle(.secondary)}
+            ForEach(Array(tasks.prefix(6))){t in taskRow(t)}
+            if tasks.count>6 {Button("查看其余 \(tasks.count-6) 项"){list("today")}.buttonStyle(.borderless)}
+        }
+    }
+    private func latePanel(_ plan:TodayPlan)->some View {
+        panel("已逾期 · \(plan.overdue.count)","clock.badge.exclamationmark",.orange,{list("late")}){
+            if plan.overdue.isEmpty {Text("没有逾期任务").foregroundStyle(.secondary)}
+            ForEach(Array(plan.overdue.prefix(4))){t in taskRow(t)}
+        }
+    }
+    private func timePanel(_ plan:TodayPlan)->some View {
+        panel("今日时间轴","calendar",.indigo,{store.module = .calendar}){
+            if plan.timeline.isEmpty {Text("在日历中安排有具体时间的任务。").foregroundStyle(.secondary)}
+            ForEach(plan.timeline){t in
+                Button{store.calendarTarget=t.id;store.module = .calendar}label:{
+                    HStack(spacing:14){
+                        VStack(alignment:.trailing,spacing:4){
+                            Text((t.blockStart ?? now).formatted(date:.omitted,time:.shortened))
+                            Text((t.due ?? now).formatted(date:.omitted,time:.shortened)).foregroundStyle(.secondary)
+                        }.font(.caption.monospacedDigit()).frame(width:74,alignment:.trailing)
+                        Capsule().fill(Color.indigo.opacity(0.65)).frame(width:4,height:36)
+                        Text(t.title).lineLimit(2)
+                        Spacer()
+                        if plan.timeline.contains(where:{t.overlaps($0)}){Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)}
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }
+    }
+    private func focusPanel(_ plan:TodayPlan)->some View {
+        panel("今日专注","timer",.teal,{store.module = .focus}){
+            Text(clockText(plan.focus)).font(.system(size:32,weight:.medium,design:.rounded)).monospacedDigit()
+            if let run=store.book.active {
+                TimelineView(.periodic(from:.now,by:1)){ctx in
+                    Text((run.since==nil ? "暂停 · ":"")+run.title+"  "+run.display(ctx.date)).lineLimit(1).foregroundStyle(.teal)
+                }
+            } else {Text("已记录时长 · 不含休息").font(.caption).foregroundStyle(.secondary)}
+        }
+    }
+    private func habitPanel(_ plan:TodayPlan)->some View {
+        panel("今日习惯","leaf",.green,{store.module = .habits}){
+            if plan.habits.isEmpty {Text("今天没有安排习惯。").foregroundStyle(.secondary)}
+            ForEach(plan.habits,id:\.habit.id){stat in
+                let h=stat.habit
+                let amount=stat.total(stat.today)
+                HStack{
+                    VStack(alignment:.leading,spacing:5){
+                        Text(h.name).lineLimit(1)
+                        Text("\(h.rhythm.rawValue) · \(amount) / \(h.target) \(h.unit)").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if amount>=h.target {Image(systemName:"checkmark.circle.fill").foregroundStyle(.teal)}
+                    else if h.byFocus {
+                        Button("专注"){if store.book.active==nil {store.focusRequest=h.id};store.module = .focus}
+                    } else {
+                        Button("＋1"){
+                            if let i=store.data.habits?.firstIndex(where:{$0.id==h.id}){
+                                store.data.habits?[i].log((h.manual[Habit.key(stat.today)] ?? 0)+1,on:stat.today)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

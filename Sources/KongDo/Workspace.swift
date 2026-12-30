@@ -1,0 +1,116 @@
+import SwiftUI
+
+enum Module:String,CaseIterable,Identifiable {
+    case overview="首页",tasks="清单",calendar="日历",matrix="四象限",board="看板",focus="专注",habits="习惯"
+    var id:String {rawValue}
+    var symbol:String {
+        switch self {
+        case .overview:return "house"
+        case .tasks:return "checklist"
+        case .calendar:return "calendar"
+        case .matrix:return "square.grid.2x2"
+        case .board:return "rectangle.split.3x1"
+        case .focus:return "timer"
+        case .habits:return "leaf"
+        }
+    }
+}
+struct Workspace:View {
+    @ObservedObject var store:Store
+    @AppStorage("appearance") var appearance=0
+    @AppStorage("compactRail") var compact=false
+    @State private var hover:Module?
+    var body:some View {
+        HStack(spacing:0){
+            if !store.immersive {
+                VStack(spacing:6){
+                    Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:52,height:52).padding(.bottom,6)
+                    ForEach(Module.allCases){m in
+                        let selected=store.module==m
+                        Button{store.module=m}label:{
+                            VStack(spacing:5){
+                                Image(systemName:m.symbol).font(.system(size:19,weight:selected ? .semibold:.regular))
+                                if !compact {Text(m.rawValue).font(.system(size:12,weight:selected ? .semibold:.regular))}
+                            }.frame(width:compact ? 42:62,height:compact ? 42:57)
+                            .foregroundStyle(selected ? Color.white:Color.primary)
+                            .background(selected ? Color(red:0.02,green:0.48,blue:0.45):hover==m ? Color.secondary.opacity(0.11):.clear,in:RoundedRectangle(cornerRadius:13))
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain).help(m.rawValue).accessibilityLabel(m.rawValue)
+                        .onHover{inside in hover=inside ? m:nil}
+                    }
+                    Spacer(minLength:4)
+                    Button{compact.toggle()}label:{Image(systemName:compact ? "chevron.right":"chevron.left")}.help("切换精简导航")
+                    SettingsLink{Image(systemName:"gearshape").font(.title3)}.help("设置").padding(.vertical,10)
+                }.buttonStyle(.plain).padding(.vertical,10).frame(width:compact ? 58:82).background(.regularMaterial)
+                Divider()
+            }
+            content.frame(maxWidth:.infinity,maxHeight:.infinity)
+        }.frame(minWidth:compact ? 1070:1094,minHeight:680)
+        .tint(.teal)
+        .preferredColorScheme(store.immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
+        .navigationTitle("KongDo · "+store.module.rawValue)
+        .toolbar {
+            if !store.immersive {
+                ToolbarItemGroup {
+                    Button("新增任务",systemImage:"plus"){store.taskAction="new";store.module = .tasks}.keyboardShortcut("n")
+                    Button("搜索",systemImage:"magnifyingglass"){store.taskAction="search";store.module = .tasks}.keyboardShortcut("f")
+                    Button("检查更新",systemImage:"arrow.down.circle"){AppUpdateWindow.shared.show()}
+                }
+            }
+        }
+        .onChange(of:store.module){if store.module != .focus {store.immersive=false}}
+        .alert("KongDo",isPresented:Binding(get:{store.message != nil},set:{if !$0{store.message=nil}})){
+            Button("好"){}
+        } message:{Text(store.message ?? "")}
+        .disabled(store.database==nil)
+    }
+    @ViewBuilder var content:some View {
+        switch store.module {
+        case .overview:Dashboard(store:store)
+        case .tasks:Home(store:store,filter:$store.listFilter,search:$store.listSearch,draft:$store.listDraft,selection:$store.listSelection)
+        case .calendar:Planner(store:store)
+        case .matrix:Board(store:store,matrix:true)
+        case .board:Board(store:store,matrix:false)
+        case .focus:FocusRoom(store:store,immersive:$store.immersive)
+        case .habits:Habits(store:store)
+        }
+    }
+}
+struct TodayPlan {
+    let due:[Todo]
+    let overdue:[Todo]
+    let timeline:[Todo]
+    let complete:Int
+    let focus:Int
+    let habits:[HabitStats]
+    var ratio:Double {Double(complete)/Double(max(1,due.count))}
+    init(_ data:Archive,now:Date) {
+        let c=Civil.cal
+        let day=c.startOfDay(for:now)
+        let live=data.items.filter{!$0.trashed}
+        due=live.filter{$0.due.map{c.isDate($0,inSameDayAs:now)} ?? false}.sorted{a,b in
+            if (a.completed==nil) != (b.completed==nil) {return a.completed==nil}
+            if a.priority != b.priority {return a.priority<b.priority}
+            return (a.due ?? now)<(b.due ?? now)
+        }
+        complete=due.filter{$0.completed != nil}.count
+        overdue=live.filter{$0.completed==nil && ($0.due ?? now)<day}.sorted{($0.due ?? now)<($1.due ?? now)}
+        timeline=live.filter{$0.timed && $0.occurs(day)}.sorted{($0.blockStart ?? now)<($1.blockStart ?? now)}
+        let book=data.focus ?? FocusBook()
+        focus=Int(book.daily()[day] ?? 0)
+        habits=(data.habits ?? []).filter{!$0.archived && $0.scheduled(day)}.map{HabitStats($0,book.history,now:now)}
+    }
+}
+func checkDashboard(){
+    let now=Date()
+    let day=Civil.cal.startOfDay(for:now)
+    var scheduled=Todo(title:"备课",due:day)
+    scheduled.schedule(day.addingTimeInterval(3600),minutes:45)
+    let done=Todo(title:"阅读",due:day,completed:now)
+    let old=Todo(title:"昨天",due:Civil.plus(day,-1))
+    let deleted=Todo(title:"删除",due:now,trashed:true)
+    let plan=TodayPlan(Archive(items:[old,scheduled,done,deleted],habits:[Habit(name:"读书",start:day)]),now:now)
+    precondition(plan.due.count==2 && plan.ratio==0.5 && plan.overdue==[old] && plan.timeline==[scheduled] && plan.habits.count==1)
+    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==7)
+    print("Dashboard checks passed: due, progress, overdue, timeline, habits and empty state")
+}

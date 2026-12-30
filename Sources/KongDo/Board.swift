@@ -3,7 +3,6 @@ import SwiftUI
 struct Board:View {
     @ObservedObject var store:Store
     let matrix:Bool
-    @Environment(\.openWindow) private var openWindow
     @AppStorage("appearance") private var appearance=0
     @State private var project:UUID?
     @State private var editing:Todo?
@@ -45,8 +44,8 @@ struct Board:View {
                     ForEach(groups){g in Text(g.name).tag(Optional(g.id))}
                 }.frame(width:195)
                 if !matrix {Button("添加列",systemImage:"plus"){column=Stage(title:"")}}
-                Button(matrix ? "项目看板":"四象限"){openWindow(id:matrix ? "board":"matrix")}
-                Button("日历",systemImage:"calendar"){openWindow(id:"calendar")}
+                Button(matrix ? "项目看板":"四象限"){store.module = matrix ? .board:.matrix}
+                Button("日历",systemImage:"calendar"){store.module = .calendar}
             }.padding(18)
             HStack(spacing:12) {
                 Text("项目进度").font(.headline)
@@ -160,7 +159,7 @@ struct Board:View {
         .contextMenu{
             Button("编辑任务"){editing=t}
             if t.completed==nil {
-                if t.due != nil {Button("在日历中查看"){store.calendarTarget=t.id;openWindow(id:"calendar")}}
+                if t.due != nil {Button("在日历中查看"){store.calendarTarget=t.id;store.module = .calendar}}
                 Button("恢复自动象限"){if let i=store.data.items.firstIndex(where:{$0.id==t.id}) {store.data.items[i].manualQuadrant=nil}}
             }
             Menu("移动到"){

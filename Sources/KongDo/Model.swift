@@ -134,6 +134,13 @@ final class Storage {
     var focusNotice:Task<Void,Never>?
     @Published var focusLink:UUID?
     @Published var focusRequest:UUID?
+    @Published var module=Module.overview
+    @Published var immersive=false
+    @Published var listFilter="today"
+    @Published var listSelection:UUID?
+    @Published var listDraft=""
+    @Published var listSearch=""
+    @Published var taskAction:String?
     @Published var calendarTarget:UUID?
     @Published var data = Archive() {
         didSet {

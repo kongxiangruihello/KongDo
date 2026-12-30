@@ -117,7 +117,7 @@ struct StatusMenu:View {
     @Environment(\.openWindow) var openWindow
     var body:some View {
         Button("快速添加…    ⌥⌘K"){QuickPanel.shared.show()}.disabled(store.database==nil)
-        Button("专注计时    ⌘5"){openWindow(id:"focus");NSApp.activate(ignoringOtherApps:true)}
+        Button("专注计时    ⌘5"){store.module = .focus;openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}
         if let run=store.book.active {
             Text(run.title)
             Button(run.since==nil ? "继续计时":"暂停计时"){store.toggleClock()}

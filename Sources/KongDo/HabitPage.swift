@@ -4,7 +4,6 @@ struct HabitPage:View {
     @ObservedObject var store:Store
     let stats:HabitStats
     let edit:()->Void
-    @Environment(\.openWindow) var openWindow
     @State private var chosen:Date?
     @State private var annual=false
     @State private var amount=0
@@ -32,7 +31,7 @@ struct HabitPage:View {
                     if h.byFocus && !h.archived {
                         Button(store.book.active==nil ? "开始专注":"查看计时",systemImage:"timer"){
                             if store.book.active==nil {store.focusRequest=h.id}
-                            openWindow(id:"focus")
+                            store.module = .focus
                         }.disabled(store.book.active==nil && !h.scheduled(stats.today))
                     }
                     Button("编辑",action:edit)

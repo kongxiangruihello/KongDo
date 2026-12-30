@@ -11,17 +11,16 @@ let navigation = [
     ("trash","回收站","trash",Color.gray)
 ]
 struct Home:View {
-    @Environment(\.openWindow) var openWindow
     @ObservedObject var store:Store
     @State var checked=Set<UUID>()
     @State var batch=false
     @State var ruleEdit:Smart?
     var smart:Smart? {store.data.smart?.first{$0.id.uuidString==filter}}
-    @State var filter = "today"
-    @State var search = ""
-    @State var draft = ""
+    @Binding var filter:String
+    @Binding var search:String
+    @Binding var draft:String
     @State var editing:Grouping?
-    @State var selection:UUID?
+    @Binding var selection:UUID?
     @State var now = Date()
     @State var pending:UUID?
     @FocusState var adding:Bool
@@ -31,28 +30,29 @@ struct Home:View {
     var title:String {search.isEmpty ? (navigation.first{$0.0 == filter}?.1 ?? active?.name ?? smart?.name ?? filter) : "搜索结果"}
     var filtered:[Todo] {store.data.items.filter{matches($0,filter,search)}}
     var body:some View {
-        NavigationSplitView {
-            sidebar.navigationSplitViewColumnWidth(min:185,ideal:215,max:360)
-        } content: {
-            center.navigationSplitViewColumnWidth(min:310,ideal:450)
-        } detail: {
-            if let id = selection,let item = store.data.items.first(where:{$0.id == id}) {
-                Inspector(item:binding(item),store:store,erase:{pending = id}).id(id)
-            } else {
-                ContentUnavailableView("选择一项任务",systemImage:"checklist",description:Text("在这里安排时间、拆分步骤或记录想法。"))
-            }
+        HSplitView {
+            sidebar.frame(minWidth:185,idealWidth:215,maxWidth:340).padding(.top,12).background(.regularMaterial)
+            center.frame(minWidth:310,idealWidth:460,maxWidth:.infinity)
+            Group {
+                if let id = selection,let item = store.data.items.first(where:{$0.id == id}) {
+                    Inspector(item:binding(item),store:store,erase:{pending = id}).id(id)
+                } else {
+                    ContentUnavailableView("选择一项任务",systemImage:"checklist",description:Text("在这里安排时间、拆分步骤或记录想法。"))
+                }
+            }.frame(minWidth:290,idealWidth:340,maxWidth:540,maxHeight:.infinity)
         }
         .frame(minWidth:860,minHeight:540)
         .tint(.teal)
         .preferredColorScheme(appearance == 0 ? nil : appearance == 1 ? .light : .dark)
-        .toolbar {
-            ToolbarItemGroup {
-                Button("日历",systemImage:"calendar"){openWindow(id:"calendar")}.keyboardShortcut("2")
-                Button("新增任务",systemImage:"plus"){batch=false;if smart != nil || ["done","trash","late"].contains(filter){filter="inbox"};search="";adding=true}.keyboardShortcut("n")
-                Button("搜索",systemImage:"magnifyingglass"){searching=true}.keyboardShortcut("f")
-                Button("检查更新",systemImage:"arrow.down.circle"){AppUpdateWindow.shared.show()}
-                SettingsLink { Image(systemName:"gearshape") }.help("设置")
-            }
+        .onChange(of:store.taskAction,initial:true){
+            guard let action=store.taskAction else{return}
+            store.taskAction=nil
+            batch=false
+            if action=="new" {
+                if smart != nil || ["done","trash","late"].contains(filter){filter="inbox"}
+                search=""
+                DispatchQueue.main.async{adding=true}
+            } else {DispatchQueue.main.async{searching=true}}
         }
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .onChange(of:filter){selection=nil;search="";batch=false;checked=[]}
@@ -66,9 +66,6 @@ struct Home:View {
             Button("取消",role:.cancel){}
             Button("永久删除",role:.destructive){if let id=pending{store.data.items.removeAll{$0.id==id};selection=nil}}
         }
-        .alert("KongDo",isPresented:Binding(get:{store.message != nil},set:{if !$0{store.message=nil}})){
-            Button("好"){}
-        } message:{Text(store.message ?? "")}
         .disabled(store.database == nil)
     }
     func binding(_ task:Todo)->Binding<Todo> {
@@ -105,8 +102,8 @@ struct Home:View {
     var sidebar:some View {
         VStack(spacing:6) {
             HStack {
-                Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:38,height:38)
-                Text("KongDo").font(.title2.bold())
+                Image(systemName:"checklist").foregroundStyle(.teal)
+                Text("任务清单").font(.title2.bold())
                 Spacer()
                 Menu {
                     Button("新建清单"){editing=Grouping(name:"")}
@@ -118,11 +115,6 @@ struct Home:View {
                 .overlay(alignment:.trailing){if !search.isEmpty {Button{search=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).padding(.trailing,5)}}
                 .padding(.horizontal,12)
             List(selection:Binding<String?>(get:{filter},set:{if let value=$0 {filter=value;search=""}})){
-                Button{openWindow(id:"habits")}label:{Label("习惯",systemImage:"leaf").foregroundStyle(.green)}.buttonStyle(.plain).keyboardShortcut("6")
-                Button{openWindow(id:"focus")}label:{Label("专注",systemImage:"timer").foregroundStyle(.teal)}.buttonStyle(.plain).keyboardShortcut("5")
-                Button{openWindow(id:"matrix")}label:{Label("四象限",systemImage:"square.grid.2x2").foregroundStyle(.indigo)}.buttonStyle(.plain).keyboardShortcut("3")
-                Button{openWindow(id:"board")}label:{Label("项目看板",systemImage:"rectangle.split.3x1").foregroundStyle(.orange)}.buttonStyle(.plain).keyboardShortcut("4")
-                Button{openWindow(id:"calendar")}label:{Label("日历",systemImage:"calendar").foregroundStyle(.teal)}.buttonStyle(.plain)
                 ForEach(navigation,id:\.0){row in link(row.0,row.1,row.2,row.3)}
                 if let rules=store.data.smart,!rules.isEmpty {
                     Section("智能清单"){
@@ -234,11 +226,11 @@ struct Home:View {
             if !item.trashed && item.completed==nil {
                 Button(store.book.active==nil ? "为此任务专注":"查看当前专注"){
                     if store.book.active==nil {store.focusRequest=item.id}
-                    openWindow(id:"focus")
+                    store.module = .focus
                 }
             }
             if !item.trashed && item.completed==nil && item.due != nil {
-                Button("在日历中查看"){store.calendarTarget=item.id;openWindow(id:"calendar")}
+                Button("在日历中查看"){store.calendarTarget=item.id;store.module = .calendar}
             }
             Button(item.trashed ? "恢复任务":"移入回收站"){binding(item).wrappedValue.trashed.toggle();selection=nil}
         }
