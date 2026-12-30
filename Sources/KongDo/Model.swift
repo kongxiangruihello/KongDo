@@ -190,6 +190,7 @@ final class Storage {
 @MainActor final class Store:ObservableObject {
     var focusTimer:AnyCancellable?
     var focusNotice:Task<Void,Never>?
+    @Published var focusMode=ClockKind.tomato
     @Published var focusLink:UUID?
     @Published var focusRequest:UUID?
     @Published var searchTarget:UUID?
@@ -241,6 +242,8 @@ final class Storage {
                 snapshot=prior
             }
             if let raw=UserDefaults.standard.string(forKey:"landing"),let value=Module(rawValue:raw){module=value}
+            focusMode=snapshot.focus?.active?.kind ?? snapshot.focus?.next ?? .tomato
+            focusLink=snapshot.focus?.linked
             database = db
             Storage.ready = true
         } catch {message = error.localizedDescription}

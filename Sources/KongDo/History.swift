@@ -100,6 +100,7 @@ extension Storage {
             try database.write(next)
             if let replacement {history=replacement} else {history.record(old,next)}
             snapshot=next
+            if let mode=next.focus?.active?.kind ?? next.focus?.next,mode != focusMode {focusMode=mode}
             if old.habits != next.habits {HabitNotices.shared.update(next.habits ?? [])}
             if old.items != next.items {Alerts.shared.refresh(next.items)}
             if old.focus?.active != next.focus?.active {scheduleClock()}

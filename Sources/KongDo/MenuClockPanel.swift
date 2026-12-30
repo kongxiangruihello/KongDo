@@ -1,0 +1,135 @@
+import SwiftUI
+
+struct MenuClockPanel:View {
+    @ObservedObject var store:Store
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage("appearance") private var appearance=0
+    @AppStorage("quietFocus") private var quiet=false
+    @AppStorage("focusWork") private var minutes=60
+    @State private var tab=2
+    @State private var date=Date()
+    @State private var filter="today"
+    private let blue=Color(red:0.29,green:0.45,blue:0.98)
+    var body:some View {
+        VStack(spacing:0){
+            Group {
+                switch tab {
+                case 0: tasks
+                case 1: calendar
+                case 3: settings
+                default: FocusRoom(store:store,compact:true,immersive:.constant(false))
+                }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            HStack(spacing:0){
+                icon(0,"checkmark.square.fill","清单")
+                icon(1,"calendar","日历")
+                icon(2,"record.circle","专注")
+                icon(3,"gearshape.fill","设置")
+            }.frame(height:48)
+        }.frame(width:312,height:554)
+        .background(Color(nsColor:.textBackgroundColor))
+        .tint(blue)
+        .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
+        .onAppear{tab=2;date=Date();store.installClock()}
+        .onDisappear{tab=2}
+    }
+    private func icon(_ index:Int,_ symbol:String,_ label:String)->some View {
+        Button{tab=index}label:{
+            Image(systemName:symbol).font(.system(size:index==2 ? 23:19,weight:.semibold))
+                .foregroundStyle(tab==index ? blue:Color.secondary.opacity(0.55))
+                .frame(maxWidth:.infinity,maxHeight:.infinity).contentShape(Rectangle())
+        }.buttonStyle(.plain).help(label).accessibilityLabel(label)
+        .accessibilityAddTraits(tab==index ? .isSelected:[])
+    }
+    private func heading(_ title:String,_ module:Module)->some View {
+        HStack{
+            Text(title).font(.system(size:18,weight:.semibold))
+            Spacer()
+            Button{store.module=module;openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}label:{
+                Image(systemName:"arrow.up.right.square").font(.title3)
+            }.buttonStyle(.plain).help("在主窗口打开")
+        }
+    }
+    private var tasks:some View {
+        let due=store.data.items.filter{$0.matches(filter,"",now:Date())}
+        return VStack(spacing:14){
+            heading("清单",.tasks)
+            Picker("查看",selection:$filter){
+                Text("今天").tag("today")
+                Text("逾期").tag("late")
+                Text("收集箱").tag("inbox")
+            }.labelsHidden().pickerStyle(.segmented)
+            rows(due)
+            Button("快速添加",systemImage:"plus"){QuickPanel.shared.show()}.disabled(store.database==nil)
+        }.padding(16)
+    }
+    private var calendar:some View {
+        let items=store.data.items.filter{t in
+            !t.trashed && t.completed==nil && (t.due.map{Civil.cal.isDate($0,inSameDayAs:date)} ?? false)
+        }
+        return VStack(spacing:10){
+            heading("日历",.calendar)
+            DatePicker("日期",selection:$date,displayedComponents:.date).labelsHidden().datePickerStyle(.graphical)
+            HStack{
+                Text("待办 · \(items.count)").foregroundStyle(.secondary)
+                Spacer()
+                Button("今天"){date=Date()}
+            }
+            rows(items)
+        }.padding(16)
+    }
+    private func rows(_ items:[Todo])->some View {
+        ScrollView{
+            LazyVStack(alignment:.leading,spacing:14){
+                if items.isEmpty {Text("暂无待办").foregroundStyle(.secondary).padding(.vertical)}
+                ForEach(items.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}){t in
+                    HStack{
+                        Button{store.data.setCompleted([t.id],true)}label:{Image(systemName:"circle")}.help("标记完成")
+                        VStack(alignment:.leading,spacing:4){
+                            Text(t.title).lineLimit(2)
+                            if !t.scheduleText.isEmpty {Text(t.scheduleText).font(.caption).foregroundStyle(.secondary)}
+                        }
+                        Spacer()
+                        Button{store.focusLink=t.id;store.focusMode = .tomato;tab=2}label:{
+                            Image(systemName:"timer").foregroundStyle(blue)
+                        }.disabled(store.book.active != nil).help("关联此任务")
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal,2)
+        }
+    }
+    private var settings:some View {
+        VStack(alignment:.leading,spacing:22){
+            Text("计时设置").font(.system(size:18,weight:.semibold))
+            Stepper("番茄时长 · \(minutes) 分钟",value:$minutes,in:1...720)
+            Toggle("关闭结束提示音",isOn:$quiet).onChange(of:quiet){store.scheduleClock()}
+            Text("时长调整从下一轮生效。收起面板不会暂停计时。").font(.callout).foregroundStyle(.secondary)
+            Divider()
+            SettingsLink{Label("全部设置",systemImage:"gearshape")}
+            Button("打开 KongDo"){openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}
+            Spacer()
+            Button("退出 KongDo"){NSApp.terminate(nil)}
+        }.padding(18)
+    }
+}
+
+@MainActor func menuPanelChecks()throws {
+    _=NSApplication.shared
+    let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer {try? FileManager.default.removeItem(at:root)}
+    let store=Store(folder:root)
+    guard store.database != nil else{throw Failure("测试库不可用")}
+    let host=NSHostingView(rootView:MenuClockPanel(store:store))
+    let size=host.fittingSize
+    precondition(size.width==312 && size.height==554)
+    let now=Date()
+    var clock=FocusBook(active:FocusRun(kind:.tomato,title:"测试",limit:3600,since:now))
+    clock.active?.pause(now.addingTimeInterval(90))
+    store.snapshot.focus=clock
+    precondition(host.fittingSize==size && store.book.active?.display(now.addingTimeInterval(120))=="58:30")
+    let other=NSHostingView(rootView:FocusRoom(store:store,immersive:.constant(false)))
+    precondition(other.fittingSize.width>=800 && store.book.active?.seconds==90)
+    store.finishClock()
+    precondition(store.book.history.count==1 && store.book.active==nil)
+    print("Menu panel checks passed: 312 x 554, shared paused timer, main window and single history entry")
+}

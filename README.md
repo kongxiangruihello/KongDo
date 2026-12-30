@@ -1,4 +1,9 @@
-# KongDo 3.0.0
+# KongDo 3.0.1
+
+## 3.0.1 菜单栏番茄计时
+
+- 点击 macOS 菜单栏的勾选图标或计时数字，直接打开小型计时面板。点击表盘调整时长，点击「专注」选择任务或习惯。收起面板、切换页面或关闭主窗口，计时仍继续。
+- 底栏切换清单、日历、专注与设置。点击今日专注查看记录。原来的快速添加、逾期任务、收集箱和退出命令保留在右上角的更多菜单。
 
 ## 3.0 番茄计时与 iCloud 云盘同步
 
@@ -141,7 +146,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-3.0.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v3.0.0/KongDo-3.0.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-3.0.1.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v3.0.1/KongDo-3.0.1.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -155,7 +160,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.9.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 3.0.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

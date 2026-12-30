@@ -14,7 +14,11 @@ struct ClockBadge:View {
 struct FocusRoom:View {
     @ObservedObject var store:Store
     @State private var page=0
-    @State private var kind=ClockKind.tomato
+    var compact=false
+    private var kind:ClockKind {
+        get {store.focusMode}
+        nonmutating set {store.focusMode=newValue}
+    }
     @Binding var immersive:Bool
     @State private var confirm=false
     @AppStorage("quietFocus") private var quiet=false
@@ -40,20 +44,16 @@ struct FocusRoom:View {
     }
     var body:some View {
         VStack(spacing:0){
-            if page==1 {
+            if compact {smallClock}
+            else if page==1 {
                 HStack{Button("返回计时"){page=0};Spacer();StudyHeading("历史与统计","FOCUS")}.padding()
                 FocusReview(store:store)
             }
             else {timerPanel}
-        }.frame(minWidth:800,minHeight:640)
+        }.frame(minWidth:compact ? 0:800,minHeight:compact ? 0:640)
         .tint(color).preferredColorScheme(immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
-        .onAppear{
-            if let run {kind=run.kind}
-            if store.focusLink==nil,let id=store.book.linked,(tasks.contains(where:{$0.id==id}) || habitLinks.contains(where:{$0.id==id})) {store.focusLink=id}
-        }
-        .onChange(of:store.book.next,initial:true){if let next=store.book.next {kind=next}}
         .onChange(of:store.focusRequest,initial:true){
-            if let id=store.focusRequest {
+            if !compact,let id=store.focusRequest {
                 page=0
                 if run==nil {store.focusLink=id;kind = .tomato}
                 store.focusRequest=nil
@@ -76,30 +76,31 @@ struct FocusRoom:View {
         if let w=NSApp.keyWindow,w.styleMask.contains(.fullScreen){w.toggleFullScreen(nil)}
     }
     private var header:some View {
-        HStack(spacing:22){
+        HStack(spacing:compact ? 12:22){
             Menu {
                 ForEach(ClockKind.allCases,id:\.self){k in
                     Button(k == .tomato ? "番茄计时":k.rawValue){kind=k}
                 }
             }label:{
                 HStack(spacing:10){
-                    Text(current == .tomato ? "番茄计时":current.rawValue).font(.system(size:25,weight:.semibold))
+                    Text(current == .tomato ? "番茄计时":current.rawValue).font(.system(size:compact ? 18:25,weight:.semibold))
                     Image(systemName:"chevron.down").foregroundStyle(.secondary)
                 }
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(run != nil)
             Spacer()
             Button{quiet.toggle();store.scheduleClock()}label:{
-                Image(systemName:quiet ? "speaker.slash":"speaker.wave.2").font(.title2)
+                Image(systemName:quiet ? "speaker.slash":"speaker.wave.2").font(compact ? .body:.title2)
             }.help(quiet ? "开启结束提示音":"关闭结束提示音")
             Menu {
                 Button("计时时长…"){configure=true}.disabled(run != nil || current == .up)
                 Button("历史与统计"){page=1}
-                Button("沉浸专注"){enter()}
+                if !compact {Button("沉浸专注"){enter()}}
                 Divider()
                 Text("本组已完成 \(store.book.streak) / 4 轮")
-            }label:{Image(systemName:"ellipsis").font(.title2).frame(width:30,height:30)}
+                if compact {Divider();StatusMenu(store:store)}
+            }label:{Image(systemName:"ellipsis").font(compact ? .body:.title2).frame(width:30,height:30)}
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多")
-        }.buttonStyle(.plain).padding(.horizontal,30).padding(.top,20)
+        }.buttonStyle(.plain).padding(.leading,compact ? 16:30).padding(.trailing,compact ? 10:30).padding(.top,compact ? 10:20)
     }
     private var subject:some View {
         let title=habitLinks.first{$0.id==store.focusLink}?.name ?? tasks.first{$0.id==store.focusLink}?.title ?? "专注"
@@ -114,10 +115,10 @@ struct FocusRoom:View {
                         Section("习惯"){ForEach(habitLinks){h in Button(h.name){store.focusLink=h.id}}}
                     }
                     Section("任务"){ForEach(tasks){t in Button(t.title){store.focusLink=t.id}}}
-                }label:{HStack(spacing:5){Text(String(title.prefix(18))).lineLimit(1);Image(systemName:"chevron.right").font(.body)}}
+                }label:{HStack(spacing:5){Text(String(title.prefix(compact ? 15:18))).lineLimit(1);Image(systemName:"chevron.right").font(.body)}}
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal:true,vertical:true)
             }
-        }.font(.system(size:19,weight:.medium)).lineLimit(1).frame(maxWidth:410)
+        }.font(.system(size:compact ? 14:19,weight:.medium)).lineLimit(1).frame(maxWidth:compact ? 268:410)
     }
     private var controls:some View {
         VStack(spacing:10){
@@ -125,8 +126,8 @@ struct FocusRoom:View {
                 if run != nil {store.toggleClock()}
                 else {store.startClock(kind,length.wrappedValue,store.focusLink)}
             }label:{
-                Text(run==nil ? "开始":run?.since==nil ? "继续":"暂停").font(.system(size:18,weight:.medium))
-                    .frame(width:180,height:52).foregroundStyle(immersive ? Color.black:.white)
+                Text(run==nil ? "开始":run?.since==nil ? "继续":"暂停").font(.system(size:compact ? 13:18,weight:.medium))
+                    .frame(width:compact ? 110:180,height:compact ? 36:52).foregroundStyle(immersive ? Color.black:.white)
                     .background(color,in:Capsule()).contentShape(Capsule())
             }.buttonStyle(.plain).keyboardShortcut(run==nil ? .return:.space,modifiers:[])
             HStack(spacing:24){
@@ -135,19 +136,10 @@ struct FocusRoom:View {
                     if !run.kind.rest {Button("放弃"){confirm=true}}
                 } else if current.rest {Button("跳过休息"){kind = .tomato}}
                 if immersive {Button("退出沉浸"){leave()}.keyboardShortcut(.cancelAction)}
-            }.buttonStyle(.plain).foregroundStyle(.secondary).frame(height:18)
+            }.buttonStyle(.plain).foregroundStyle(.secondary).frame(height:compact && run==nil && !current.rest ? 0:18)
         }
     }
-    var timerPanel:some View {
-        let totals=FocusToday(store.book,day)
-        return GeometryReader{geo in
-            let size:CGFloat=max(220,min(geo.size.height-320,geo.size.width-100,immersive ? 430:390))
-            VStack(spacing:0){
-                if !immersive {header}
-                else {Text("静  观").font(.folio(17)).tracking(6).foregroundStyle(color).padding(.top,18)}
-                Spacer(minLength:12)
-                subject
-                Spacer(minLength:18)
+    private func liveDial(_ size:CGFloat)->some View {
                 TimelineView(.periodic(from:.now,by:1)){ctx in dial(ctx.date,size)}
                     .onTapGesture{if !immersive && run==nil && current != .up {configure=true}}
                     .popover(isPresented:$configure){
@@ -164,6 +156,62 @@ struct FocusRoom:View {
                             }
                         }.padding(20)
                     }
+    }
+    private var smallClock:some View {
+        let totals=FocusToday(store.book,day)
+        return VStack(spacing:0){
+            if page==1 {
+                HStack{
+                    Button("返回计时"){page=0}
+                    Spacer()
+                    Text("近期专注").font(.headline)
+                }.padding()
+                ScrollView{
+                    LazyVStack(spacing:12){
+                        if store.book.history.isEmpty {Text("暂无专注记录").foregroundStyle(.secondary)}
+                        ForEach(Array(store.book.history.prefix(50))){entry in
+                            HStack{
+                                VStack(alignment:.leading,spacing:4){
+                                    Text(entry.title).lineLimit(1)
+                                    Text(entry.pieces.first?.start.formatted() ?? "").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(minuteDial(Int(entry.seconds))).monospacedDigit()
+                            }
+                        }
+                    }.padding(.horizontal)
+                }
+            } else {
+                header
+                Spacer(minLength:62)
+                subject
+                Spacer(minLength:10)
+                liveDial(198)
+                Spacer(minLength:12)
+                controls
+                Button{page=1}label:{
+                    TimelineView(.periodic(from:.now,by:1)){ctx in
+                        Text(totals.label(run,ctx.date)).font(.system(size:12)).monospacedDigit()
+                    }
+                }.buttonStyle(.plain).foregroundStyle(.secondary).padding(.top,1)
+                Spacer(minLength:8)
+            }
+        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+        .onAppear{day=Date();page=0}
+        .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)){_ in day=Date()}
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didWakeNotification)){_ in day=Date()}
+    }
+    var timerPanel:some View {
+        let totals=FocusToday(store.book,day)
+        return GeometryReader{geo in
+            let size:CGFloat=max(220,min(geo.size.height-320,geo.size.width-100,immersive ? 430:390))
+            VStack(spacing:0){
+                if !immersive {header}
+                else {Text("静  观").font(.folio(17)).tracking(6).foregroundStyle(color).padding(.top,18)}
+                Spacer(minLength:12)
+                subject
+                Spacer(minLength:18)
+                liveDial(size)
                 Spacer(minLength:24)
                 controls
                 Button{page=1}label:{
@@ -197,8 +245,8 @@ struct PomodoroDial:View {
     let paused:Bool
     var body:some View {
         ZStack{
-            Circle().stroke(Color.primary.opacity(0.065),lineWidth:6)
-            Circle().trim(from:0,to:CGFloat(ratio)).stroke(color,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
+            Circle().stroke(Color.primary.opacity(0.065),lineWidth:size<230 ? 3:6)
+            Circle().trim(from:0,to:CGFloat(ratio)).stroke(color,style:StrokeStyle(lineWidth:size<230 ? 3:6,lineCap:.round)).rotationEffect(.degrees(-90))
             Text(minuteDial(remaining)).font(.system(size:size*0.208,weight:.regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55).frame(width:size*0.85)
             if paused {Text("已暂停").foregroundStyle(.secondary).offset(y:size*0.19)}
         }.frame(width:size,height:size).contentShape(Circle())

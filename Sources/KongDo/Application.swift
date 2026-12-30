@@ -4,6 +4,9 @@ import SwiftUI
     @StateObject private var store = Store()
     @AppStorage("appearance") var appearance=0
     init(){
+        if CommandLine.arguments.contains("--panel-check"){
+            do {try menuPanelChecks();exit(0)} catch {print(error);exit(1)}
+        }
         if CommandLine.arguments.contains("--desk-render"){
             deskRenderChecks(CommandLine.arguments.contains("--night") ? .dark:.light)
             exit(0)
@@ -28,7 +31,7 @@ import SwiftUI
                 Button("检查更新…"){AppUpdateWindow.shared.show()}
             }
         }
-        MenuBarExtra {StatusMenu(store:store)} label:{ClockBadge(store:store)}
+        MenuBarExtra {MenuClockPanel(store:store)} label:{ClockBadge(store:store)}.menuBarExtraStyle(.window)
         Settings {Preferences(store:store)}
     }
     @MainActor static func check() throws {
