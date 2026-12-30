@@ -11,7 +11,7 @@ import SwiftUI
     var body:some Scene {
         Window("KongDo",id:"home"){
             Home(store:store).onAppear{QuickPanel.shared.register(store);store.installClock()
-                if Storage.ready{Alerts.shared.refresh(store.data.items);AppUpdateInstaller.acknowledgeLaunch()}}
+                if Storage.ready{HabitNotices.shared.update(store.data.habits ?? []);Alerts.shared.refresh(store.data.items);AppUpdateInstaller.acknowledgeLaunch()}}
         }.defaultSize(width:1120,height:730)
         .commands {
             CommandGroup(after:.appInfo){
@@ -22,6 +22,7 @@ import SwiftUI
         Window("四象限 · KongDo",id:"matrix"){ Board(store:store,matrix:true).disabled(store.database==nil) }.defaultSize(width:1060,height:760)
         Window("项目看板 · KongDo",id:"board"){ Board(store:store,matrix:false).disabled(store.database==nil) }.defaultSize(width:1140,height:740)
         Window("专注 · KongDo",id:"focus"){FocusRoom(store:store).disabled(store.database==nil)}.defaultSize(width:925,height:735)
+        Window("习惯 · KongDo",id:"habits"){Habits(store:store).disabled(store.database==nil)}.defaultSize(width:1100,height:820)
         MenuBarExtra {StatusMenu(store:store)} label:{ClockBadge(store:store)}
         Settings {
             Form {
@@ -41,7 +42,7 @@ import SwiftUI
                         Button("恢复备份…"){store.restore()}
                     }.disabled(store.database == nil)
                 }
-                Section("KongDo 1.4.0"){Button("检查更新…"){AppUpdateWindow.shared.show()}}
+                Section("KongDo 1.5.0"){Button("检查更新…"){AppUpdateWindow.shared.show()}}
             }.formStyle(.grouped).frame(width:420,height:430)
         }
     }
@@ -57,6 +58,7 @@ import SwiftUI
         calendarChecks()
         try boardChecks()
         try checkFocus()
+        try habitChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)

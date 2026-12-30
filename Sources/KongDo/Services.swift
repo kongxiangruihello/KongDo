@@ -26,7 +26,7 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                     return (t,date)
                 }.sorted{$0.1<$1.1}
                 let wanted=Set(future.map{$0.0.id.uuidString})
-                let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && !wanted.contains($0)}
+                let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && !$0.hasPrefix("habit.") && !wanted.contains($0)}
                 if !obsolete.isEmpty {center.removePendingNotificationRequests(withIdentifiers:obsolete)}
                 issue=""
                 guard !future.isEmpty else{return}

@@ -24,6 +24,7 @@ struct FocusRoom:View {
     @AppStorage("appearance") private var appearance=0
     var run:FocusRun? {store.book.active}
     var current:ClockKind {run?.kind ?? kind}
+    var habitLinks:[Habit]{(store.data.habits ?? []).filter{$0.byFocus && !$0.archived && $0.scheduled(Date())}}
     var tasks:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil}}
     var color:Color {current.rest ? .indigo:.teal}
     var length:Binding<Int>{
@@ -55,7 +56,7 @@ struct FocusRoom:View {
         .tint(color).preferredColorScheme(immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onAppear{
             if let run {kind=run.kind}
-            if store.focusLink==nil,let id=store.book.linked,tasks.contains(where:{$0.id==id}) {store.focusLink=id}
+            if store.focusLink==nil,let id=store.book.linked,(tasks.contains(where:{$0.id==id}) || habitLinks.contains(where:{$0.id==id})) {store.focusLink=id}
         }
         .onChange(of:store.book.next,initial:true){if let next=store.book.next {kind=next}}
         .onChange(of:store.focusRequest,initial:true){
@@ -89,14 +90,15 @@ struct FocusRoom:View {
                     ForEach(ClockKind.allCases,id:\.self){k in Text(k.rawValue).tag(k)}
                 }.labelsHidden().pickerStyle(.segmented).frame(width:520).disabled(run != nil)
                 if run==nil && !current.rest {
-                    Picker("关联任务",selection:$store.focusLink){
+                    Picker("关联任务或习惯",selection:$store.focusLink){
                         Text("自由专注").tag(nil as UUID?)
+                        ForEach(habitLinks){h in Text("习惯 · "+h.name).tag(Optional(h.id))}
                         ForEach(tasks){t in Text(t.title).tag(Optional(t.id))}
                     }.frame(width:400)
                 }
             }
             if run != nil || immersive {
-                Text(run?.title ?? tasks.first{$0.id==store.focusLink}?.title ?? current.rawValue)
+                Text(run?.title ?? habitLinks.first{$0.id==store.focusLink}?.name ?? tasks.first{$0.id==store.focusLink}?.title ?? current.rawValue)
                     .font(.system(size:23,weight:.medium,design:.serif)).lineLimit(2)
             }
             TimelineView(.periodic(from:.now,by:1)){ctx in

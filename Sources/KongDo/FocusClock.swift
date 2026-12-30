@@ -10,6 +10,7 @@ struct FocusRun:Codable,Equatable,Identifiable {
     var id=UUID()
     var kind:ClockKind
     var taskID:UUID?
+    var habitID:UUID?
     var title:String
     var limit:Int
     var since:Date?
@@ -80,9 +81,10 @@ struct FocusBook:Codable,Equatable {
         guard dataBaseReady,book.active==nil else{return}
         let t=data.items.first{$0.id==id && !$0.trashed && $0.completed==nil}
         var value=book
-        if !kind.rest {value.linked=t?.id}
+        let habit=data.habits?.first{$0.id==id && !$0.archived && $0.byFocus && $0.scheduled(Date())}
+        if !kind.rest {value.linked=t?.id ?? habit?.id}
         value.next=nil
-        value.active=FocusRun(kind:kind,taskID:kind.rest ? nil:t?.id,title:kind.rest ? kind.rawValue:(t?.title ?? "自由专注"),limit:kind == .up ? 0:min(720,max(1,minutes))*60,since:Date())
+        value.active=FocusRun(kind:kind,taskID:kind.rest ? nil:t?.id,habitID:kind.rest ? nil:habit?.id,title:kind.rest ? kind.rawValue:(habit?.name ?? t?.title ?? "自由专注"),limit:kind == .up ? 0:min(720,max(1,minutes))*60,since:Date())
         data.focus=value
     }
     var dataBaseReady:Bool {database != nil}
