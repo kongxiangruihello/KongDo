@@ -34,6 +34,7 @@ struct Todo: Codable, Identifiable, Equatable {
     var lead:Int?
     var duration:Int?
     var stage:String?
+    // Round-trip metadata from older archives without using it for routing or sorting.
     var manualQuadrant:Int?
     var phase:UUID?
     var termID:UUID?
@@ -243,7 +244,12 @@ final class Storage {
                 try db.repair(prior)
                 snapshot=prior
             }
-            if let raw=UserDefaults.standard.string(forKey:"landing"),let value=Module(rawValue:raw){module=value}
+            if let raw=UserDefaults.standard.string(forKey:"landing"){
+                module=Module(rawValue:raw) ?? .overview
+                if folder==Storage.root,raw != module.rawValue {
+                    UserDefaults.standard.set(module.rawValue,forKey:"landing")
+                }
+            }
             focusMode=snapshot.focus?.active?.kind ?? snapshot.focus?.next ?? .tomato
             focusLink=snapshot.focus?.linked
             database = db

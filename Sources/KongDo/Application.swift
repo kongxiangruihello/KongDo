@@ -23,8 +23,8 @@ import SwiftUI
         .commands {
             LibraryCommands(store:store)
             CommandMenu("导航"){
-                ForEach(Array(Module.allCases.enumerated()),id:\.offset){index,m in
-                    Button(m.rawValue){store.module=m}.keyboardShortcut(KeyEquivalent(Character(m == .journal ? "j":String(index))))
+                ForEach(Module.allCases){m in
+                    Button(m.rawValue){store.module=m}.keyboardShortcut(KeyEquivalent(m.shortcut))
                 }
             }
             CommandGroup(after:.appInfo){

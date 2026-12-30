@@ -2,7 +2,6 @@ import SwiftUI
 
 struct Board:View {
     @ObservedObject var store:Store
-    let matrix:Bool
     @AppStorage("appearance") private var appearance=0
     @State private var project:UUID?
     @State private var editing:Todo?
@@ -14,9 +13,8 @@ struct Board:View {
     @FocusState private var typing:Bool
     private var tasks:[Todo] {store.data.items.filter{!$0.trashed && (project==nil || $0.list==project)}}
     private var groups:[Grouping]{store.data.groups.filter{!$0.isFolder}}
-    private var keys:[String]{matrix ? ["0","1","2","3"]:store.data.lanes}
+    private var keys:[String]{store.data.lanes}
     private func tint(_ key:String)->Color {
-        if let q=Int(key) {return [Color.red,.blue,.orange,.secondary][q]}
         switch key {
         case "todo":return .indigo
         case "doing":return .orange
@@ -25,7 +23,6 @@ struct Board:View {
         }
     }
     private func name(_ key:String)->String {
-        if let q=Int(key){return quadrantNames[q]}
         return store.data.laneTitle(key)
     }
     var body:some View {
@@ -34,16 +31,15 @@ struct Board:View {
         return VStack(spacing:0){
             HStack(spacing:15){
                 VStack(alignment:.leading,spacing:4){
-                    StudyHeading(matrix ? "四象限":"项目看板",matrix ? "PRIORITIES":"PROJECTS")
-                    Text(matrix ? "P1、P2 为重要 · 今天到期或已逾期为紧急":"拖动卡片切换阶段 · 拖到另一张卡片前排序").font(.caption).foregroundStyle(.secondary)
+                    StudyHeading("项目看板","PROJECTS")
+                    Text("拖动卡片切换阶段 · 拖到另一张卡片前排序").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Picker("项目",selection:$project){
                     Text("全部清单").tag(nil as UUID?)
                     ForEach(groups){g in Text(g.name).tag(Optional(g.id))}
                 }.frame(width:195)
-                if !matrix {Button("添加列",systemImage:"plus"){column=Stage(title:"")}}
-                Button(matrix ? "项目看板":"四象限"){store.module = matrix ? .board:.matrix}
+                Button("添加列",systemImage:"plus"){column=Stage(title:"")}
                 Button("日历",systemImage:"calendar"){store.module = .calendar}
             }.padding(18).background(Color(nsColor:.controlBackgroundColor).opacity(0.55))
             HStack(spacing:12) {
@@ -53,20 +49,13 @@ struct Board:View {
                 Text("\(100*completed/max(1,all.count))%").font(.headline).foregroundStyle(Color.accentColor)
             }.padding(.horizontal,20).padding(.vertical,12)
             Divider()
-            if matrix {
-                VStack(spacing:12){
-                    HStack(spacing:12){lane("0",all);lane("1",all)}
-                    HStack(spacing:12){lane("2",all);lane("3",all)}
-                }.padding(14)
-            } else {
-                GeometryReader{geo in
-                    ScrollView(.horizontal){
-                        HStack(spacing:12){
-                            ForEach(keys,id:\.self){key in
-                                lane(key,all).frame(width:max(265,(geo.size.width-16)/CGFloat(keys.count)-12))
-                            }
-                        }.padding(14).frame(height:geo.size.height)
-                    }
+            GeometryReader{geo in
+                ScrollView(.horizontal){
+                    HStack(spacing:12){
+                        ForEach(keys,id:\.self){key in
+                            lane(key,all).frame(width:max(265,(geo.size.width-16)/CGFloat(keys.count)-12))
+                        }
+                    }.padding(14).frame(height:geo.size.height)
                 }
             }
         }.frame(minWidth:860,minHeight:560)
@@ -77,7 +66,7 @@ struct Board:View {
         .sheet(item:$editing){t in TaskSheet(store:store,original:t)}
     }
     private func accept(_ raw:[String],_ key:String,_ target:UUID?=nil)->Bool {
-        guard let text=raw.first,let id=UUID(uuidString:text),tasks.contains(where:{$0.id==id && (!matrix || $0.completed==nil)}) else{return false}
+        guard let text=raw.first,let id=UUID(uuidString:text),tasks.contains(where:{$0.id==id}) else{return false}
         store.data.place(id,in:key,before:target)
         return true
     }
@@ -94,7 +83,7 @@ struct Board:View {
         typing=true
     }
     private func lane(_ key:String,_ all:[Todo])->some View {
-        let list=all.filter{matrix ? ($0.completed==nil && String($0.quadrant(at:now))==key):$0.lane==key}
+        let list=all.filter{$0.lane==key}
         let tone=tint(key)
         return VStack(spacing:9){
             HStack{
@@ -148,7 +137,6 @@ struct Board:View {
             }
             HStack{
                 Text(group?.name ?? "收集箱").foregroundStyle(tones[group?.tone ?? 0]).lineLimit(1)
-                if matrix && t.manualQuadrant != nil {Text("手动").foregroundStyle(.secondary)}
                 Spacer()
                 if !t.steps.isEmpty {Label("\(t.steps.filter(\.done).count)/\(t.steps.count)",systemImage:"checklist")}
                 Button("详情"){editing=t}.buttonStyle(.plain)
@@ -159,7 +147,6 @@ struct Board:View {
             Button("编辑任务"){editing=t}
             if t.completed==nil {
                 if t.due != nil {Button("在日历中查看"){store.calendarTarget=t.id;store.module = .calendar}}
-                Button("恢复自动象限"){if let i=store.data.items.firstIndex(where:{$0.id==t.id}) {store.data.items[i].manualQuadrant=nil}}
             }
             Menu("移动到"){
                 ForEach(keys,id:\.self){key in Button(name(key)){store.data.place(t.id,in:key)}}

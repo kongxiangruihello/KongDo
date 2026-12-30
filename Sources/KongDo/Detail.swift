@@ -119,10 +119,6 @@ struct Inspector:View {
                         Picker("看板阶段",selection:Binding(get:{item.lane},set:{v in item.stage=v=="todo" ? nil:v})){
                             ForEach(store.data.lanes.filter{$0 != "done"},id:\.self){key in Text(store.data.laneTitle(key)).tag(key)}
                         }
-                        Picker("四象限",selection:$item.manualQuadrant){
-                            Text("自动").tag(nil as Int?)
-                            ForEach(0..<4,id:\.self){q in Text(quadrantNames[q]).tag(Optional(q))}
-                        }
                     }
                     Picker("学术成果",selection:$item.outputKind){
                         Text("不计成果").tag(nil as String?)
