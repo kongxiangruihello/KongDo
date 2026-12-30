@@ -9,7 +9,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - run: bash build.sh
+      - run: bash build.sh icon
+      - run: bash build.sh arm64
+      - run: bash build.sh x86_64
+      - run: bash build.sh package
       - name: Publish
         if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'release:')
         env:

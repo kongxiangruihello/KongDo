@@ -2,6 +2,7 @@ set -euo pipefail
 version=1.0.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
+if [[ ${1:-all} == all || $1 == icon ]]; then
 swift icon.swift
 for n in 16 32 128 256 512; do
   file="AppIcon.iconset/icon_$n"x"$n"
@@ -15,12 +16,16 @@ for n in 16 32 128 256 512; do
   test -s "checked.iconset/icon_${n}x${n}@2x.png"
 done
 echo "Verified ten AppIcon sizes"
+fi
 for cpu in arm64 x86_64; do
+  [[ ${1:-all} == all || $1 == "$cpu" ]] || continue
+  echo "::notice::Compiling $cpu"
   swift build -c release --arch "$cpu" --product KongDo
   swift build -c release --arch "$cpu" --product KongDoUpdater
   cp "$(swift build -c release --arch "$cpu" --show-bin-path)/KongDoUpdater" "helper-$cpu"
   cp "$(swift build -c release --arch "$cpu" --show-bin-path)/KongDo" "$cpu"
 done
+[[ ${1:-all} == all || $1 == package ]] || exit 0
 mkdir -p "$app/Contents/Helpers"
 helper="$app/Contents/Helpers/KongDoUpdater"
 lipo -create helper-arm64 helper-x86_64 -output "$helper"
@@ -49,11 +54,13 @@ plutil -lint "$app/Contents/Info.plist"
 codesign --force -s - "$app"
 codesign --verify --deep --strict --verbose "$app"
 echo "Running packaged application smoke on $(uname -m)"
+echo "::notice::Testing application"
 "$bin" --smoke-test
 ln -s /Applications stage/Applications
 dmg="KongDo-$version.dmg"
 hdiutil create -volname KongDo -srcfolder stage -format UDZO "$dmg"
 hdiutil verify "$dmg"
+echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
