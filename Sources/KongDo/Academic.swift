@@ -106,6 +106,7 @@ struct SemesterPage:View {
             } else {
                 Button("详情"){details=task}
                 if task.completed==nil {
+                    if task.due != nil {Button("查看周历"){store.teachingTarget=task.id;store.module = .calendar}}
                     Button("调课"){move=task}
                     Button("停课"){store.data.suspendLesson(task.id)}
                 }

@@ -1,4 +1,10 @@
-# KongDo 2.0.0
+# KongDo 2.1.0
+
+## 2.1 日历与时间规划
+
+- 日、周视图显示教学周、任务数、课程数与排定时长。跨日按可见时段累计，重叠任务分别计时。点击「仅课程」筛选教学安排，课程以靛蓝色标识。
+- 从「学术」点「查看周历」，可在同一周对照课程与其他任务。拖动只调整该次课程。跨日任务在时间轴显示接续标记，重叠日程自动复用空列。
+- 点「待排」展开无日期任务，拖入时间轴默认安排 30 分钟。双击空白新建、拖放与底边调整支持 5、15、30 分钟间隔。日期栏保留原有定时任务的时间。
 
 ## 2.0 工作区与数据保护
 
@@ -73,7 +79,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-2.0.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.0.0/KongDo-2.0.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-2.1.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.1.0/KongDo-2.1.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -87,7 +93,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 1.9.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.0.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

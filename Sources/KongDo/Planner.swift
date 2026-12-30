@@ -7,6 +7,9 @@ struct Planner:View {
     @State private var editing:Todo?
     @State private var proposed:Todo?
     @AppStorage("appearance") private var appearance=0
+    @State private var lessonsOnly=false
+    @State private var tray=false
+    @AppStorage("planSnap") private var snap=15
     private var c:Calendar {Civil.cal}
     private var day:Date {c.startOfDay(for:focus)}
     private var month:Date {c.dateInterval(of:.month,for:day)!.start}
@@ -27,24 +30,30 @@ struct Planner:View {
     }
     private func index(_ t:Todo)->Int? {store.data.items.firstIndex{$0.id==t.id}}
     private func color(_ t:Todo)->Color{
+        if t.termID != nil {return .indigo}
         if let g=store.data.groups.first(where:{$0.id==t.list}) {return tones[g.tone]}
         return .teal
     }
     private func drop(_ values:[String],_ date:Date,_ offset:Int?=nil)->Bool {
         guard let raw=values.first,let i=store.data.items.firstIndex(where:{$0.id.uuidString==raw}) else{return false}
-        var t=store.data.items[i]
-        if let offset {
-            t.schedule(date.addingTimeInterval(Double(offset)*60),minutes:t.minutes)
-        } else if t.timed,let old=t.blockStart {
-            let delta=c.dateComponents([.day],from:c.startOfDay(for:old),to:date).day ?? 0
-            t.schedule(Civil.plus(old,delta),minutes:t.minutes)
-        } else {t.due=date;t.anchor=nil}
-        store.data.items[i]=t
-        return true
+        var archive=store.data
+        let t=archive.items[i]
+        guard !t.trashed,t.completed==nil else{return false}
+        archive.items[i]=t.movedTo(date,offset:offset)
+        return store.commit(archive)
+    }
+    private var pending:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil && $0.due==nil}}
+    private var shelf:some View {
+        ScrollView(.horizontal){
+            HStack(spacing:8){
+                Text("拖入日历安排时间").font(.caption).foregroundStyle(.secondary)
+                ForEach(pending){t in chip(t).frame(width:152)}
+            }.padding(.horizontal,14).padding(.vertical,8)
+        }.frame(height:46)
     }
     var body:some View {
         let visible=days
-        let entries=tasks
+        let entries=tasks.filter{mode==2 || !lessonsOnly || $0.termID != nil}
         return VStack(spacing:0){
             HStack(spacing:13){
                 Text(focus.formatted(.dateTime.year().month(.wide))).font(.title.bold())
@@ -53,6 +62,7 @@ struct Planner:View {
                 Button{step(1)}label:{Image(systemName:"chevron.right")}
                 DatePicker("跳转",selection:$focus,displayedComponents:.date).labelsHidden()
                 Spacer()
+                Button("待排 \(pending.count)",systemImage:"tray"){tray.toggle();lessonsOnly=false}
                 Picker("视图",selection:$mode){
                     Text("日").tag(0)
                     Text("周").tag(1)
@@ -61,6 +71,10 @@ struct Planner:View {
                 Button("新建任务",systemImage:"plus"){create(day)}.buttonStyle(.borderedProminent)
             }.padding(16)
             Divider()
+            if mode != 2 {
+                PlanSummary(days:visible,tasks:entries,terms:store.data.school.terms,lessonsOnly:$lessonsOnly,snap:$snap)
+            }
+            if tray && !lessonsOnly {shelf}
             if mode==2 {monthGrid(visible,entries)} else {timeline(visible,entries)}
             Divider()
             HStack {
@@ -71,13 +85,21 @@ struct Planner:View {
             }.font(.caption).foregroundStyle(.secondary).padding(10)
         }.frame(minWidth:900,minHeight:610)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
+        .onChange(of:mode){if mode==2 {lessonsOnly=false}}
+        .onChange(of:store.teachingTarget,initial:true){
+            guard let id=store.teachingTarget else{return}
+            store.teachingTarget=nil
+            if let date=tasks.first(where:{$0.id==id})?.blockStart {
+                focus=date;mode=1;lessonsOnly=false
+            }
+        }
         .onChange(of:store.calendarTarget,initial:true){
             guard let id=store.calendarTarget else{return}
             store.calendarTarget=nil
             if let target=tasks.first(where:{$0.id==id}),let date=target.blockStart {
                 focus=date
                 mode=0
-                editing=target
+                lessonsOnly=false;editing=target
             }
         }
         .sheet(item:$proposed){item in PlanForm(item:item,store:store)}
@@ -172,44 +194,32 @@ struct Planner:View {
     private func column(_ date:Date,_ list:[Todo])->some View {
         let end=Civil.plus(date,1)
         let height=CGFloat(end.timeIntervalSince(date)/60)
+        let slots=DaySlot.layout(list,day:date)
         return GeometryReader{geo in
             ZStack(alignment:.topLeading){
                 Rectangle().fill(c.isDateInToday(date) ? Color.teal.opacity(0.05):Color.primary.opacity(0.001))
                     .contentShape(Rectangle())
-                    .onTapGesture(count:2,coordinateSpace:.local){p in create(date,Int(p.y/15)*15)}
-                    .dropDestination(for:String.self){values,p in drop(values,date,Int(p.y/15)*15)}
+                    .onTapGesture(count:2,coordinateSpace:.local){p in create(date,Int(p.y/CGFloat(max(1,snap)))*max(1,snap))}
+                    .dropDestination(for:String.self){values,p in drop(values,date,Int(p.y/CGFloat(max(1,snap)))*max(1,snap))}
                 ForEach(0..<Int(height/60),id:\.self){h in
                     Divider().offset(y:CGFloat(h*60)).allowsHitTesting(false)
                 }
-                ForEach(list){t in
-                    block(t,date,end,list,geo.size.width)
+                ForEach(slots){slot in
+                    block(slot,date,end,geo.size.width)
                 }
+                if c.isDateInToday(date){NowRule(date:date)}
             }
         }.frame(height:height).overlay(alignment:.leading){Divider()}
     }
-    private func cluster(_ task:Todo,_ list:[Todo])->[Todo] {
-        var group=[Todo]()
-        var latest=Date.distantPast
-        for next in list {
-            if let start=next.blockStart,start>=latest {
-                if group.contains(where:{$0.id==task.id}) {return group}
-                group.removeAll()
-            }
-            group.append(next)
-            latest=max(latest,next.due ?? latest)
-        }
-        return group
-    }
-    private func block(_ t:Todo,_ date:Date,_ end:Date,_ list:[Todo],_ width:CGFloat)->some View {
+    private func block(_ slot:DaySlot,_ date:Date,_ end:Date,_ width:CGFloat)->some View {
+        let t=slot.task
         let start=t.blockStart ?? date
         let finish=t.due ?? end
         let top=CGFloat(max(start,date).timeIntervalSince(date)/60)
         let length=CGFloat(min(finish,end).timeIntervalSince(max(start,date))/60)
-        let collisions=list.filter{t.overlaps($0)}
-        let lanes=cluster(t,list)
-        let lane=lanes.firstIndex(where:{$0.id==t.id}) ?? 0
-        let w=width/CGFloat(max(1,lanes.count))
-        return TimeTile(item:t,tint:color(t),conflict:!collisions.isEmpty,canResize:finish<=end,length:length,width:w,open:{editing=t},resize:{n in
+        let w=width/CGFloat(slot.count)
+        let lane=slot.lane
+        return TimeTile(item:t,date:date,snap:max(1,snap),tint:color(t),conflict:slot.conflict,canResize:finish<=end,length:length,width:w,open:{editing=t},resize:{n in
             if let i=index(t){store.data.items[i].schedule(start,minutes:n)}
         }).offset(x:w*CGFloat(lane),y:top)
     }
@@ -217,6 +227,8 @@ struct Planner:View {
 
 struct TimeTile:View {
     let item:Todo
+    let date:Date
+    let snap:Int
     let tint:Color
     let conflict:Bool
     let canResize:Bool
@@ -226,27 +238,31 @@ struct TimeTile:View {
     let resize:(Int)->Void
     @GestureState var delta:CGFloat=0
     var body:some View {
-        let h=max(15,length+delta)
-        let range=(item.blockStart?.formatted(date:.omitted,time:.shortened) ?? "")+" – "+(item.due?.formatted(date:.omitted,time:.shortened) ?? "")
+        let h=max(5,length+delta)
+        let range=item.calendarRange(on:date)
+        let prefix=(item.blockStart ?? date)<date ? "↳ " : ""
+        let suffix=(item.due ?? date)>Civil.plus(date,1) ? " →" : ""
         return VStack(alignment:.leading,spacing:0){
             HStack(spacing:2){
                 if conflict {Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)}
-                Text(item.title).fontWeight(.semibold).lineLimit(1)
+                if item.termID != nil {Image(systemName:"graduationcap.fill")}
+                Text(prefix+item.title+suffix).fontWeight(.semibold).lineLimit(1)
             }
+            if h>56,item.termID != nil,!item.notes.isEmpty {Text(item.notes).lineLimit(1)}
             if h>38 {Text(range).lineLimit(1).font(.caption2)}
         }.font(.caption).padding(.horizontal,4).frame(width:max(8,width-3),height:h,alignment:.topLeading)
-        .background(tint.opacity(0.23),in:RoundedRectangle(cornerRadius:5))
+        .clipped().background(tint.opacity(0.23),in:RoundedRectangle(cornerRadius:5))
         .overlay(alignment:.leading){Rectangle().fill(tint).frame(width:3)}
         .contentShape(Rectangle()).onTapGesture(perform:open).draggable(item.id.uuidString)
         .overlay(alignment:.bottom){
-            if canResize {
+            if canResize && length>=14 {
                 Capsule().fill(tint).frame(width:min(28,width/2),height:3).frame(height:8)
                     .contentShape(Rectangle())
                     .gesture(DragGesture(minimumDistance:2,coordinateSpace:.global)
-                        .updating($delta){v,d,_ in d=(v.translation.height/15).rounded()*15}
-                        .onEnded{v in resize(max(15,item.minutes+Int((v.translation.height/15).rounded())*15))})
+                        .updating($delta){v,d,_ in d=(v.translation.height/CGFloat(snap)).rounded()*CGFloat(snap)}
+                        .onEnded{v in resize(max(1,item.minutes+Int((v.translation.height/CGFloat(snap)).rounded())*snap))})
             }
-        }.help(item.title+" · "+range+(conflict ? " · 时间冲突":""))
+        }.help(item.title+" · "+item.notes+" · "+range+(conflict ? " · 时间冲突":""))
     }
 }
 
@@ -277,7 +293,7 @@ struct PlanForm:View {
             HStack{
                 Spacer()
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
-                Button("添加"){store.data.items.insert(item,at:0);dismiss()}.keyboardShortcut(.defaultAction)
+                Button("添加"){var next=store.data;next.items.insert(item,at:0);if store.commit(next){dismiss()}}.keyboardShortcut(.defaultAction)
                     .disabled(item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
         }.padding(24).frame(width:400)

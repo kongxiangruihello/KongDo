@@ -166,6 +166,7 @@ final class Storage {
     @Published var listDraft=""
     @Published var listSearch=""
     @Published var taskAction:String?
+    @Published var teachingTarget:UUID?
     @Published var calendarTarget:UUID?
     @Published var snapshot=Archive()
     @Published var history=EditHistory()
