@@ -12,11 +12,17 @@ struct Academic:View {
                     Text("学期课表").tag(0)
                     Text("写作进度").tag(1)
                     Text("任务模板").tag(2)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:350)
+                    Text("科研项目").tag(3)
+                    Text("文献阅读").tag(4)
+                    Text("工作回顾").tag(5)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:570)
             }.padding(20)
             Divider()
             if tab==0 {SemesterPage(store:store)}
             else if tab==1 {WritingPage(store:store)}
+            else if tab==3 {ResearchPage(store:store)}
+            else if tab==4 {ReadingDesk(store:store)}
+            else if tab==5 {ReportPage(store:store)}
             else {TemplatesPage(store:store)}
         }.onChange(of:store.searchTarget,initial:true){
             if let id=store.searchTarget {tab=store.data.school.books.contains{$0.id==id} ? 1:0}
@@ -63,6 +69,7 @@ struct SemesterPage:View {
                     Text("首周周一 "+t.first.formatted(date:.abbreviated,time:.omitted)+" · 共 \(t.weeks) 周")
                     Spacer()
                     if (1...t.weeks).contains(current){Button("当前第 \(current) 周"){week=current}}
+                    Text("备课完成 \(rows.filter{$0.prepared}.count) / \(rows.count)")
                     Text("\(rows.count) 节课")
                 }.foregroundStyle(.secondary)
                 List {
@@ -104,6 +111,11 @@ struct SemesterPage:View {
                 Button("恢复"){store.data.resumeLesson(task.id,term:term.id);week=0}
                 Button("补课"){move=task}
             } else {
+                if task.steps.isEmpty {
+                    Button("建立备课清单"){
+                        if let i=store.data.items.firstIndex(where:{$0.id==task.id}){store.data.items[i].steps=Todo.prep.map{StepItem(title:$0)}}
+                    }
+                } else {Button("备课 \(task.steps.filter{$0.done}.count)/\(task.steps.count)"){details=task}}
                 Button("详情"){details=task}
                 if task.completed==nil {
                     if task.due != nil {Button("查看周历"){store.teachingTarget=task.id;store.module = .calendar}}

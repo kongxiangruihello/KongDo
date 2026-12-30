@@ -1,5 +1,11 @@
-# KongDo 2.2.0
+# KongDo 2.3.0
 
+## 2.3 学术工作台
+
+- ⌘8 进入学术工作台。科研项目与长期目标共用阶段和任务，编辑已有目标时可勾选「列入科研项目」。点甘特图任务设置起止日及一个项目内前置任务，拦截循环依赖。依赖为提示，不阻止完成或自动改期。截止日期同步至清单，计划开始日仅用于甘特图。
+- 写作进度中点「章节规划」分章设置目标和已写字数。独立统计章节进度，不重复加到每日记录。学期课表支持建立备课清单，按所选教学周统计子任务全部完成的课程，已有子任务作为备课项保留。
+- 文献阅读记录书目、页数与期限，和任务清单共用数据。按「标为已读」完成。任务详情可标记学术成果，工作回顾按完成时间统计，专注时长按现有任务归属汇总。支持周、月、年及 Markdown 导出。
+- 升级前建议做 JSON 备份，退回旧版本会丢失新增字段。
 ## 2.2 今日案头与随手记
 
 - 首页采用松墨导航、宋体标题、暖白纸色和山水长卷，保留四款主题与深色模式。工具栏纸笔按钮打开随手记。
@@ -87,7 +93,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-2.2.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.2.0/KongDo-2.2.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-2.3.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.3.0/KongDo-2.3.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -101,7 +107,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.1.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.2.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

@@ -30,6 +30,7 @@ struct ReportPage:View {
                         metric("有效专注",clockText(report.seconds))
                         metric("专注天数","\(report.elapsedDays) 天")
                     }
+                    StudyMetrics(report:report)
                     Text("按完成日期统计成果。待办取本期到期且目前未完成的任务。专注按实际时间分段，归入任务当前所属清单。").font(.caption).foregroundStyle(.secondary)
                     HStack(alignment:.top,spacing:18){
                         VStack(alignment:.leading,spacing:12){

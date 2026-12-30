@@ -70,6 +70,7 @@ struct GoalEditor:View {
             Text(existing ? "编辑目标":"新建目标").font(.title2.bold())
             Form{
                 TextField("名称",text:$goal.name)
+                Toggle("列入科研项目",isOn:Binding(get:{goal.research==true},set:{goal.research=$0}))
                 TextField("说明",text:$goal.note,axis:.vertical).lineLimit(2...5)
                 Toggle("设置目标日期",isOn:Binding(get:{goal.deadline != nil},set:{goal.deadline=$0 ? Date():nil}))
                 if let date=Binding($goal.deadline) {DatePicker("目标日期",selection:date,displayedComponents:.date)}
@@ -123,6 +124,7 @@ struct GoalDetail:View {
                             .foregroundStyle(date<Civil.cal.startOfDay(for:Date()) && completed<tasks.count ? Color.orange:.secondary)
                     }
                 }.padding(18).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:14))
+                if !tasks.isEmpty {ProjectChart(store:store,tasks:tasks)}
                 ForEach(goal.phases){p in
                     section(p,tasks.filter{$0.phase==p.id})
                 }

@@ -39,6 +39,7 @@ extension Archive {
                 var copy=t
                 copy.id=UUID();copy.later=nil
                 copy.stage=nil
+                copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
                 copy.manualQuadrant=nil
                 copy.due=next
                 copy.anchor=t.anchor ?? due
@@ -47,7 +48,7 @@ extension Archive {
                 items[i].cycle=nil
                 items[i].anchor=nil
             }
-            if done {items[i].later=nil}
+            if done {items[i].later=nil;if let pages=items[i].pages {items[i].readPages=pages}}
             items[i].completed=done ? now:nil
         }
         items.append(contentsOf:extra)

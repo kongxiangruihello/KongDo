@@ -3,6 +3,7 @@ import SwiftUI
 struct WritingPage:View {
     @ObservedObject var store:Store
     @State private var editing:Manuscript?
+    @State private var chapters:Manuscript?
     @State private var selected:UUID?
     @State private var day=Date()
     @State private var amount=0
@@ -19,7 +20,7 @@ struct WritingPage:View {
                 }.frame(width:300)
                 Toggle("查看归档",isOn:$archived)
                 Spacer()
-                if let book=active {Button("编辑"){editing=book}}
+                if let book=active {Button("章节规划"){chapters=book};Button("编辑"){editing=book}}
                 Button("新建写作项目"){editing=Manuscript()}.buttonStyle(.borderedProminent)
             }
             if let book=active {
@@ -65,6 +66,7 @@ struct WritingPage:View {
         .onChange(of:store.searchTarget,initial:true){
             if let b=store.data.school.books.first(where:{$0.id==store.searchTarget}) {archived=b.archived;selected=b.id;store.searchTarget=nil}
         }
+        .sheet(item:$chapters){b in ChapterPlanner(store:store,book:b)}
         .sheet(item:$editing){book in
             BookEditor(book:book){v in
                 if let i=store.data.school.books.firstIndex(where:{$0.id==v.id}) {store.data.school.books[i]=v}

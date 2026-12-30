@@ -11,6 +11,7 @@ struct LongGoal:Identifiable,Codable,Equatable {
     var deadline:Date?
     var phases=[GoalPhase(title:"主要任务")]
     var archived=false
+    var research:Bool?
     func tasks(_ items:[Todo])->[Todo] {
         let ids=Set(phases.map(\.id))
         return items.filter{!$0.trashed && ($0.phase.map{ids.contains($0)} ?? false)}
@@ -53,6 +54,7 @@ struct WorkReport {
     let seconds:Int
     let byList:[String:Int]
     let byGoal:[String]
+    let projectTime:[String]
     let elapsedDays:Int
     init(_ a:Archive,_ period:ReviewPeriod,_ date:Date,cutoff:Date=Date()){
         let s=period.start(date)
@@ -66,6 +68,10 @@ struct WorkReport {
         pending=due.filter{$0.completed==nil}.sorted{($0.due ?? e)<($1.due ?? e)}
         scheduled=due.count
         var buckets=[String:Double]()
+        var time=[UUID:Double]()
+        let projects=a.objectives.filter{$0.research==true}
+        var owners=[UUID:UUID]()
+        for project in projects {for phase in project.phases {owners[phase.id]=project.id}}
         var total=0.0
         var days=Set<Date>()
         let names=Dictionary(uniqueKeysWithValues:a.groups.map{($0.id,$0.name)})
@@ -79,6 +85,7 @@ struct WorkReport {
                 guard right>cursor else{continue}
                 let n=right.timeIntervalSince(cursor)
                 total+=n
+                if let phase=task?.phase,let owner=owners[phase]{time[owner,default:0]+=n}
                 buckets[title,default:0]+=n
                 while cursor<right {
                     let day=Civil.cal.startOfDay(for:cursor)
@@ -86,6 +93,10 @@ struct WorkReport {
                     cursor=Civil.plus(day,1)
                 }
             }
+        }
+        projectTime=projects.compactMap{g in
+            guard let seconds=time[g.id] else{return nil}
+            return g.name+" · "+clockText(Int(seconds))
         }
         byList=buckets.mapValues{Int($0)}
         seconds=Int(total)
@@ -102,6 +113,8 @@ struct WorkReport {
     var markdown:String {
         var lines=["# 工作回顾 · "+title,"","完成 \(finished.count) 项，专注 \(clockText(seconds))，专注 \(elapsedDays) 天。","本期到期 \(scheduled) 项，当前仍待办 \(pending.count) 项。","","## 专注分布",""]
         lines+=categories.map{"- "+$0+" · "+clockText(byList[$0] ?? 0)}
+        lines+=["","## 科研项目专注",""]+projectTime.map{"- "+$0}
+        lines+=["","## 学术成果",""]+outputs.map{"- "+$0}
         lines+=["","## 目标进展",""]+byGoal.map{"- "+$0}
         lines+=["","## 本期完成",""]+finished.map{"- [x] "+$0.title}
         lines+=["","## 本期到期且当前未完成",""]+pending.map{"- [ ] "+$0.title}

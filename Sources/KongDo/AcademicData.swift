@@ -30,6 +30,7 @@ struct Manuscript:Identifiable,Codable,Equatable {
     var daily=1000
     var log:[Int:Int]=[:]
     var archived=false
+    var chapters:[Chapter]?
     var total:Int {baseline+log.values.reduce(0,+)}
     func estimate(_ now:Date)->Date? {
         guard target>total else{return nil}
@@ -40,7 +41,8 @@ struct Manuscript:Identifiable,Codable,Equatable {
         return count<=36500 ? Civil.plus(day,count):nil
     }
     var valid:Bool {
-        (1...100000000).contains(target) && (1...1000000).contains(daily) && (0...100000000).contains(baseline) && log.values.allSatisfy{(0...1000000).contains($0)}
+        let list=chapters ?? []
+        return Set(list.map{$0.id}).count==list.count && list.allSatisfy{$0.valid} && (1...100000000).contains(target) && (1...1000000).contains(daily) && (0...100000000).contains(baseline) && log.values.allSatisfy{(0...1000000).contains($0)}
     }
 }
 struct Academy:Codable,Equatable {

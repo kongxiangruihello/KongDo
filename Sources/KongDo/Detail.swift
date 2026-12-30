@@ -88,6 +88,10 @@ struct Inspector:View {
                             ForEach(0..<4,id:\.self){q in Text(quadrantNames[q]).tag(Optional(q))}
                         }
                     }
+                    Picker("学术成果",selection:$item.outputKind){
+                        Text("不计成果").tag(nil as String?)
+                        ForEach(Todo.outputs,id:\.self){kind in Text(kind).tag(Optional(kind))}
+                    }
                     TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
                 }
                 Section {
