@@ -10,7 +10,9 @@ struct Dashboard:View {
     @AppStorage("showOverdue") private var overdue=true
     @AppStorage("showToday") private var today=true
     @AppStorage("showDone") private var showDone=false
-    private var left:Bool {today || schedule}
+    @AppStorage("showAcademic") var showAcademic=true
+    @AppStorage("academicTab") var academicTab=0
+    private var left:Bool {today || schedule || showAcademic}
     private var right:Bool {habits || overdue || focus}
     var body:some View {
         let plan=TodayPlan(store.data,now:now)
@@ -21,6 +23,7 @@ struct Dashboard:View {
                     if left {
                         VStack(spacing:16){
                             if today {tasksPanel(plan)}
+                            if showAcademic {academicPanel}
                             if schedule {timePanel(plan)}
                         }.frame(maxWidth:.infinity)
                     }
@@ -38,7 +41,7 @@ struct Dashboard:View {
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
     }
-    private func reset(){today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
+    private func reset(){showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
     private func banner(_ plan:TodayPlan)->some View {
         HStack(spacing:24){
             ZStack{
@@ -55,6 +58,7 @@ struct Dashboard:View {
             VStack(alignment:.trailing,spacing:22){
                 Menu{
                     Toggle("今日任务",isOn:$today)
+                    Toggle("目标与写作",isOn:$showAcademic)
                     Toggle("显示已完成任务",isOn:$showDone)
                     Toggle("时间轴",isOn:$schedule)
                     Toggle("专注",isOn:$focus)

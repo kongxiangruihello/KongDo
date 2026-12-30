@@ -35,6 +35,9 @@ struct Todo: Codable, Identifiable, Equatable {
     var stage:String?
     var manualQuadrant:Int?
     var phase:UUID?
+    var termID:UUID?
+    var interval:Int?
+    var until:Date?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -64,11 +67,12 @@ struct Archive: Codable, Equatable {
     var focus:FocusBook?
     var habits:[Habit]?
     var goals:[LongGoal]?
+    var academy:Academy?
     func validated() throws -> Self {
         let folders = Set(groups.filter(\.isFolder).map(\.id))
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
         let habitsList=habits ?? []
-        guard validGoals, Set(habitsList.map(\.id)).count==habitsList.count, habitsList.allSatisfy({$0.valid}),
+        guard school.valid,validGoals, Set(habitsList.map(\.id)).count==habitsList.count, habitsList.allSatisfy({$0.valid}),
               version == 1, Set(groups.map(\.id)).count == groups.count,
               Set(lanes).count==lanes.count,
               Set(items.map(\.id)).count == items.count,
@@ -148,7 +152,7 @@ final class Storage {
         didSet {
             guard let database else {return}
             do {
-                if oldValue.goals != nil || oldValue.habits != nil || oldValue.focus != nil || !oldValue.items.isEmpty || !oldValue.groups.isEmpty { try database.backup(oldValue,auto:true) }
+                if oldValue.academy != nil || oldValue.goals != nil || oldValue.habits != nil || oldValue.focus != nil || !oldValue.items.isEmpty || !oldValue.groups.isEmpty { try database.backup(oldValue,auto:true) }
                 try database.write(data)
                 if oldValue.habits != data.habits {HabitNotices.shared.update(data.habits ?? [])}
                 if oldValue.items != data.items {Alerts.shared.refresh(data.items)}
@@ -183,7 +187,7 @@ final class Storage {
             let next = try JSONDecoder().decode(Archive.self,from:Data(contentsOf:file)).validated()
             let alert = NSAlert()
             alert.messageText = "恢复 \(next.items.count) 条任务？"
-            alert.informativeText = "将先备份现有数据，再替换任务、长期目标、习惯打卡、计时状态和专注历史。"
+            alert.informativeText = "将先备份现有数据，再替换任务、学期课表、写作记录、模板、长期目标、习惯打卡、计时状态和专注历史。"
             alert.addButton(withTitle:"恢复")
             alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else {return}

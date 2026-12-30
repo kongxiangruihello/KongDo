@@ -52,6 +52,11 @@ struct ScheduleOptions:View {
             Text("不重复").tag(nil as Cycle?)
             ForEach(Cycle.allCases,id:\.self){type in Text(type.rawValue).tag(Optional(type))}
         }
+        if item.cycle != nil {
+            Stepper("每 \(item.interval ?? 1) 个周期",value:Binding(get:{item.interval ?? 1},set:{item.interval=$0}),in:1...99)
+            Toggle("设置重复结束日期",isOn:Binding(get:{item.until != nil},set:{item.until=$0 ? Civil.plus(item.due ?? Date(),30):nil}))
+            if let end=Binding($item.until){DatePicker("重复至",selection:end,displayedComponents:.date)}
+        }
         Picker("提醒",selection:$item.lead){
             Text("关闭").tag(nil as Int?)
             Text(item.timed ? "到期时":"当天 09:00").tag(Optional(0))

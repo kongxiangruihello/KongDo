@@ -35,7 +35,7 @@ extension Archive {
         var extra=[Todo]()
         for i in items.indices where ids.contains(items[i].id) && !items[i].trashed && (items[i].completed == nil) == done {
             let t=items[i]
-            if done,let cycle=t.cycle,let due=t.due,let next=cycle.following(due,anchor:t.anchor ?? due) {
+            if done,let due=t.due,let next=t.subsequent(due) {
                 var copy=t
                 copy.id=UUID()
                 copy.stage=nil
@@ -61,7 +61,7 @@ extension Todo {
     var scheduleText:String {
         var parts=[String]()
         if let due {parts.append(due.formatted(date:.abbreviated,time:timed ? .shortened:.omitted))}
-        if let cycle {parts.append(cycle.rawValue)}
+        if let cycle {parts.append((interval ?? 1)>1 ? "间隔 \(interval ?? 1) · "+cycle.rawValue:cycle.rawValue)}
         if let lead {parts.append(lead==0 ? "到时提醒":"提前 \(lead) 分钟")}
         return parts.joined(separator:" · ")
     }
@@ -80,7 +80,22 @@ extension Todo {
         let notice=take("提前(5分钟|10分钟|15分钟|30分钟|半小时|一小时|1小时|一天|1天)提醒|到时提醒|到期提醒")
         var day=now
         var specified=false
-        if let word=take("今天|明天|后天|(?:每|下|本)?周[一二三四五六日天]|每天|工作日|每月|每年") {
+        if let token=take(#"每隔?[1-9][0-9]?[天周月年]"#) {
+            t.interval=Int(token.filter(\.isNumber))
+            t.cycle=token.hasSuffix("天") ? .daily:token.hasSuffix("周") ? .weekly:token.hasSuffix("月") ? .monthly:.yearly
+            specified=true
+        }
+        if let token=take(#"(?:[12][0-9]{3}年)?[0-9]{1,2}月[0-9]{1,2}[日号]|[12][0-9]{3}-[0-9]{1,2}-[0-9]{1,2}"#) {
+            let n=token.split(whereSeparator:{!$0.isNumber}).compactMap{Int($0)}
+            guard n.count>=2 else{return Todo(title:raw)}
+            let month=n[n.count-2],dom=n[n.count-1]
+            var year=n.count==3 ? n[0]:c.component(.year,from:now)
+            if n.count==2 && month*100+dom<c.component(.month,from:now)*100+c.component(.day,from:now){year+=1}
+            guard let value=c.date(from:DateComponents(year:year,month:month,day:dom)),c.component(.month,from:value)==month,c.component(.day,from:value)==dom else{return Todo(title:raw)}
+            day=value;specified=true
+        } else if let relative=take(#"[1-9][0-9]{0,2}天后"#),let distance=Int(relative.filter(\.isNumber)){
+            day=Civil.plus(now,distance);specified=true
+        } else if let word=take("今天|明天|后天|(?:每|下|本)?周[一二三四五六日天]|每天|工作日|每月|每年") {
             specified=true
             if word.contains("周") {
                 let goal=nums.firstIndex(of:String(word.last!)) ?? 7
@@ -112,7 +127,7 @@ extension Todo {
                 day=d
                 t.timed=true
                 if d<now && !specified {day=c.date(byAdding:.day,value:1,to:d) ?? d}
-                if d<now,let cycle=t.cycle {day=cycle.following(d,anchor:d) ?? d}
+                if d<now,t.cycle != nil {day=t.subsequent(d) ?? d}
             }
         }
         if specified || t.timed {
