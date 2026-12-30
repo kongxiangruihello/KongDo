@@ -5,9 +5,10 @@ permissions:
 jobs:
   mac:
     if: startsWith(github.ref, 'refs/heads/') && contains(github.event.head_commit.message, 'build:')
-    runs-on: macos-15
+    runs-on: macos-26
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: bash build.sh
       - name: Publish
         if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'release:')

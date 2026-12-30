@@ -146,7 +146,7 @@ struct Home:View {
     var center:some View {
         VStack(alignment:.leading,spacing:0){
             VStack(alignment:.leading,spacing:12){
-                Text(now.formatted(.dateTime.year().month().day().weekday().locale(Locale(identifier:"zh_CN"))))
+                Text(now.formatted(.dateTime.year().month().day().weekday()))
                     .font(.callout).foregroundStyle(.secondary)
                 HStack(alignment:.firstTextBaseline){
                     Text(title).font(.system(size:29,weight:.bold)).lineLimit(1)

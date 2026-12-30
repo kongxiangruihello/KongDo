@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import SQLite3
 
 let tones:[Color] = [.teal,.blue,.indigo,.orange,.pink,.green,.purple]
@@ -118,7 +119,7 @@ final class Storage {
         didSet {
             guard let database else {return}
             do {
-                if !oldValue.items.isEmpty || !oldValue.groups.isEmpty {try database.backup(oldValue,auto:true)}
+                if !oldValue.items.isEmpty || !oldValue.groups.isEmpty { try database.backup(oldValue,auto:true) }
                 try database.write(data)
                 Storage.ready = true
             } catch { Storage.ready = false; message = error.localizedDescription }

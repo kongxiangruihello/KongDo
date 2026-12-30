@@ -5,7 +5,7 @@ func panel(_ x:Int,_ y:Int,_ w:Int,_ h:Int,_ r:Int,_ a:Int,_ b:Int) {
     func color(_ rgb:Int)->NSColor {
         NSColor(srgbRed:CGFloat(rgb>>16)/255,green:CGFloat((rgb>>8)&255)/255,blue:CGFloat(rgb&255)/255,alpha:1)
     }
-    let shape = NSBezierPath(roundedRect:NSRect(x:x,y:y,width:w,height:h),xRadius:CGFloat(r),yRadius:CGFloat(r))
+    let shape = NSBezierPath(roundedRect:NSRect(x:CGFloat(x),y:CGFloat(y),width:CGFloat(w),height:CGFloat(h)),xRadius:CGFloat(r),yRadius:CGFloat(r))
     NSGraphicsContext.saveGraphicsState()
     let shadow=NSShadow()
     shadow.shadowBlurRadius=20
