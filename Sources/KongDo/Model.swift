@@ -47,6 +47,8 @@ struct Todo: Codable, Identifiable, Equatable {
     var pages:Int?
     var readPages:Int?
     var workArea:String?
+    var blocks:[WorkBlock]?
+    var estimate:Int?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -87,7 +89,7 @@ struct Archive: Codable, Equatable {
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
         let habitsList=habits ?? []
         let allIDs=items.map(\.id)+school.terms.flatMap{$0.suspended.map(\.id)}
-        guard school.valid,validGoals,
+        guard school.valid,validGoals,validBlocks,
               items.allSatisfy({$0.validReading}),
               Set((smart ?? []).map(\.id)).count==(smart ?? []).count,
               items.allSatisfy({ (1...99).contains($0.interval ?? 1) && (0...525600).contains($0.lead ?? 0) }),

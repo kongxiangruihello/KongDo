@@ -48,11 +48,18 @@ struct Inspector:View {
     let erase:()->Void
     @State var step=""
     @State var savedTemplate=false
+    @State private var manageBlocks=false
     var body:some View {
         VStack(spacing:0){
             TaskMasthead(task:$item,toggle:{store.data.setCompleted([item.id],item.completed==nil)}).disabled(item.trashed)
             Divider()
             Form {
+                if item.completed==nil && item.termID==nil {
+                    Section("时间规划"){
+                        Button("管理时间块 · 已排 \(item.planned) 分钟"){manageBlocks=true}
+                        Text("预计 \(item.estimateMinutes) 分钟 · 专注 "+clockText(store.data.actualSeconds(item.id))).font(.caption)
+                    }
+                }
                 Section("归属与分类") {
                     Picker("专注分类",selection:$item.workArea){
                         Text("自动识别").tag(nil as String?)
@@ -130,6 +137,6 @@ struct Inspector:View {
                 Spacer()
                 Button(item.trashed ? "恢复任务":"移入回收站"){item.trashed.toggle()}
             }.padding()
-        }.frame(minWidth:290)
+        }.frame(minWidth:290).sheet(isPresented:$manageBlocks){BlockManager(store:store,id:item.id)}
     }
 }

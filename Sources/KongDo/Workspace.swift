@@ -127,7 +127,7 @@ struct TodayPlan {
         }
         complete=due.filter{$0.completed != nil}.count
         overdue=live.filter{$0.completed==nil && ($0.due ?? now)<day}.sorted{($0.due ?? now)<($1.due ?? now)}
-        timeline=live.filter{$0.timed && $0.occurs(day)}.sorted{($0.blockStart ?? now)<($1.blockStart ?? now)}
+        timeline=data.calendarRows.filter{$0.timed && $0.occurs(day)}.sorted{($0.blockStart ?? now)<($1.blockStart ?? now)}
         let book=data.focus ?? FocusBook()
         focus=Int(book.daily()[day] ?? 0)
         habits=(data.habits ?? []).filter{!$0.archived && $0.scheduled(day)}.map{HabitStats($0,book.history,now:now)}

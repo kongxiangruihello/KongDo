@@ -12,6 +12,8 @@ struct Recess:Codable,Identifiable,Equatable {
     var first:Int
     var last:Int
     var note=""
+    var targets:[BreakGoal]?
+    var countWeekends:Bool?
     init(_ season:SeasonBreak,from start:Date,to end:Date){
         self.season=season;first=Habit.key(start);last=Habit.key(end)
     }
@@ -24,7 +26,7 @@ struct Recess:Codable,Identifiable,Equatable {
     var start:Date {Self.date(first) ?? .distantPast}
     var end:Date {Self.date(last) ?? .distantPast}
     var days:Int {(Civil.cal.dateComponents([.day],from:start,to:end).day ?? 0)+1}
-    var valid:Bool {first<=last && Self.date(first) != nil && Self.date(last) != nil}
+    var valid:Bool {validGoals && first<=last && Self.date(first) != nil && Self.date(last) != nil}
     func includes(_ date:Date)->Bool {let key=Habit.key(date);return key>=first && key<=last}
     func containsClass(_ task:Todo)->Bool{
         guard !task.trashed,task.termID != nil,let begin=task.blockStart,let finish=task.due else{return false}
@@ -59,6 +61,7 @@ extension Academy {
 struct RecessPage:View {
     @ObservedObject var store:Store
     @State private var editing:Recess?
+    @State private var planning:Recess?
     @State private var removing:Recess?
     var body:some View {
         VStack(alignment:.leading,spacing:16){
@@ -82,11 +85,12 @@ struct RecessPage:View {
                 }
             }
         }.padding(22)
+        .sheet(item:$planning){v in BreakGoals(store:store,id:v.id)}
         .sheet(item:$editing){v in RecessEditor(store:store,value:v)}
         .alert("删除这段假期？",isPresented:Binding(get:{removing != nil},set:{if !$0 {removing=nil}}),presenting:removing){v in
             Button("取消",role:.cancel){}
             Button("删除",role:.destructive){store.data.school.recesses=store.data.school.breaks.filter{$0.id != v.id}}
-        }message:{_ in Text("仅删除假期标记。原有课程保留，之前跳过的课程不会自动补排。")}
+        }message:{_ in Text("删除假期及其专项计划，保留书稿原始记录。原有课程保留，之前跳过的课程不会自动补排。")}
     }
     func row(_ v:Recess)->some View {
         let lessons=store.data.items.filter{v.containsClass($0)}
@@ -97,6 +101,7 @@ struct RecessPage:View {
                 Text(v.caption).monospacedDigit()
                 Text("共 \(v.days) 天 · "+v.status(Date())).foregroundStyle(.secondary)
                 Spacer()
+                Button("专项计划"){planning=v}.buttonStyle(.borderedProminent)
                 Button("查看日历"){store.breakTarget=v.start;store.module = .calendar}
                 Button("编辑"){editing=v}
                 Button("删除",role:.destructive){removing=v}

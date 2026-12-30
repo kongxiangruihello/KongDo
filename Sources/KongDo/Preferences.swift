@@ -107,7 +107,7 @@ extension Store {
         var copy=t
         copy.id=UUID();copy.completed=nil;copy.trashed=false
         copy.title+=" · 副本";copy.termID=nil;copy.lead=nil;copy.later=nil
-        copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
+        copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
         copy.steps=t.steps.map{StepItem(title:$0.title)}
         data.items.insert(copy,at:0)
     }

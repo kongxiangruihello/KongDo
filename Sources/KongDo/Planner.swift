@@ -8,7 +8,11 @@ struct Planner:View {
     @State private var proposed:Todo?
     @AppStorage("appearance") private var appearance=0
     @State private var lessonsOnly=false
-    @State private var tray=false
+    @AppStorage("calendarTray") private var tray=true
+    @AppStorage("calendarNavigator") private var navigator=true
+    @State private var selectedList:UUID?
+    @State private var manager:TrayEntry?
+    @State private var autoPlan=false
     @AppStorage("planSnap") private var snap=15
     private var c:Calendar {Civil.cal}
     private var day:Date {c.startOfDay(for:focus)}
@@ -18,56 +22,80 @@ struct Planner:View {
         let start=first
         return (0..<(mode==0 ? 1:mode==1 ? 7:42)).map{Civil.plus(start,$0)}
     }
-    private var tasks:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil && $0.due != nil}.sorted{($0.blockStart ?? day)<($1.blockStart ?? day)}}
+    private var tasks:[Todo]{store.data.calendarRows.sorted{($0.blockStart ?? day)<($1.blockStart ?? day)}}
     private func step(_ n:Int){
         if mode==2 {focus=c.date(byAdding:.month,value:n,to:month) ?? day}
         else {focus=Civil.plus(day,mode==0 ? n:7*n)}
     }
-    private func create(_ date:Date,_ offset:Int?=nil){
-        var t=Todo(title:"",due:date)
-        if let offset {t.schedule(date.addingTimeInterval(Double(offset)*60),minutes:60)}
+    private func create(_ date:Date,_ offset:Int?=nil,_ length:Int=60){
+        var t=Todo(title:"",list:selectedList,due:date)
+        if let offset {t.schedule(date.addingTimeInterval(Double(offset)*60),minutes:length)}
         proposed=t
     }
     private func index(_ t:Todo)->Int? {store.data.items.firstIndex{$0.id==t.id}}
     private func color(_ t:Todo)->Color{
-        if t.termID != nil {return .indigo}
-        if let g=store.data.groups.first(where:{$0.id==t.list}) {return tones[g.tone]}
-        return .accentColor
+        if t.termID != nil {return WorkArea.teaching.tone}
+        if let name=t.workArea,let area=WorkArea(rawValue:name){return area.tone}
+        if t.pages != nil {return WorkArea.reading.tone}
+        for tag in t.tags {if let area=WorkArea(rawValue:tag){return area.tone}}
+        if let p=t.phase,store.data.objectives.contains(where:{$0.research==true && $0.phases.contains{$0.id==p}}){return WorkArea.research.tone}
+        if let g=store.data.groups.first(where:{$0.id==t.list}),let area=WorkArea(rawValue:g.name){return area.tone}
+        return .secondary
+    }
+    private func open(_ t:Todo){
+        if let (i,_)=store.data.blockIndex(t.id){manager=TrayEntry(id:store.data.items[i].id)}
+        else {editing=t}
     }
     private func drop(_ values:[String],_ date:Date,_ offset:Int?=nil)->Bool {
-        guard let raw=values.first,let i=store.data.items.firstIndex(where:{$0.id.uuidString==raw}) else{return false}
+        guard let raw=values.first,let id=UUID(uuidString:String(raw.hasPrefix("add:") ? raw.dropFirst(4):raw[...])) else{return false}
         var archive=store.data
+        let add=raw.hasPrefix("add:")
+        let duplicate=NSEvent.modifierFlags.contains(.option)
+        if let (i,j)=archive.blockIndex(id){
+            let b=archive.items[i].work[j]
+            let d=Civil.cal.dateComponents([.day],from:c.startOfDay(for:b.start),to:date).day ?? 0
+            let target=offset.map{date.addingTimeInterval(Double($0)*60)} ?? Civil.plus(b.start,d)
+            guard archive.moveBlock(id,to:target,copy:duplicate) else{store.feedback("请先解锁或重开时间块");return false}
+            let changed=duplicate ? archive.items[i].work.last!:archive.items[i].work[j]
+            return saveBlock(archive,changed.display(archive.items[i]))
+        }
+        guard let i=archive.items.firstIndex(where:{$0.id==id}) else{return false}
         let t=archive.items[i]
         guard !t.trashed,t.completed==nil else{return false}
+        if (add || duplicate) && t.termID==nil {
+            let start=date.addingTimeInterval(Double(offset ?? 540)*60)
+            let b=WorkBlock(start:start,minutes:t.timed ? min(1440,t.minutes):min(60,max(1,t.openMinutes==0 ? t.estimateMinutes:t.openMinutes)))
+            archive.items[i].blocks=t.work+[b]
+            return saveBlock(archive,b.display(t))
+        }
         archive.items[i]=t.movedTo(date,offset:offset)
         archive.items[i].alignPlan(from:t)
         let moved=archive.items[i]
-        let conflict=archive.items.contains{!$0.trashed && $0.completed==nil && moved.overlaps($0)}
+        let conflict=archive.calendarRows.contains{!$0.trashed && $0.completed==nil && moved.overlaps($0)}
         guard store.commit(archive) else{return false}
         store.feedback((conflict ? "已改期，有时间冲突":"已改期")+"  ·  ⌥⌘Z 撤销")
         return true
     }
-    private var pending:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil && $0.due==nil}}
-    private var shelf:some View {
-        ScrollView(.horizontal){
-            HStack(spacing:8){
-                Text("拖入日历安排时间").font(.caption).foregroundStyle(.secondary)
-                ForEach(pending){t in chip(t).frame(width:152)}
-            }.padding(.horizontal,14).padding(.vertical,8)
-        }.frame(height:46)
+    private func saveBlock(_ next:Archive,_ row:Todo)->Bool {
+        let clash=next.calendarRows.contains{row.overlaps($0)}
+        guard store.commit(next) else{return false}
+        store.feedback(clash ? "时间块与已有安排重叠":"已更新时间块 · ⌥⌘Z 撤销")
+        return true
     }
     var body:some View {
         let visible=days
-        let entries=tasks.filter{mode==2 || !lessonsOnly || $0.termID != nil}
+        let entries=tasks.filter{(!lessonsOnly || $0.termID != nil) && (selectedList==nil || $0.list==selectedList)}
         return VStack(spacing:0){
-            HStack(spacing:13){
+            HStack(spacing:10){
+                Button{navigator.toggle()}label:{Image(systemName:"sidebar.left")}.help("显示或隐藏导航")
                 StudyHeading(focus.formatted(.dateTime.year().month(.wide)),"CALENDAR")
                 Button("今天"){focus=Date()}
                 Button{step(-1)}label:{Image(systemName:"chevron.left")}
                 Button{step(1)}label:{Image(systemName:"chevron.right")}
                 DatePicker("跳转",selection:$focus,displayedComponents:.date).labelsHidden()
                 Spacer()
-                Button("待排 \(pending.count)",systemImage:"tray"){tray.toggle();lessonsOnly=false}
+                Button("智能排程",systemImage:"wand.and.stars"){autoPlan=true}
+                Button{tray.toggle()}label:{Image(systemName:"sidebar.right")}.help("显示或隐藏排程助手")
                 Picker("视图",selection:$mode){
                     Text("日").tag(0)
                     Text("周").tag(1)
@@ -79,38 +107,49 @@ struct Planner:View {
             if mode != 2 {
                 PlanSummary(days:visible,tasks:entries,terms:store.data.school.terms,lessonsOnly:$lessonsOnly,snap:$snap)
             }
-            if tray && !lessonsOnly {shelf}
-            if mode==2 {monthGrid(visible,entries)} else {timeline(visible,entries)}
+            HSplitView {
+                if navigator {CalendarNavigator(store:store,focus:$focus,list:$selectedList,onlyLessons:$lessonsOnly).frame(minWidth:200,idealWidth:222,maxWidth:290)}
+                Group {
+                    if mode==2 {monthGrid(visible,entries)} else {timeline(visible,entries)}
+                }.frame(minWidth:545,maxWidth:.infinity,maxHeight:.infinity)
+                if tray {
+                    CalendarInbox(store:store,date:day,list:selectedList,open:open,manage:{manager=TrayEntry(id:$0)},plan:{autoPlan=true})
+                        .frame(minWidth:196,idealWidth:220,maxWidth:320)
+                }
+            }
             Divider()
             HStack {
-                Label("双击空白处新建 · 拖动改期 · 拖动底边调整时长",systemImage:"cursorarrow")
+                Label("框选新建 · 拖动改期 · 拖底边调时长 · ⌥ 拖动复制时间块",systemImage:"cursorarrow")
                 Spacer()
                 Label("时间冲突",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
-                Text("仅显示已排期待办")
+                Text("仅显示未完成任务")
             }.font(.caption).foregroundStyle(.secondary).padding(10)
         }.frame(minWidth:900,minHeight:610)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onChange(of:mode){if mode==2 {lessonsOnly=false}}
         .onChange(of:store.breakTarget,initial:true){
             guard let start=store.breakTarget else{return}
-            store.breakTarget=nil;focus=start;mode=2;lessonsOnly=false
+            store.breakTarget=nil;selectedList=nil;focus=start;mode=2;lessonsOnly=false
         }
         .onChange(of:store.teachingTarget,initial:true){
             guard let id=store.teachingTarget else{return}
-            store.teachingTarget=nil
+            store.teachingTarget=nil;selectedList=nil
             if let date=tasks.first(where:{$0.id==id})?.blockStart {
                 focus=date;mode=1;lessonsOnly=false
             }
         }
         .onChange(of:store.calendarTarget,initial:true){
             guard let id=store.calendarTarget else{return}
-            store.calendarTarget=nil
+            store.calendarTarget=nil;selectedList=nil
             if let target=tasks.first(where:{$0.id==id}),let date=target.blockStart {
                 focus=date
                 mode=0
-                lessonsOnly=false;editing=target
+                lessonsOnly=false;open(target)
             }
         }
+        .onChange(of:store.data.groups){if !store.data.groups.contains(where:{$0.id==selectedList}){selectedList=nil}}
+        .sheet(isPresented:$autoPlan){AutoPlan(store:store,first:day){date in focus=date;mode=1;lessonsOnly=false;selectedList=nil}}
+        .sheet(item:$manager){m in BlockManager(store:store,id:m.id)}
         .sheet(item:$proposed){item in PlanForm(item:item,store:store)}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
     }
@@ -130,7 +169,7 @@ struct Planner:View {
             Text(t.title).font(.caption).lineLimit(1)
             Spacer(minLength:0)
         }.padding(4).background(color(t).opacity(0.13),in:RoundedRectangle(cornerRadius:5))
-            .onTapGesture{editing=t}.draggable(t.id.uuidString).help(t.title)
+            .onTapGesture{open(t)}.draggable(t.id.uuidString).help(t.title)
     }
     private func monthGrid(_ visible:[Date],_ entries:[Todo])->some View {
         VStack(spacing:1){
@@ -210,9 +249,7 @@ struct Planner:View {
         let slots=DaySlot.layout(list,day:date)
         return GeometryReader{geo in
             ZStack(alignment:.topLeading){
-                Rectangle().fill(c.isDateInToday(date) ? Color.accentColor.opacity(0.05):Color.primary.opacity(0.001))
-                    .contentShape(Rectangle())
-                    .onTapGesture(count:2,coordinateSpace:.local){p in create(date,Int(p.y/CGFloat(max(1,snap)))*max(1,snap))}
+                RangeCanvas(date:date,snap:snap,height:height){offset,n in create(date,offset,n)}
                 ForEach(0..<Int(height/60),id:\.self){h in
                     Divider().offset(y:CGFloat(h*60)).allowsHitTesting(false)
                 }
@@ -232,7 +269,13 @@ struct Planner:View {
         let length=CGFloat(min(finish,end).timeIntervalSince(max(start,date))/60)
         let w=width/CGFloat(slot.count)
         let lane=slot.lane
-        return TimeTile(item:t,date:date,snap:max(1,snap),tint:color(t),conflict:slot.conflict,canResize:finish<=end,length:length,width:w,open:{editing=t},resize:{n in
+        return TimeTile(item:t,date:date,snap:max(1,snap),tint:color(t),conflict:slot.conflict,canResize:finish<=end,length:length,width:w,open:{open(t)},resize:{n in
+            if let (i,j)=store.data.blockIndex(t.id){
+                var data=store.data
+                if data.moveBlock(t.id,to:start,minutes:n){_=saveBlock(data,data.items[i].work[j].display(data.items[i]))}
+                else {store.feedback("请先解锁或重开时间块")}
+                return
+            }
             if let i=index(t){store.data.items[i].schedule(start,minutes:n)}
         }).offset(x:w*CGFloat(lane),y:top)
     }
