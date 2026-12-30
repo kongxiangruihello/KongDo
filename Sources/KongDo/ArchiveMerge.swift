@@ -47,6 +47,10 @@ struct ArchiveMerge {
         out.school=school
         out.registry.entries=try list(base.records,local.records,other.records){"成果 · "+$0.title}
         out.registry.plans=try list(base.registry.plans,local.registry.plans,other.registry.plans){"聘期 · "+$0.name}
+        let dates=try list(base.specialDays,local.specialDays,other.specialDays){"纪念日 · "+$0.name}
+        out.anniversaries=dates.isEmpty ? nil:dates
+        let pin=one(base.pinnedDay,local.pinnedDay,other.pinnedDay,"纪念日置顶")
+        out.pinnedDay=dates.contains{$0.id==pin} ? pin:nil
         var days=local.logs
         for k in Set(base.logs.keys).union(other.logs.keys).sorted(){
             days[k]=one(base.logs[k],local.logs[k],other.logs[k],"日志 · "+dayTitle(k))

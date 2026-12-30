@@ -1,4 +1,10 @@
-# KongDo 3.0.1
+# KongDo 3.0.2
+
+## 3.0.2 倒数纪念日
+
+- 点击顶部菜单栏图标，选择右上角「… → 倒数纪念日」，或在首页点击「倒数纪念日」。可登记多个日期，默认将新增日期置顶。点击置顶卡片可编辑、更换或取消置顶。
+- 置顶日期显示在菜单栏弹窗与首页顶部，可另行开启菜单栏天数。按本机公历日计算，支持一次性和每年重复，2 月 29 日在平年按 2 月 28 日显示。
+- 纪念日与置顶选择纳入备份和云盘同步。请先把所有参与同步的 Mac 升级至 3.0.2，旧版本不保留新增字段。
 
 ## 3.0.1 菜单栏番茄计时
 
@@ -146,7 +152,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-3.0.1.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v3.0.1/KongDo-3.0.1.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-3.0.2.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v3.0.2/KongDo-3.0.2.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -160,7 +166,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 3.0.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 3.0.1 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

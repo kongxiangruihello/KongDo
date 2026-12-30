@@ -17,6 +17,7 @@ struct Dashboard:View {
     @AppStorage("deskYear") private var yearVisible=true
     @AppStorage("deskHours") private var hoursVisible=true
     @State private var arranging=false
+    @State private var dayManager=false
     private func visibility(_ block:DeskBlock)->Binding<Bool>{
         switch block {
         case .today:return $today
@@ -46,6 +47,7 @@ struct Dashboard:View {
         let blocks=DeskBlock.order(order).filter{visibility($0).wrappedValue}
         return ScrollView {
             VStack(spacing:18){
+                if let d=store.data.pinned {DayRibbon(entry:d,compact:false){dayManager=true}}
                 banner(plan)
                 HStack(spacing:12){
                     summary("待办",String(plan.due.count-plan.complete),"checklist",palette.tint){list("today")}
@@ -67,6 +69,7 @@ struct Dashboard:View {
             }.padding(24).frame(maxWidth:1320).frame(maxWidth:.infinity)
         }.background(StudyPaper())
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
+        .sheet(isPresented:$dayManager){DayManager(store:store){dayManager=false}.frame(width:380,height:480)}
         .sheet(isPresented:$arranging){DeskLayoutEditor(order:$order,visible:visibility,done:$showDone,reset:reset)}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
     }
@@ -104,6 +107,7 @@ struct Dashboard:View {
             Spacer()
             VStack(alignment:.trailing,spacing:22){
                 HStack(spacing:18){
+                    Button{dayManager=true}label:{Label("倒数纪念日",systemImage:"calendar.badge.clock")}
                     Button{store.module = .journal}label:{Label("今日日志",systemImage:"book.pages")}
                     Button{arranging=true}label:{Label("自定义首页",systemImage:"slider.horizontal.3")}
                 }.buttonStyle(.plain)

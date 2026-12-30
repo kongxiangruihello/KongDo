@@ -7,17 +7,21 @@ struct MenuClockPanel:View {
     @AppStorage("quietFocus") private var quiet=false
     @AppStorage("focusWork") private var minutes=60
     @State private var tab=2
+    @State private var showDays=false
     @State private var date=Date()
     @State private var filter="today"
     private let blue=Color(red:0.29,green:0.45,blue:0.98)
     var body:some View {
         VStack(spacing:0){
+            if let d=store.data.pinned,!showDays {DayRibbon(entry:d,compact:true){showDays=true}}
             Group {
+                if showDays {DayManager(store:store){showDays=false}} else {
                 switch tab {
                 case 0: tasks
                 case 1: calendar
                 case 3: settings
-                default: FocusRoom(store:store,compact:true,immersive:.constant(false))
+                default: FocusRoom(store:store,compact:true,manageDays:{showDays=true},immersive:.constant(false))
+                }
                 }
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
             HStack(spacing:0){
@@ -31,10 +35,10 @@ struct MenuClockPanel:View {
         .tint(blue)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onAppear{tab=2;date=Date();store.installClock()}
-        .onDisappear{tab=2}
+        .onDisappear{tab=2;showDays=false}
     }
     private func icon(_ index:Int,_ symbol:String,_ label:String)->some View {
-        Button{tab=index}label:{
+        Button{showDays=false;tab=index}label:{
             Image(systemName:symbol).font(.system(size:index==2 ? 23:19,weight:.semibold))
                 .foregroundStyle(tab==index ? blue:Color.secondary.opacity(0.55))
                 .frame(maxWidth:.infinity,maxHeight:.infinity).contentShape(Rectangle())
@@ -101,6 +105,7 @@ struct MenuClockPanel:View {
     private var settings:some View {
         VStack(alignment:.leading,spacing:22){
             Text("计时设置").font(.system(size:18,weight:.semibold))
+            Button("倒数纪念日",systemImage:"calendar.badge.clock"){showDays=true}
             Stepper("番茄时长 · \(minutes) 分钟",value:$minutes,in:1...720)
             Toggle("关闭结束提示音",isOn:$quiet).onChange(of:quiet){store.scheduleClock()}
             Text("时长调整从下一轮生效。收起面板不会暂停计时。").font(.callout).foregroundStyle(.secondary)
@@ -127,6 +132,8 @@ struct MenuClockPanel:View {
     clock.active?.pause(now.addingTimeInterval(90))
     store.snapshot.focus=clock
     precondition(host.fittingSize==size && store.book.active?.display(now.addingTimeInterval(120))=="58:30")
+    store.snapshot.saveDay(Anniversary(name:"交稿",day:20271231),pin:true)
+    precondition(host.fittingSize==size)
     let other=NSHostingView(rootView:FocusRoom(store:store,immersive:.constant(false)))
     precondition(other.fittingSize.width>=800 && store.book.active?.seconds==90)
     store.finishClock()

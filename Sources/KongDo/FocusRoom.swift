@@ -2,10 +2,15 @@ import SwiftUI
 
 struct ClockBadge:View {
     @ObservedObject var store:Store
+    @AppStorage("pinDaysInBar") private var showDays=false
     var body:some View {
-        if let run=store.data.focus?.active {
-            TimelineView(.periodic(from:.now,by:1)){context in
-                Text((run.since==nil ? "Ⅱ ":run.kind.rest ? "休 ":"")+run.display(context.date)).monospacedDigit()
+        let run=store.data.focus?.active
+        let pin=showDays ? store.data.pinned:nil
+        if run != nil || pin != nil {
+            TimelineView(.periodic(from:.now,by:run==nil ? 30:1)){context in
+                let timer=run.map{($0.since==nil ? "Ⅱ ":$0.kind.rest ? "休 ":"")+$0.display(context.date)}
+                let days=pin?.distance(context.date)
+                Text([timer,days].compactMap{$0}.joined(separator:" · ")).monospacedDigit()
             }
         } else {Image(systemName:"checkmark.circle")}
     }
@@ -15,6 +20,7 @@ struct FocusRoom:View {
     @ObservedObject var store:Store
     @State private var page=0
     var compact=false
+    var manageDays:(()->Void)?=nil
     private var kind:ClockKind {
         get {store.focusMode}
         nonmutating set {store.focusMode=newValue}
@@ -97,6 +103,7 @@ struct FocusRoom:View {
                 if !compact {Button("沉浸专注"){enter()}}
                 Divider()
                 Text("本组已完成 \(store.book.streak) / 4 轮")
+                if let manageDays {Button("倒数纪念日",systemImage:"calendar.badge.clock",action:manageDays)}
                 if compact {Divider();StatusMenu(store:store)}
             }label:{Image(systemName:"ellipsis").font(compact ? .body:.title2).frame(width:30,height:30)}
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多")

@@ -64,6 +64,7 @@ import SwiftUI
         try portfolioChecks()
         try mergeChecks()
         try driveChecks()
+        try anniversaryChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)
