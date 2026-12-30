@@ -11,7 +11,12 @@ struct EditHistory {
         before.focus=nil;after.focus=nil
         guard before != after else{return}
         var key:UUID?
-        if before.items.count==after.items.count {
+        var matchingArchive=before
+        matchingArchive.journals=after.journals
+        if matchingArchive==after {
+            let dates=Set(before.logs.keys).union(after.logs.keys).filter{before.logs[$0] != after.logs[$0]}
+            if dates.count==1,let d=dates.first {key=after.logs[d]?.id}
+        } else if before.items.count==after.items.count {
             let changed=before.items.indices.filter{before.items[$0] != after.items[$0]}
             if changed.count==1,let index=changed.first {
                 let a=before.items[index],b=after.items[index]

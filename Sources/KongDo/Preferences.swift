@@ -48,7 +48,7 @@ struct Preferences:View {
                     Toggle("关闭导航动效",isOn:$reduce)
                 }
                 Section("快捷键"){
-                    Text("⇧⌘M 清单多选　⌥⌘K 快速添加　⇧⌘F 全局搜索　⌘0–9 切换模块")
+                    Text("⇧⌘M 清单多选　⌥⌘K 快速添加　⇧⌘F 全局搜索　⌘0–9 切换模块　⌘J 日志")
                     Text("⌥⌘Z 撤销数据操作　⇧⌥⌘Z 重做　⌘Z 撤销文本编辑")
                 }
             }.tabItem{Label("通用",systemImage:"gearshape")}

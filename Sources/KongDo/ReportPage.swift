@@ -7,8 +7,14 @@ struct ReportPage:View {
     @State private var date=Date()
     @State private var item:Todo?
     @State private var now=Date()
+    @State private var personal=false
+    init(store:Store,anchor:Date=Date()){
+        self.store=store;_date=State(initialValue:anchor)
+    }
     var body:some View {
         let report=WorkReport(store.data,period,date,cutoff:max(now,Date()))
+        let journal=store.data.journalSummary(report,personal)
+        let output=report.markdown+"\n\n"+journal
         return VStack(spacing:0){
             HStack{
                 Picker("周期",selection:$period){
@@ -19,8 +25,8 @@ struct ReportPage:View {
                 Button{date=period.shift(date,1)}label:{Image(systemName:"chevron.right")}.disabled(report.end>Date())
                 Button("本"+period.rawValue){date=Date()}
                 Spacer()
-                Button("复制"){NSPasteboard.general.clearContents();NSPasteboard.general.setString(report.markdown,forType:.string)}
-                Button("导出 Markdown"){export(report)}
+                Button("复制"){NSPasteboard.general.clearContents();NSPasteboard.general.setString(output,forType:.string)}
+                JournalExport(store:store,name:"工作回顾-"+dayTitle(Habit.key(report.start)),text:output)
             }.padding()
             ScrollView {
                 VStack(alignment:.leading,spacing:16){
@@ -51,6 +57,8 @@ struct ReportPage:View {
                     }.padding(18).background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:14))
                     rows("已完成",report.finished)
                     rows("本期到期仍待办",report.pending)
+                    Toggle("在预览、复制和导出中包含个人反思",isOn:$personal)
+                    Text(verbatim:journal).textSelection(.enabled).lineSpacing(5).deskCard()
                 }.padding(.horizontal,20).padding(.bottom,20)
             }
         }.sheet(item:$item){t in TaskSheet(store:store,original:t)}
@@ -78,14 +86,6 @@ struct ReportPage:View {
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-        }
-    }
-    private func export(_ r:WorkReport){
-        let panel=NSSavePanel()
-        panel.nameFieldStringValue="KongDo-工作回顾-\(Habit.key(r.start)).md"
-        if panel.runModal() == .OK,let url=panel.url {
-            do {try r.markdown.write(to:url,atomically:true,encoding:.utf8)}
-            catch {store.message=error.localizedDescription}
         }
     }
 }

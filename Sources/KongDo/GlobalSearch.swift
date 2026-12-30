@@ -16,6 +16,9 @@ struct SearchEntry:Identifiable {
                 hits.append(Self(id:id,title:title,type:type,target:target,details:detail))
             }
         }
+        for d in data.logs.keys.sorted(by:>) {
+            if let log=data.logs[d] {add(log.id,dayTitle(d),"日志",.journal,log.lines(true).joined(separator:" "))}
+        }
         let names=Dictionary(uniqueKeysWithValues:data.groups.map{($0.id,$0.name)})
         for g in data.objectives {add(g.id,g.name,"目标",.goals,g.note+" "+g.phases.map(\.title).joined(separator:" "))}
         for h in data.habits ?? [] {add(h.id,h.name,"习惯",.habits,h.rhythm.rawValue)}

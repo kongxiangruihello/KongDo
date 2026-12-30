@@ -1,5 +1,5 @@
 set -euo pipefail
-version=2.7.0
+version=2.8.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -63,6 +63,12 @@ echo "::notice::Testing application"
 "$bin" --desk-render --night
 python3 - <<'CHECK'
 import zipfile,xml.etree.ElementTree as ET
+with zipfile.ZipFile("journal-test.docx") as z:
+    for name in z.namelist():
+        if not name.endswith("/"):ET.fromstring(z.read(name))
+    content="".join(ET.fromstring(z.read("word/document.xml")).itertext())
+    assert "查证 <版本> & 史料" in content and "私人文字" not in content
+print("DOCX package and journal XML verified")
 with zipfile.ZipFile('exchange-test.xlsx') as z:
     for name in z.namelist():
         if not name.endswith('/'):ET.fromstring(z.read(name))
@@ -77,8 +83,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v2.6.0/KongDo-2.6.0.dmg -o "$qa/previous.dmg"
-echo "c86ca935434ffba77be670af31b966077a9b9ea0487d16e142ac59ace43abb3b  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v2.7.0/KongDo-2.7.0.dmg -o "$qa/previous.dmg"
+echo "c6c0c607fa1ce4f0c26739c97235c10dedd67d82b17d621f1f9b92c8ff55179c  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -96,7 +102,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='2.6.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='2.7.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

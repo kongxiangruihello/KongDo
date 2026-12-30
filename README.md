@@ -1,4 +1,10 @@
-# KongDo 2.7.0
+# KongDo 2.8.0
+
+## 2.8 个人工作日志与每日回顾
+
+- 首页「今日日志」或 ⌘J 打开每日一页。日历圆点标明已写日志的日期，可补记、预排、检索正文和日期。晨间三件事独立勾选，昨日的明日计划自动显示。
+- 分栏记录科研、教学、阅读、写作，晚间回顾当日收获。清单完成项、已保存的专注时长、书稿登记字数按本机日期自动汇总，数据变动会更新统计。
+- 工作回顾按所选日期生成周报、月报和年度总结。单日日志和周期回顾均支持 Word、PDF、Markdown。个人反思默认不进入文档和回顾复制内容，但会出现在本机检索与 JSON 备份中。请妥善保存备份，旧版重新保存数据会丢失日志。
 
 ## 2.7 任务资料与修改历史
 
@@ -118,7 +124,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-2.7.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.7.0/KongDo-2.7.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-2.8.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.8.0/KongDo-2.8.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -132,7 +138,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.6.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.7.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

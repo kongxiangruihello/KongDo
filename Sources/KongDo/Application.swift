@@ -21,7 +21,7 @@ import SwiftUI
             LibraryCommands(store:store)
             CommandMenu("导航"){
                 ForEach(Array(Module.allCases.enumerated()),id:\.offset){index,m in
-                    Button(m.rawValue){store.module=m}.keyboardShortcut(KeyEquivalent(Character(String(index))))
+                    Button(m.rawValue){store.module=m}.keyboardShortcut(KeyEquivalent(Character(m == .journal ? "j":String(index))))
                 }
             }
             CommandGroup(after:.appInfo){
@@ -57,6 +57,7 @@ import SwiftUI
         try recessChecks()
         try allocationChecks()
         try dossierChecks()
+        try journalChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)

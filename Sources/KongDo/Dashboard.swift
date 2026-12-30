@@ -103,7 +103,10 @@ struct Dashboard:View {
             }
             Spacer()
             VStack(alignment:.trailing,spacing:22){
-                Button{arranging=true}label:{Label("自定义首页",systemImage:"slider.horizontal.3")}.buttonStyle(.plain)
+                HStack(spacing:18){
+                    Button{store.module = .journal}label:{Label("今日日志",systemImage:"book.pages")}
+                    Button{arranging=true}label:{Label("自定义首页",systemImage:"slider.horizontal.3")}
+                }.buttonStyle(.plain)
                 Button{
                     store.listFilter="today";store.listSearch="";store.listSelection=nil
                     store.taskAction="new";store.module = .tasks
