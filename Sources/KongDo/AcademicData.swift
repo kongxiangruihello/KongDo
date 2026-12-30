@@ -80,6 +80,11 @@ extension Todo {
         Todo(title:title,priority:priority,notes:notes,labels:labels,steps:steps.map{$0.fresh},richNote:richNote)
     }
     func subsequent(_ date:Date)->Date? {
+        if let extraRule {
+            guard let next=extraRule.next(date,anchor:anchor ?? date) else{return nil}
+            if let until,Civil.cal.startOfDay(for:next)>Civil.cal.startOfDay(for:until){return nil}
+            return next
+        }
         guard let cycle else{return nil}
         var d=date
         for _ in 0..<min(99,max(1,interval ?? 1)){

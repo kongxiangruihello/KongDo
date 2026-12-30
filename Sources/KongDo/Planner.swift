@@ -330,17 +330,9 @@ struct PlanForm:View {
         VStack(alignment:.leading,spacing:15){
             Text("新建日程").font(.title2.bold())
             TextField("任务名称",text:$item.title)
-            Toggle("指定时间",isOn:$item.timed)
-            if let date=Binding($item.due){
-                if item.timed {
-                    DatePicker("开始",selection:Binding(get:{item.blockStart ?? date.wrappedValue},set:{v in item.schedule(v,minutes:item.minutes)}))
-                    DatePicker("截止",selection:Binding(get:{date.wrappedValue},set:{v in
-                        if let s=item.blockStart,v>s {item.schedule(s,minutes:Int((v.timeIntervalSince(s)/60).rounded()))}
-                    }))
-                    if store.data.items.contains(where:{!$0.trashed && $0.completed==nil && item.overlaps($0)}){
-                        Label("与已有任务时间重叠",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
-                    }
-                } else {DatePicker("日期",selection:date,displayedComponents:.date)}
+            ScheduleButton(item:$item)
+            if item.timed && store.data.items.contains(where:{!$0.trashed && $0.completed==nil && item.overlaps($0)}){
+                Label("与已有任务时间重叠",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
             Picker("清单",selection:$item.list){
                 Text("收集箱").tag(nil as UUID?)

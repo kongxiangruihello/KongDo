@@ -132,6 +132,8 @@ struct MenuClockPanel:View {
     defer {try? FileManager.default.removeItem(at:root)}
     let store=Store(folder:root)
     guard store.database != nil else{throw Failure("测试库不可用")}
+    let picker=NSHostingView(rootView:SchedulePicker(task:Todo(title:"测试日期")){_ in})
+    precondition(picker.fittingSize==NSSize(width:332,height:550))
     let host=NSHostingView(rootView:MenuClockPanel(store:store))
     let size=host.fittingSize
     precondition(size.width==312 && size.height==554)

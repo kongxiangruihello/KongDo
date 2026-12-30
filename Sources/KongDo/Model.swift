@@ -61,6 +61,8 @@ struct Todo: Codable, Identifiable, Equatable {
     var related:[UUID]?
     var changes:[TaskChange]?
     var todayPin:Int?
+    var extraRule:ExtraRule?
+    var remindAtStart:Bool?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }

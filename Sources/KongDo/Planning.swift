@@ -46,6 +46,7 @@ extension Archive {
                 for k in copy.steps.indices {copy.steps[k].done=false;copy.steps[k].id=UUID()}
                 extra.append(copy)
                 items[i].cycle=nil
+                items[i].extraRule=nil
                 items[i].anchor=nil
             }
             if done {items[i].later=nil;if let pages=items[i].pages {items[i].readPages=pages}}
@@ -69,15 +70,16 @@ extension Todo {
     static var wholeHour:Int {min(23,max(0,UserDefaults.standard.object(forKey:"wholeHour") as? Int ?? 9))}
     var alertDate:Date? {
         guard let due,let minutes=lead,completed==nil,!trashed else{return nil}
-        let base=timed ? due:Calendar.current.date(bySettingHour:Self.wholeHour,minute:0,second:0,of:due)
+        let base=timed ? (remindAtStart==true ? blockStart:due):Calendar.current.date(bySettingHour:Self.wholeHour,minute:0,second:0,of:due)
         return base?.addingTimeInterval(-Double(minutes)*60)
     }
     var scheduleText:String {
         var parts=[String]()
         if let due {parts.append(due.formatted(date:.abbreviated,time:timed ? .shortened:.omitted))}
-        if cycle == .monthly && lastWeekday==true {parts.append("每月最后一个工作日")}
+        if let extraRule {parts.append(extraRule.rawValue)}
+        else if cycle == .monthly && lastWeekday==true {parts.append("每月最后一个工作日")}
         else if let cycle {parts.append((interval ?? 1)>1 ? "间隔 \(interval ?? 1) · "+cycle.rawValue:cycle.rawValue)}
-        if let lead {parts.append(lead==0 ? "到时提醒":"提前 \(lead) 分钟")}
+        if let lead {parts.append(remindAtStart==true && timed ? "开始时提醒":lead==0 ? "到时提醒":"提前 \(lead) 分钟")}
         return parts.joined(separator:" · ")
     }
     static func parse(_ raw:String,now:Date=Date())->Todo {

@@ -45,22 +45,23 @@ struct Workspace:View {
                 VStack(spacing:2){
                     Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:48,height:48)
                     if !compact {Text("KongDo").font(.system(size:14,weight:.semibold,design:.serif)).tracking(0.6).padding(.bottom,6)}
-                    ForEach(Module.allCases){m in
-                        let selected=store.module==m
-                        if m == .focus || m == .academic {Rectangle().fill(.white.opacity(0.18)).frame(width:30,height:1).padding(.vertical,2)}
-                        Button{store.module=m}label:{
-                            VStack(spacing:5){
-                                Image(systemName:m.symbol).font(.system(size:19,weight:selected ? .semibold:.regular))
-                                if !compact {Text(m.rawValue).font(.system(size:12,weight:selected ? .semibold:.regular))}
-                            }.frame(width:compact ? 42:62,height:compact ? 42:43)
-                            .foregroundStyle(selected ? Color.white:Color.white.opacity(0.78))
-                            .background(selected ? palette.tint:hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
-                            .contentShape(Rectangle())
-                        }.buttonStyle(.plain).help(m.rawValue).accessibilityLabel(m.rawValue)
-                        .animation(reduce ? nil:.easeOut(duration:0.16),value:selected)
-                        .onHover{inside in hover=inside ? m:nil}
-                    }
-                    Spacer(minLength:4)
+                    VStack(spacing:0){
+                        ForEach(Module.allCases){m in
+                            let selected=store.module==m
+                            Button{store.module=m}label:{
+                                VStack(spacing:5){
+                                    Image(systemName:m.symbol).font(.system(size:19,weight:selected ? .semibold:.regular))
+                                    if !compact {Text(m.rawValue).font(.system(size:12,weight:selected ? .semibold:.regular))}
+                                }.frame(width:compact ? 42:62,height:compact ? 42:48)
+                                .foregroundStyle(selected ? Color.white:Color.white.opacity(0.78))
+                                .background(selected ? palette.tint:hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
+                                .frame(maxHeight:.infinity)
+                                .contentShape(Rectangle())
+                            }.buttonStyle(.plain).help(m.rawValue).accessibilityLabel(m.rawValue)
+                            .animation(reduce ? nil:.easeOut(duration:0.16),value:selected)
+                            .onHover{inside in hover=inside ? m:nil}
+                        }
+                    }.frame(maxHeight:.infinity).padding(.vertical,6)
                     Button{compact.toggle()}label:{Image(systemName:compact ? "chevron.right":"chevron.left")}.help("切换精简导航")
                     SettingsLink{Image(systemName:"gearshape").font(.title3)}.help("设置").padding(.vertical,10)
                 }.buttonStyle(.plain).foregroundStyle(.white).padding(.vertical,9).frame(width:compact ? 58:82)

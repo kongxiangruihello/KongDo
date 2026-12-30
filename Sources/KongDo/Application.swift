@@ -46,6 +46,7 @@ import SwiftUI
         calendarChecks()
         try navigationChecks()
         try todayPinChecks()
+        try scheduleDraftChecks()
         try checkFocus()
         try habitChecks()
         checkDashboard()

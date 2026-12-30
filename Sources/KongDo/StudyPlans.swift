@@ -109,7 +109,7 @@ struct ReadingEditor:View {
                 TextField("已读页数",value:Binding(get:{item.readPages ?? 0},set:{item.readPages=$0}),format:.number)
                 Toggle("设定读完日期",isOn:Binding(get:{item.due != nil},set:{v in
                     item.due=v ? Date():nil
-                    if !v {item.timed=false;item.lead=nil;item.cycle=nil;item.anchor=nil}
+                    if !v {item.timed=false;item.lead=nil;item.cycle=nil;item.anchor=nil;item.extraRule=nil;item.remindAtStart=nil}
                 }))
                 if let d=Binding($item.due){DatePicker("读完日期",selection:d,displayedComponents:.date)}
             }

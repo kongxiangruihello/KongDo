@@ -25,6 +25,8 @@ struct Home:View {
     @Binding var selection:UUID?
     @State var now = Date()
     @State var pending:UUID?
+    @State private var draftSchedule:Todo?
+    @State private var pickingDate=false
     @FocusState var adding:Bool
     @FocusState var searching:Bool
     @AppStorage("appearance") var appearance = 0
@@ -80,7 +82,7 @@ struct Home:View {
         .onChange(of:store.data.smart){counts=store.data.badges(now)}
         .onChange(of:Civil.cal.startOfDay(for:now)){counts=store.data.badges(now)}
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
-        .onChange(of:filter){selection=nil;search="";batch=false;checked=[]}
+        .onChange(of:filter){draftSchedule=nil;selection=nil;search="";batch=false;checked=[]}
         .onChange(of:search){selection=nil;checked=[]}
         .onChange(of:batch){checked=[];selection=nil}
         .sheet(item:$ruleEdit){rule in SmartEditor(rule:rule,store:store,filter:$filter)}
@@ -170,19 +172,28 @@ struct Home:View {
             }.listStyle(.sidebar)
         }
     }
+    private var draftTask:Todo {
+        var value=Todo.capture(draft,groups:store.data.groups,defaultList:active?.id)
+        if value.due==nil && ["today","week","tomorrow"].contains(filter){
+            value.due=Civil.plus(Date(),filter=="tomorrow" ? 1:0)
+        }
+        return value
+    }
+    private var scheduledDraft:Todo {
+        var value=draftTask
+        if let draftSchedule {value.applySchedule(draftSchedule)}
+        return value
+    }
     func add(){
         let name=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !name.isEmpty else{return}
-        var item=Todo.capture(name,groups:store.data.groups)
+        var item=scheduledDraft
         guard !item.title.isEmpty else{store.message="请填写任务名称。";return}
-        if item.list==nil {item.list=active?.id}
-        if item.due==nil && ["today","week","tomorrow"].contains(filter){
-            item.due=Calendar.current.date(byAdding:.day,value:filter=="tomorrow" ? 1:0,to:Date())
-        }
         if filter.hasPrefix("#"){item.labels=([String(filter.dropFirst())]+item.tags.filter{$0 != String(filter.dropFirst())}).joined(separator:" ")}
         store.data.items.insert(item,at:0)
         guard Storage.ready else{return}
         selection=item.id
+        draftSchedule=nil
         draft=""
         adding=true
     }
@@ -204,10 +215,18 @@ struct Home:View {
                     HStack{
                         Button(action:add){Image(systemName:"plus").foregroundStyle(.teal)}.buttonStyle(.plain)
                         TextField("输入任务  ·  @清单  #标签  !1",text:$draft).focused($adding).onSubmit(add).textFieldStyle(.plain)
+                        Button{pickingDate=true}label:{
+                            Image(systemName:draftSchedule?.due==nil ? "calendar":"calendar.badge.checkmark")
+                        }.buttonStyle(.plain).help("日期与时间")
+                        .popover(isPresented:$pickingDate){
+                            SchedulePicker(task:draftSchedule ?? draftTask){result in
+                                draftSchedule=result;pickingDate=false
+                                DispatchQueue.main.async{adding=true}
+                            }
+                        }
                     }.padding(12).background(Color.accentColor.opacity(0.08),in:RoundedRectangle(cornerRadius:7))
-                    if !draft.isEmpty {
-                        let parsed=Todo.capture(draft,groups:store.data.groups,defaultList:active?.id)
-                        let info=parsed.preview(store.data.groups)
+                    if !draft.isEmpty || draftSchedule != nil {
+                        let info=scheduledDraft.preview(store.data.groups)
                         if !info.isEmpty {Label(info,systemImage:"calendar").font(.caption).foregroundStyle(.teal)}
                     }
                 }
@@ -247,7 +266,7 @@ struct Home:View {
                             .foregroundStyle(due < (item.timed ? now:Calendar.current.startOfDay(for:now)) && item.completed == nil ? Color.red:.secondary)
                     }
                     if item.lead != nil {Image(systemName:"bell.fill").foregroundStyle(.teal)}
-                    if item.cycle != nil {Image(systemName:"repeat")}
+                    if item.repeatingSchedule {Image(systemName:"repeat")}
                     if !item.steps.isEmpty{Label("\(item.steps.filter(\.done).count)/\(item.steps.count)",systemImage:"checklist")}
                     if let tag=item.tags.first{Text("#"+tag).foregroundStyle(.teal)}
                     Spacer()

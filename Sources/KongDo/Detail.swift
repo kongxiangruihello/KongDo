@@ -53,6 +53,7 @@ struct Inspector:View {
     var body:some View {
         VStack(spacing:0){
             TaskMasthead(task:$item,toggle:{store.data.setCompleted([item.id],item.completed==nil)}).disabled(item.trashed)
+            ScheduleButton(item:$item).padding(.horizontal,14).padding(.top,10).disabled(item.trashed)
             Picker("详情页",selection:$page){
                 Text("详情").tag(0)
                 Text("资料").tag(1)
@@ -120,20 +121,6 @@ struct Inspector:View {
                         ForEach(Todo.outputs,id:\.self){kind in Text(kind).tag(Optional(kind))}
                     }
                     TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
-                }
-                Section("排期与提醒") {
-                    Toggle("设置截止日期",isOn:Binding(get:{item.due != nil},set:{value in var updated=item;updated.due=value ? Date():nil;updated.timed=false;updated.lastWeekday=nil;updated.cycle=nil;updated.until=nil;updated.interval=nil;updated.lead=nil;updated.anchor=nil;item=updated}))
-                    if let date=Binding($item.due) {
-                        DatePicker("日期",selection:date,displayedComponents:.date).onChange(of:item.due){if item.anchor != nil {item.anchor=nil}}
-                        Toggle("指定时间",isOn:$item.timed)
-                        if item.timed {
-                            DatePicker("截止时间",selection:date,displayedComponents:.hourAndMinute)
-                            DatePicker("开始",selection:Binding(get:{item.blockStart ?? date.wrappedValue},set:{v in if v<date.wrappedValue {item.duration=max(1,Int((date.wrappedValue.timeIntervalSince(v)/60).rounded()))}}),in:...date.wrappedValue.addingTimeInterval(-60))
-                            Text("时长 · \(item.minutes) 分钟").font(.caption).foregroundStyle(.secondary)
-                        }
-                        if item.completed==nil && item.termID==nil {ScheduleOptions(item:$item)}
-                        if item.termID != nil {Text("课程按教学周独立排期，请在学术页调课。").font(.caption)}
-                    }
                 }
                 if let later=item.laterDate,later>Date(){HStack{Label("稍后提醒 · "+later.formatted(),systemImage:"bell");Button("取消提醒"){item.later=nil}}}
                 Section("子任务"){StepOutline(task:$item)}
