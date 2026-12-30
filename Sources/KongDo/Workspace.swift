@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Module:String,CaseIterable,Identifiable {
-    case overview="首页",tasks="清单",calendar="日历",matrix="四象限",board="看板",focus="专注",habits="习惯"
+    case overview="首页",tasks="清单",calendar="日历",matrix="四象限",board="看板",focus="专注",habits="习惯",goals="目标"
     var id:String {rawValue}
     var symbol:String {
         switch self {
@@ -12,6 +12,7 @@ enum Module:String,CaseIterable,Identifiable {
         case .board:return "rectangle.split.3x1"
         case .focus:return "timer"
         case .habits:return "leaf"
+        case .goals:return "target"
         }
     }
 }
@@ -73,6 +74,7 @@ struct Workspace:View {
         case .board:Board(store:store,matrix:false)
         case .focus:FocusRoom(store:store,immersive:$store.immersive)
         case .habits:Habits(store:store)
+        case .goals:GoalCenter(store:store)
         }
     }
 }
@@ -111,6 +113,6 @@ func checkDashboard(){
     let deleted=Todo(title:"删除",due:now,trashed:true)
     let plan=TodayPlan(Archive(items:[old,scheduled,done,deleted],habits:[Habit(name:"读书",start:day)]),now:now)
     precondition(plan.due.count==2 && plan.ratio==0.5 && plan.overdue==[old] && plan.timeline==[scheduled] && plan.habits.count==1)
-    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==7)
+    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==8)
     print("Dashboard checks passed: due, progress, overdue, timeline, habits and empty state")
 }

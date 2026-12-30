@@ -60,6 +60,18 @@ struct Inspector:View {
                         Text("收集箱").tag(nil as UUID?)
                         ForEach(store.data.groups.filter{!$0.isFolder}){group in Text(group.name).tag(Optional(group.id))}
                     }
+                    if !store.data.objectives.isEmpty {
+                        Picker("目标阶段",selection:$item.phase){
+                            Text("未关联").tag(nil as UUID?)
+                            ForEach(store.data.objectives){goal in
+                                ForEach(goal.phases){phase in
+                                    if !goal.archived || item.phase==phase.id {
+                                        Text(goal.name+" · "+phase.title).tag(Optional(phase.id))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Picker("优先级",selection:$item.priority){
                         Text("P1 · 高").tag(1)
                         Text("P2 · 中").tag(2)
