@@ -6,7 +6,7 @@ struct Academic:View {
     var body:some View {
         VStack(spacing:0){
             HStack{
-                Label("学术工作",systemImage:"graduationcap").font(.title2.bold())
+                StudyHeading("学术工作","ACADEMIA")
                 Spacer()
                 Picker("模块",selection:$tab){
                     Text("学期课表").tag(0)

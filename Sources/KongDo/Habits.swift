@@ -13,7 +13,7 @@ struct Habits:View {
         HStack(spacing:0){
             VStack(alignment:.leading,spacing:16){
                 HStack {
-                    Label("习惯",systemImage:"leaf.fill").font(.title.bold()).foregroundStyle(.teal)
+                    StudyHeading("习惯","RITUALS")
                     Spacer()
                     Button{edit=Habit()}label:{Image(systemName:"plus.circle.fill").font(.title2)}.buttonStyle(.plain).help("新建习惯")
                 }.padding(.horizontal,14)

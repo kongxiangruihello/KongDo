@@ -106,7 +106,7 @@ extension Store {
     func duplicate(_ t:Todo){
         var copy=t
         copy.id=UUID();copy.completed=nil;copy.trashed=false
-        copy.title+=" · 副本";copy.termID=nil;copy.lead=nil
+        copy.title+=" · 副本";copy.termID=nil;copy.lead=nil;copy.later=nil
         copy.steps=t.steps.map{StepItem(title:$0.title)}
         data.items.insert(copy,at:0)
     }

@@ -44,7 +44,7 @@ struct Dashboard:View {
                 }
                 if !left && !right {Button("恢复首页内容"){reset()}}
             }.padding(24).frame(maxWidth:1320).frame(maxWidth:.infinity)
-        }.background(Color(nsColor:.underPageBackgroundColor).opacity(0.5))
+        }.background(StudyPaper())
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
     }
@@ -54,8 +54,8 @@ struct Dashboard:View {
                 Image(systemName:symbol).font(.title3).foregroundStyle(tone)
                 Text(label).foregroundStyle(.secondary)
                 Spacer()
-                Text(value).font(.system(size:19,weight:.semibold,design:.rounded)).monospacedDigit()
-            }.padding(15).background(tone.opacity(0.085),in:RoundedRectangle(cornerRadius:14)).contentShape(Rectangle())
+                Text(value).font(.system(size:19,weight:.semibold,design:.serif)).monospacedDigit()
+            }.padding(15).background(Color(nsColor:.controlBackgroundColor).opacity(0.8),in:RoundedRectangle(cornerRadius:8)).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
     private func reset(){showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
@@ -64,11 +64,14 @@ struct Dashboard:View {
             ZStack{
                 Circle().stroke(.white.opacity(0.17),lineWidth:9)
                 Circle().trim(from:0,to:CGFloat(plan.ratio)).stroke(Color(red:1,green:0.73,blue:0.49),style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
-                Text("\(Int(plan.ratio*100))%").font(.system(size:24,weight:.medium,design:.rounded))
+                Text("\(Int(plan.ratio*100))%").font(.system(size:24,weight:.medium,design:.serif))
             }.frame(width:95,height:95)
             VStack(alignment:.leading,spacing:10){
                 Text(now.formatted(.dateTime.year().month().day().weekday())+"   ·   "+Civil.label(now)).font(.callout).opacity(0.86)
-                Text("今日概览").font(.system(size:30,weight:.semibold,design:.serif))
+                HStack(spacing:13){
+                    Text("今日案头").font(.folio(34)).tracking(3)
+                    Text("日课").font(.folio(13)).tracking(1).padding(4).background(Color(red:0.7,green:0.22,blue:0.13),in:RoundedRectangle(cornerRadius:3)).overlay(RoundedRectangle(cornerRadius:3).stroke(.white.opacity(0.55)))
+                }
                 Text(plan.due.isEmpty ? "今天还没有到期任务":"今日到期 \(plan.due.count) 项，已完成 \(plan.complete) 项").font(.body)
             }
             Spacer()
@@ -90,22 +93,23 @@ struct Dashboard:View {
                 }label:{Label("添加今日任务",systemImage:"plus").padding(.horizontal,14).padding(.vertical,9).background(.white.opacity(0.15),in:Capsule())}.buttonStyle(.plain)
             }
         }.padding(.horizontal,30).padding(.vertical,23).foregroundStyle(.white)
-        .background(LinearGradient(colors:[Color(red:0.06,green:0.13,blue:0.19),palette.tint],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:20))
+        .background(MountainScroll(tint:palette.tint)).clipShape(RoundedRectangle(cornerRadius:12))
     }
     private func panel<Content:View>(_ name:String,_ icon:String,_ color:Color,_ action:@escaping ()->Void,@ViewBuilder rows:()->Content)->some View {
         VStack(alignment:.leading,spacing:14){
             Button(action:action){
                 HStack{
                     Image(systemName:icon).foregroundStyle(color).frame(width:30,height:30).background(color.opacity(0.1),in:RoundedRectangle(cornerRadius:9))
-                    Text(name).font(.title3.bold())
+                    Text(name).font(.folio(19))
                     Spacer()
                     Image(systemName:"chevron.right").foregroundStyle(.secondary).font(.caption)
                 }.contentShape(Rectangle())
             }.buttonStyle(.plain)
+            Divider()
             rows()
         }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
-        .background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:16))
-        .overlay(RoundedRectangle(cornerRadius:16).stroke(Color.secondary.opacity(0.12)))
+        .background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:10))
+        .overlay(RoundedRectangle(cornerRadius:10).stroke(Color.secondary.opacity(0.12)))
     }
     private func list(_ filter:String){
         store.listFilter=filter;store.listSearch="";store.listSelection=nil;store.module = .tasks
@@ -159,7 +163,7 @@ struct Dashboard:View {
     }
     private func focusPanel(_ plan:TodayPlan)->some View {
         panel("今日专注","timer",.teal,{store.module = .focus}){
-            Text(clockText(plan.focus)).font(.system(size:32,weight:.medium,design:.rounded)).monospacedDigit()
+            Text(clockText(plan.focus)).font(.system(size:32,weight:.medium,design:.serif)).monospacedDigit()
             if let run=store.book.active {
                 TimelineView(.periodic(from:.now,by:1)){ctx in
                     Text((run.since==nil ? "暂停 · ":"")+run.title+"  "+run.display(ctx.date)).lineLimit(1).foregroundStyle(.teal)

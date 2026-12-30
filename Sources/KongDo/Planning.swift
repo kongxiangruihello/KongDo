@@ -37,7 +37,7 @@ extension Archive {
             let t=items[i]
             if done,let due=t.due,let next=t.nextDue(due,now:now) {
                 var copy=t
-                copy.id=UUID()
+                copy.id=UUID();copy.later=nil
                 copy.stage=nil
                 copy.manualQuadrant=nil
                 copy.due=next
@@ -47,6 +47,7 @@ extension Archive {
                 items[i].cycle=nil
                 items[i].anchor=nil
             }
+            if done {items[i].later=nil}
             items[i].completed=done ? now:nil
         }
         items.append(contentsOf:extra)
@@ -73,14 +74,19 @@ extension Todo {
     var scheduleText:String {
         var parts=[String]()
         if let due {parts.append(due.formatted(date:.abbreviated,time:timed ? .shortened:.omitted))}
-        if let cycle {parts.append((interval ?? 1)>1 ? "间隔 \(interval ?? 1) · "+cycle.rawValue:cycle.rawValue)}
+        if cycle == .monthly && lastWeekday==true {parts.append("每月最后一个工作日")}
+        else if let cycle {parts.append((interval ?? 1)>1 ? "间隔 \(interval ?? 1) · "+cycle.rawValue:cycle.rawValue)}
         if let lead {parts.append(lead==0 ? "到时提醒":"提前 \(lead) 分钟")}
         return parts.joined(separator:" · ")
     }
     static func parse(_ raw:String,now:Date=Date())->Todo {
         var t=Todo(title:raw)
         if raw.hasPrefix("\\") {t.title=String(raw.dropFirst());return t}
-        var rest=raw
+        var rest=raw.replacingOccurrences(of:"(?:隔周|每两周|每隔两周)(?:星期|周)?(?=[一二三四五六日天])",with:"隔周",options:.regularExpression)
+        rest=rest.replacingOccurrences(of:"星期(?=[一二三四五六日天])",with:"周",options:.regularExpression)
+        for (a,b) in [("明早","明天早上"),("明晚","明天晚上"),("今晚","今天晚上"),("后天早晨","后天早上")] {
+            rest=rest.replacingOccurrences(of:a,with:b)
+        }
         let c=Calendar.current
         func take(_ pattern:String)->String? {
             guard let r=rest.range(of:pattern,options:.regularExpression) else{return nil}
@@ -97,7 +103,10 @@ extension Todo {
             t.cycle=token.hasSuffix("天") ? .daily:token.hasSuffix("周") ? .weekly:token.hasSuffix("月") ? .monthly:.yearly
             specified=true
         }
-        if let token=take(#"(?:[12][0-9]{3}年)?[0-9]{1,2}月[0-9]{1,2}[日号]|[12][0-9]{3}-[0-9]{1,2}-[0-9]{1,2}"#) {
+        if take("每月最后一个工作日|每月最后工作日") != nil,let end=Self.monthEnd(now,offset:0) {
+            t.cycle = .monthly;t.lastWeekday=true;specified=true
+            day=end<Civil.cal.startOfDay(for:now) ? Self.monthEnd(now,offset:1) ?? end:end
+        } else if let token=take(#"(?:[12][0-9]{3}年)?[0-9]{1,2}月[0-9]{1,2}[日号]|[12][0-9]{3}-[0-9]{1,2}-[0-9]{1,2}"#) {
             let n=token.split(whereSeparator:{!$0.isNumber}).compactMap{Int($0)}
             guard n.count>=2 else{return Todo(title:raw)}
             let month=n[n.count-2],dom=n[n.count-1]
@@ -107,7 +116,7 @@ extension Todo {
             day=value;specified=true
         } else if let relative=take(#"[1-9][0-9]{0,2}天后"#),let distance=Int(relative.filter(\.isNumber)){
             day=Civil.plus(now,distance);specified=true
-        } else if let word=take("今天|明天|后天|(?:每|下|本)?周[一二三四五六日天]|每天|工作日|每月|每年") {
+        } else if let word=take("今天|明天|后天|(?:每|隔|下|本)?周[一二三四五六日天]|每天|工作日|每月|每年") {
             specified=true
             if word.contains("周") {
                 let goal=nums.firstIndex(of:String(word.last!)) ?? 7
@@ -116,6 +125,7 @@ extension Todo {
                 let shift=word.hasPrefix("下") ? 7+diff:word.hasPrefix("本") ? diff:(diff+7)%7
                 day=c.date(byAdding:.day,value:shift,to:now) ?? now
                 if word.hasPrefix("每"){t.cycle = .weekly}
+                if word.hasPrefix("隔"){t.cycle = .weekly;t.interval=2}
             } else if let repeatType=Cycle(rawValue:word) {
                 t.cycle=repeatType
                 if repeatType == .weekdays && !(2...6).contains(c.component(.weekday,from:now)) {

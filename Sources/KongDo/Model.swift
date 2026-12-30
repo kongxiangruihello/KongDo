@@ -39,6 +39,8 @@ struct Todo: Codable, Identifiable, Equatable {
     var interval:Int?
     var until:Date?
     var skipMissed:Bool?
+    var lastWeekday:Bool?
+    var later:Date?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }

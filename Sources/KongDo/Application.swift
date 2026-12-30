@@ -46,6 +46,7 @@ import SwiftUI
         try exchangeChecks()
         try stabilityTests()
         weekPlanChecks()
+        try captureChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)

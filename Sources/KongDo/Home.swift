@@ -114,7 +114,7 @@ struct Home:View {
         VStack(spacing:6) {
             HStack {
                 Image(systemName:"checklist").foregroundStyle(.teal)
-                Text("任务清单").font(.title2.bold())
+                StudyHeading("任务清单","TASKS")
                 Spacer()
                 Menu {
                     Button("新建清单"){editing=Grouping(name:"")}
@@ -159,12 +159,13 @@ struct Home:View {
     func add(){
         let name=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !name.isEmpty else{return}
-        var item=Todo.parse(name)
-        item.list=active?.id
+        var item=Todo.capture(name,groups:store.data.groups)
+        guard !item.title.isEmpty else{store.message="请填写任务名称。";return}
+        if item.list==nil {item.list=active?.id}
         if item.due==nil && ["today","week","tomorrow"].contains(filter){
             item.due=Calendar.current.date(byAdding:.day,value:filter=="tomorrow" ? 1:0,to:Date())
         }
-        if filter.hasPrefix("#"){item.labels=String(filter.dropFirst())}
+        if filter.hasPrefix("#"){item.labels=([String(filter.dropFirst())]+item.tags.filter{$0 != String(filter.dropFirst())}).joined(separator:" ")}
         store.data.items.insert(item,at:0)
         guard Storage.ready else{return}
         selection=item.id
@@ -178,7 +179,7 @@ struct Home:View {
                 Text(now.formatted(.dateTime.year().month().day().weekday()))
                     .font(.callout).foregroundStyle(.secondary)
                 HStack(alignment:.firstTextBaseline){
-                    Text(title).font(.system(size:29,weight:.bold)).lineLimit(1)
+                    Text(title).font(.folio(29)).lineLimit(1)
                     Text("\(visible.count)").font(.title3).foregroundStyle(.secondary)
                     Spacer()
                     Button{sort.toggle()}label:{Image(systemName:sort ? "flag.fill":"arrow.up.arrow.down")}.help(sort ? "按优先级排序，点击恢复拖动排序":"点击按优先级排序")
@@ -188,10 +189,11 @@ struct Home:View {
                 else if smart==nil && search.isEmpty && !["done","trash","late"].contains(filter){
                     HStack{
                         Button(action:add){Image(systemName:"plus").foregroundStyle(.teal)}.buttonStyle(.plain)
-                        TextField("添加任务，回车保存",text:$draft).focused($adding).onSubmit(add).textFieldStyle(.plain)
-                    }.padding(12).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:10))
+                        TextField("输入任务  ·  @清单  #标签  !1",text:$draft).focused($adding).onSubmit(add).textFieldStyle(.plain)
+                    }.padding(12).background(Color.accentColor.opacity(0.08),in:RoundedRectangle(cornerRadius:7))
                     if !draft.isEmpty {
-                        let info=Todo.parse(draft).scheduleText
+                        let parsed=Todo.capture(draft,groups:store.data.groups,defaultList:active?.id)
+                        let info=parsed.preview(store.data.groups)
                         if !info.isEmpty {Label(info,systemImage:"calendar").font(.caption).foregroundStyle(.teal)}
                     }
                 }
@@ -251,6 +253,7 @@ struct Home:View {
                 }
             }
             if !item.trashed && item.completed==nil {
+                LaterActions(store:store,item:item)
                 Button("安排到今天"){binding(item).wrappedValue.moveDay(0)}
                 Button("安排到明天"){binding(item).wrappedValue.moveDay(1)}
                 Divider()

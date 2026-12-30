@@ -10,7 +10,7 @@ struct GoalCenter:View {
     var body:some View {
         VStack(spacing:0){
             HStack{
-                Label("目标与回顾",systemImage:"target").font(.title2.bold())
+                StudyHeading("目标与回顾","REVIEW")
                 Spacer()
                 Picker("视图",selection:$review){
                     Text("长期目标").tag(false)

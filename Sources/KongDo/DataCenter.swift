@@ -12,7 +12,7 @@ struct DataCenter:View {
     var body:some View {
         VStack(spacing:0){
             HStack{
-                Label("数据中心",systemImage:"arrow.left.arrow.right").font(.title2.bold())
+                StudyHeading("数据中心","ARCHIVE")
                 Spacer()
                 Picker("页面",selection:$page){
                     Text("导入与导出").tag(0)

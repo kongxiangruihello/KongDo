@@ -13,13 +13,15 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
     private let center=UNUserNotificationCenter.current()
     private var work:Task<Void,Never>?
     @Published var issue=""
-    private var lastPlan=[UUID:String]()
+    private var lastPlan=[String:String]()
     func refresh(_ items:[Todo],force:Bool=false){
         let quiet=UserDefaults.standard.bool(forKey:"quietTitles")
-        let plan=Dictionary(uniqueKeysWithValues:items.compactMap{t -> (UUID,String)? in
-            guard let date=t.alertDate else{return nil}
-            return (t.id,String(date.timeIntervalSince1970)+"|"+(quiet ? "":t.title))
-        })
+        var events=[(String,Todo,Date)]()
+        for t in items {
+            if let d=t.alertDate {events.append((t.id.uuidString,t,d))}
+            if let d=t.laterDate,t.alertDate.map({abs($0.timeIntervalSince(d))>=1}) ?? true {events.append(("later."+t.id.uuidString,t,d))}
+        }
+        let plan=Dictionary(uniqueKeysWithValues:events.map{($0.0,String($0.2.timeIntervalSince1970)+"|"+(quiet ? "":$0.1.title))})
         if !force && plan==lastPlan && work != nil && issue.isEmpty {return}
         lastPlan=plan
         center.delegate=delegate
@@ -29,12 +31,9 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                 try await Task.sleep(for:.milliseconds(280))
                 let pending=await center.pendingNotificationRequests()
                 try Task.checkCancellation()
-                let future=items.compactMap { t -> (Todo,Date)? in
-                    guard let date=t.alertDate,date>Date() else{return nil}
-                    return (t,date)
-                }.sorted{$0.1<$1.1}
+                let future=events.filter{$0.2>Date()}.sorted{$0.2<$1.2}
                 let existing=Dictionary(pending.map{($0.identifier,$0)},uniquingKeysWith:{a,_ in a})
-                let wanted=Set(future.map{$0.0.id.uuidString})
+                let wanted=Set(future.map{$0.0})
                 let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && !$0.hasPrefix("habit.") && !wanted.contains($0)}
                 if !obsolete.isEmpty {center.removePendingNotificationRequests(withIdentifiers:obsolete)}
                 issue=""
@@ -42,10 +41,9 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                 let granted=try await center.requestAuthorization(options:[.alert,.sound])
                 try Task.checkCancellation()
                 guard granted else {issue="提醒未启用，请在系统设置的通知中允许 KongDo。";return}
-                for (item,date) in future {
+                for (id,item,date) in future {
                     try Task.checkCancellation()
-                    let id=item.id.uuidString
-                    let body=quiet ? "有一项任务即将到期":item.title
+                    let body=quiet ? "有一项任务提醒":item.title
                     if let previous=existing[id],
                         previous.content.body==body,
                         let old=(previous.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate(),
@@ -84,7 +82,7 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
     }
     func show(){
         guard let store,store.database != nil else{return}
-        let window=panel ?? NSPanel(contentRect:NSRect(x:0,y:0,width:460,height:155),styleMask:[.titled,.closable,.utilityWindow],backing:.buffered,defer:false)
+        let window=panel ?? NSPanel(contentRect:NSRect(x:0,y:0,width:580,height:398),styleMask:[.titled,.closable,.utilityWindow],backing:.buffered,defer:false)
         if panel==nil {
             panel=window
             window.isReleasedWhenClosed=false
@@ -97,29 +95,6 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
         NSApp.activate(ignoringOtherApps:true)
         window.makeKeyAndOrderFront(nil)
         NotificationCenter.default.post(name:Notification.Name("KongDoFocus"),object:nil)
-    }
-}
-struct QuickEntry:View {
-    @ObservedObject var store:Store
-    @State private var text=""
-    @FocusState var focus:Bool
-    var body:some View {
-        let item=Todo.parse(text)
-        VStack(alignment:.leading,spacing:12){
-            TextField("例如，明天下午两点备课，提前半小时提醒",text:$text).focused($focus).font(.title3).textFieldStyle(.plain)
-            Divider()
-            HStack {
-                Text(item.due==nil ? "收集箱":item.scheduleText).font(.caption).foregroundStyle(.teal)
-                Spacer()
-                Button("取消"){text="";QuickPanel.shared.panel?.orderOut(nil)}.keyboardShortcut(.cancelAction)
-                Button("添加"){
-                    store.data.items.insert(item,at:0)
-                    if Storage.ready {text="";QuickPanel.shared.panel?.orderOut(nil)}
-                }.keyboardShortcut(.defaultAction).disabled(item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-            }
-        }.padding(18).frame(width:460)
-        .onAppear{focus=true}
-        .onReceive(NotificationCenter.default.publisher(for:Notification.Name("KongDoFocus"))){_ in focus=true}
     }
 }
 struct StatusMenu:View {
@@ -135,12 +110,27 @@ struct StatusMenu:View {
         }
         Button("打开 KongDo"){openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}
         Divider()
-        let today=store.data.items.filter{$0.matches("today","",now:Date())}
+        let today=store.data.items.filter{$0.matches("today","",now:Date())}.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}
         Text("今日待办 · \(today.count)")
-        ForEach(Array(today.prefix(8))){item in
-            Button{store.data.setCompleted([item.id],true)}label:{Label(item.title,systemImage:"circle")}
+        ForEach(Array(today.prefix(8))){item in shortcut(item)}
+        Menu("已逾期"){
+            ForEach(Array(store.data.items.filter{$0.matches("late","",now:Date())}.prefix(12))){item in shortcut(item)}
+        }
+        Menu("收集箱"){
+            ForEach(Array(store.data.items.filter{$0.matches("inbox","",now:Date())}.prefix(12))){item in shortcut(item)}
         }
         Divider()
         Button("退出 KongDo"){NSApp.terminate(nil)}
+    }
+    private func shortcut(_ item:Todo)->some View {
+        Menu(item.title){
+            if !item.scheduleText.isEmpty {Text(item.scheduleText)}
+            Button("标记完成"){store.data.setCompleted([item.id],true)}
+            LaterActions(store:store,item:item)
+            Button("在清单中查看"){
+                store.listFilter="all";store.listSearch="";store.listSelection=item.id;store.module = .tasks
+                openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)
+            }
+        }
     }
 }

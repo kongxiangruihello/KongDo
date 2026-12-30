@@ -39,7 +39,7 @@ struct FocusRoom:View {
         VStack(spacing:0){
             if !immersive {
                 HStack {
-                    Label("专注",systemImage:"timer").font(.title2.bold())
+                    StudyHeading("专注","FOCUS")
                     Spacer()
                     Picker("视图",selection:$page){
                         Text("计时").tag(0)

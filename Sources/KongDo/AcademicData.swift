@@ -81,7 +81,7 @@ extension Todo {
         guard let cycle else{return nil}
         var d=date
         for _ in 0..<min(99,max(1,interval ?? 1)){
-            guard let next=cycle.following(d,anchor:anchor ?? date) else{return nil}
+            guard let next=(cycle == .monthly && lastWeekday==true ? Self.monthEnd(d,offset:1):cycle.following(d,anchor:anchor ?? date)) else{return nil}
             d=next
         }
         if let until, Civil.cal.startOfDay(for:d)>Civil.cal.startOfDay(for:until){return nil}

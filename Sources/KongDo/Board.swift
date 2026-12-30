@@ -35,7 +35,7 @@ struct Board:View {
             HStack(spacing:15){
                 Image(systemName:matrix ? "square.grid.2x2":"rectangle.split.3x1").font(.title).foregroundStyle(.teal)
                 VStack(alignment:.leading,spacing:4){
-                    Text(matrix ? "四象限":"项目看板").font(.title.bold())
+                    StudyHeading(matrix ? "四象限":"项目看板",matrix ? "PRIORITIES":"PROJECTS")
                     Text(matrix ? "P1、P2 为重要 · 今天到期或已逾期为紧急":"拖动卡片切换阶段 · 拖到另一张卡片前排序").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()

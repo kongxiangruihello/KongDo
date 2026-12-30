@@ -52,6 +52,7 @@ struct ScheduleOptions:View {
             Text("不重复").tag(nil as Cycle?)
             ForEach(Cycle.allCases,id:\.self){type in Text(type.rawValue).tag(Optional(type))}
         }
+        if item.cycle == .monthly {Toggle("每月最后一个工作日（周一至周五）",isOn:Binding(get:{item.lastWeekday==true},set:{item.lastWeekday=$0}))}
         if item.cycle != nil {
             Toggle("跳过已错过的周期",isOn:Binding(get:{item.skipMissed ?? false},set:{item.skipMissed=$0}))
             Stepper("每 \(item.interval ?? 1) 个周期",value:Binding(get:{item.interval ?? 1},set:{item.interval=$0}),in:1...99)

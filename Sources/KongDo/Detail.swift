@@ -91,7 +91,7 @@ struct Inspector:View {
                     TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
                 }
                 Section {
-                    Toggle("设置截止日期",isOn:Binding(get:{item.due != nil},set:{value in var updated=item;updated.due=value ? Date():nil;updated.timed=false;updated.cycle=nil;updated.until=nil;updated.interval=nil;updated.lead=nil;updated.anchor=nil;item=updated}))
+                    Toggle("设置截止日期",isOn:Binding(get:{item.due != nil},set:{value in var updated=item;updated.due=value ? Date():nil;updated.timed=false;updated.lastWeekday=nil;updated.cycle=nil;updated.until=nil;updated.interval=nil;updated.lead=nil;updated.anchor=nil;item=updated}))
                     if let date=Binding($item.due) {
                         DatePicker("日期",selection:date,displayedComponents:.date).onChange(of:item.due){if item.anchor != nil {item.anchor=nil}}
                         Toggle("指定时间",isOn:$item.timed)
@@ -104,6 +104,7 @@ struct Inspector:View {
                         if item.termID != nil {Text("课程按教学周独立排期，请在学术页调课。").font(.caption)}
                     }
                 }
+                if let later=item.laterDate,later>Date(){HStack{Label("稍后提醒 · "+later.formatted(),systemImage:"bell");Button("取消提醒"){item.later=nil}}}
                 Section("子任务"){
                     ForEach($item.steps){$part in
                         HStack {

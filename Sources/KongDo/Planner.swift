@@ -56,7 +56,7 @@ struct Planner:View {
         let entries=tasks.filter{mode==2 || !lessonsOnly || $0.termID != nil}
         return VStack(spacing:0){
             HStack(spacing:13){
-                Text(focus.formatted(.dateTime.year().month(.wide))).font(.title.bold())
+                StudyHeading(focus.formatted(.dateTime.year().month(.wide)),"CALENDAR")
                 Button("今天"){focus=Date()}
                 Button{step(-1)}label:{Image(systemName:"chevron.left")}
                 Button{step(1)}label:{Image(systemName:"chevron.right")}
