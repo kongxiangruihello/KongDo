@@ -18,6 +18,7 @@ import SwiftUI
                 Button("检查更新…"){AppUpdateWindow.shared.show()}
             }
         }
+        Window("日历 · KongDo",id:"calendar"){ Planner(store:store).disabled(store.database==nil) }.defaultSize(width:1140,height:780)
         MenuBarExtra("KongDo",systemImage:"checkmark.circle"){StatusMenu(store:store)}
         Settings {
             Form {
@@ -37,7 +38,7 @@ import SwiftUI
                         Button("恢复备份…"){store.restore()}
                     }.disabled(store.database == nil)
                 }
-                Section("KongDo 1.1.0"){Button("检查更新…"){AppUpdateWindow.shared.show()}}
+                Section("KongDo 1.2.0"){Button("检查更新…"){AppUpdateWindow.shared.show()}}
             }.formStyle(.grouped).frame(width:420,height:430)
         }
     }
@@ -50,6 +51,7 @@ import SwiftUI
         }
         try Updater.testProgress()
         try planningChecks()
+        calendarChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)

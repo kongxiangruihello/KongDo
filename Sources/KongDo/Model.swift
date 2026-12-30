@@ -30,6 +30,7 @@ struct Todo: Codable, Identifiable, Equatable {
     var cycle:Cycle?
     var anchor:Date?
     var lead:Int?
+    var duration:Int?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }

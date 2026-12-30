@@ -11,6 +11,7 @@ let navigation = [
     ("trash","回收站","trash",Color.gray)
 ]
 struct Home:View {
+    @Environment(\.openWindow) var openWindow
     @ObservedObject var store:Store
     @State var checked=Set<UUID>()
     @State var batch=false
@@ -46,6 +47,7 @@ struct Home:View {
         .preferredColorScheme(appearance == 0 ? nil : appearance == 1 ? .light : .dark)
         .toolbar {
             ToolbarItemGroup {
+                Button("日历",systemImage:"calendar"){openWindow(id:"calendar")}.keyboardShortcut("2")
                 Button("新增任务",systemImage:"plus"){batch=false;if smart != nil || ["done","trash","late"].contains(filter){filter="inbox"};search="";adding=true}.keyboardShortcut("n")
                 Button("搜索",systemImage:"magnifyingglass"){searching=true}.keyboardShortcut("f")
                 Button("检查更新",systemImage:"arrow.down.circle"){AppUpdateWindow.shared.show()}
@@ -116,6 +118,7 @@ struct Home:View {
                 .overlay(alignment:.trailing){if !search.isEmpty {Button{search=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).padding(.trailing,5)}}
                 .padding(.horizontal,12)
             List(selection:Binding<String?>(get:{filter},set:{if let value=$0 {filter=value;search=""}})){
+                Button{openWindow(id:"calendar")}label:{Label("日历",systemImage:"calendar").foregroundStyle(.teal)}.buttonStyle(.plain)
                 ForEach(navigation,id:\.0){row in link(row.0,row.1,row.2,row.3)}
                 if let rules=store.data.smart,!rules.isEmpty {
                     Section("智能清单"){

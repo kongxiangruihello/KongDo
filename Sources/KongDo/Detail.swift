@@ -73,7 +73,11 @@ struct Inspector:View {
                     if let date=Binding($item.due) {
                         DatePicker("日期",selection:date,displayedComponents:.date).onChange(of:item.due){if item.anchor != nil {item.anchor=nil}}
                         Toggle("指定时间",isOn:$item.timed)
-                        if item.timed {DatePicker("时间",selection:date,displayedComponents:.hourAndMinute)}
+                        if item.timed {
+                            DatePicker("截止时间",selection:date,displayedComponents:.hourAndMinute)
+                            DatePicker("开始",selection:Binding(get:{item.blockStart ?? date.wrappedValue},set:{v in if v<date.wrappedValue {item.duration=max(1,Int((date.wrappedValue.timeIntervalSince(v)/60).rounded()))}}),in:...date.wrappedValue.addingTimeInterval(-60))
+                            Text("时长 · \(item.minutes) 分钟").font(.caption).foregroundStyle(.secondary)
+                        }
                         if item.completed==nil {ScheduleOptions(item:$item)}
                     }
                 }
