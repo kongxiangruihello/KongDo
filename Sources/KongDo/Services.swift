@@ -13,7 +13,15 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
     private let center=UNUserNotificationCenter.current()
     private var work:Task<Void,Never>?
     @Published var issue=""
-    func refresh(_ items:[Todo]){
+    private var lastPlan=[UUID:String]()
+    func refresh(_ items:[Todo],force:Bool=false){
+        let quiet=UserDefaults.standard.bool(forKey:"quietTitles")
+        let plan=Dictionary(uniqueKeysWithValues:items.compactMap{t -> (UUID,String)? in
+            guard let date=t.alertDate else{return nil}
+            return (t.id,String(date.timeIntervalSince1970)+"|"+(quiet ? "":t.title))
+        })
+        if !force && plan==lastPlan && work != nil && issue.isEmpty {return}
+        lastPlan=plan
         center.delegate=delegate
         work?.cancel()
         work=Task {
@@ -25,6 +33,7 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                     guard let date=t.alertDate,date>Date() else{return nil}
                     return (t,date)
                 }.sorted{$0.1<$1.1}
+                let existing=Dictionary(pending.map{($0.identifier,$0)},uniquingKeysWith:{a,_ in a})
                 let wanted=Set(future.map{$0.0.id.uuidString})
                 let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && !$0.hasPrefix("habit.") && !wanted.contains($0)}
                 if !obsolete.isEmpty {center.removePendingNotificationRequests(withIdentifiers:obsolete)}
@@ -36,13 +45,14 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                 for (item,date) in future {
                     try Task.checkCancellation()
                     let id=item.id.uuidString
-                    if let previous=pending.first(where:{$0.identifier==id}),
-                        previous.content.body==item.title,
+                    let body=quiet ? "有一项任务即将到期":item.title
+                    if let previous=existing[id],
+                        previous.content.body==body,
                         let old=(previous.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate(),
                         abs(old.timeIntervalSince(date))<1 {continue}
                     let content=UNMutableNotificationContent()
                     content.title="KongDo · 任务提醒"
-                    content.body=item.title
+                    content.body=body
                     content.sound = .default
                     let comps=Calendar.current.dateComponents([.year,.month,.day,.hour,.minute,.second],from:date)
                     let trigger=UNCalendarNotificationTrigger(dateMatching:comps,repeats:false)

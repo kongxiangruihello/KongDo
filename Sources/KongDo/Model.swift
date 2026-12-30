@@ -38,6 +38,7 @@ struct Todo: Codable, Identifiable, Equatable {
     var termID:UUID?
     var interval:Int?
     var until:Date?
+    var skipMissed:Bool?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -46,7 +47,7 @@ struct Todo: Codable, Identifiable, Equatable {
         }
         if trashed { return true }
         if completed != nil { return filter == "done" }
-        let day = due.flatMap { Calendar.current.dateComponents([.day],from:Calendar.current.startOfDay(for:now),to:Calendar.current.startOfDay(for:$0)).day }
+        if filter=="all"{return true}\n        if filter=="inbox"{return list==nil}\n        if filter=="done"{return false}\n        if filter.hasPrefix("#"){return tags.contains(String(filter.dropFirst()))}\n        if filter.count==36{return list?.uuidString==filter}\n        let day = due.flatMap { Calendar.current.dateComponents([.day],from:Calendar.current.startOfDay(for:now),to:Calendar.current.startOfDay(for:$0)).day }
         switch filter {
         case "today":return day == 0
         case "late":return (day ?? 0) < 0
@@ -72,7 +73,10 @@ struct Archive: Codable, Equatable {
         let folders = Set(groups.filter(\.isFolder).map(\.id))
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
         let habitsList=habits ?? []
-        guard school.valid,validGoals, Set(habitsList.map(\.id)).count==habitsList.count, habitsList.allSatisfy({$0.valid}),
+        guard school.valid,validGoals,
+              Set((smart ?? []).map(\.id)).count==(smart ?? []).count,
+              items.allSatisfy({ (1...99).contains($0.interval ?? 1) && (0...525600).contains($0.lead ?? 0) }),
+               Set(habitsList.map(\.id)).count==habitsList.count, habitsList.allSatisfy({$0.valid}),
               version == 1, Set(groups.map(\.id)).count == groups.count,
               Set(lanes).count==lanes.count,
               Set(items.map(\.id)).count == items.count,
@@ -96,19 +100,25 @@ final class Storage {
     static var ready = false
     static let root = URL.applicationSupportDirectory.appending(path:"KongDo",directoryHint:.isDirectory)
     let folder:URL
-    private var db:OpaquePointer?
+    var db:OpaquePointer?
+    var observed:Int64=0
+    private var backedUpDay:Date?
     init(_ folder:URL) throws {
         self.folder = folder
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         guard sqlite3_open(folder.appending(path:"tasks.sqlite").path,&db) == SQLITE_OK,
               sqlite3_exec(db,"CREATE TABLE IF NOT EXISTS snapshot(id INTEGER PRIMARY KEY, payload BLOB NOT NULL)",nil,nil,nil) == SQLITE_OK
         else { throw Failure("无法打开任务数据库") }
+        sqlite3_busy_timeout(db,1200)
+        try sql("CREATE TABLE IF NOT EXISTS localRevision(id INTEGER PRIMARY KEY,library TEXT NOT NULL,revision INTEGER NOT NULL,updated INTEGER NOT NULL)")
+        try sql("INSERT OR IGNORE INTO localRevision VALUES(1,hex(randomblob(16)),0,0)")
+        observed=try version()
     }
     deinit { sqlite3_close(db) }
-    func read() throws -> Archive {
+    func read(previous:Bool=false) throws -> Archive {
         var s:OpaquePointer?
         defer { sqlite3_finalize(s) }
-        guard sqlite3_prepare_v2(db,"SELECT payload FROM snapshot WHERE id=1",-1,&s,nil) == SQLITE_OK else {throw Failure("读取失败")}
+        guard sqlite3_prepare_v2(db,previous ? "SELECT payload FROM snapshot WHERE id=2":"SELECT payload FROM snapshot WHERE id=1",-1,&s,nil) == SQLITE_OK else {throw Failure("读取失败")}
         switch sqlite3_step(s) {
         case SQLITE_DONE:return Archive()
         case SQLITE_ROW:
@@ -117,8 +127,7 @@ final class Storage {
         default:throw Failure("无法读取任务，原库已保留")
         }
     }
-    func write(_ archive:Archive) throws {
-        let data = try JSONEncoder().encode(archive)
+    func persist(_ data:Data) throws {
         var s:OpaquePointer?
         defer { sqlite3_finalize(s) }
         guard sqlite3_prepare_v2(db,"INSERT OR REPLACE INTO snapshot VALUES(1,?)",-1,&s,nil) == SQLITE_OK,
@@ -126,13 +135,16 @@ final class Storage {
               sqlite3_step(s) == SQLITE_DONE else {throw Failure("保存失败，请检查磁盘空间并重试")}
     }
     func backup(_ archive:Archive,auto:Bool) throws {
+        let today=Civil.cal.startOfDay(for:Date())
+        if auto && backedUpDay==today {return}
         let dir = folder.appending(path:"Backups")
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         let fmt = DateFormatter()
         fmt.dateFormat = auto ? "yyyy-MM-dd" : "yyyy-MM-dd-HHmmss-SSS"
-        let path = dir.appending(path:"KongDo-"+fmt.string(from:Date())+".json")
-        if auto && FileManager.default.fileExists(atPath:path.path){return}
+        let path = dir.appending(path:"KongDo-"+fmt.string(from:Date())+(auto ? "":"-"+String(UUID().uuidString.prefix(6)))+".json")
+        if auto && FileManager.default.fileExists(atPath:path.path){backedUpDay=today;return}
         try JSONEncoder().encode(archive).write(to:path,options:.atomic)
+        if auto {backedUpDay=today}
     }
 }
 @MainActor final class Store:ObservableObject {
@@ -150,25 +162,29 @@ final class Storage {
     @Published var listSearch=""
     @Published var taskAction:String?
     @Published var calendarTarget:UUID?
-    @Published var data = Archive() {
-        didSet {
-            guard let database else {return}
-            do {
-                if oldValue.academy != nil || oldValue.goals != nil || oldValue.habits != nil || oldValue.focus != nil || !oldValue.items.isEmpty || !oldValue.groups.isEmpty { try database.backup(oldValue,auto:true) }
-                try database.write(data)
-                if oldValue.habits != data.habits {HabitNotices.shared.update(data.habits ?? [])}
-                if oldValue.items != data.items {Alerts.shared.refresh(data.items)}
-                if oldValue.focus?.active != data.focus?.active {scheduleClock()}
-                Storage.ready = true
-            } catch { Storage.ready = false; message = error.localizedDescription }
-        }
-    }
+    @Published var snapshot=Archive()
+    @Published var history=EditHistory()
     @Published var message:String?
     var database:Storage?
     init(folder:URL = Storage.root) {
         do {
             let db = try Storage(folder)
-            data = try db.read()
+            do {snapshot = try db.read()} catch {
+                guard try db.number("SELECT COUNT(*) FROM snapshot WHERE id=2")==1 else{throw error}
+                let prior=try db.read(previous:true)
+                let dialog=NSAlert()
+                dialog.messageText="当前任务库无法读取"
+                dialog.informativeText="上一份快照有 \(prior.items.count) 项任务。恢复前会保存当前原始数据。"
+                dialog.addButton(withTitle:"恢复上一份快照")
+                dialog.addButton(withTitle:"取消")
+                guard dialog.runModal() == .alertFirstButtonReturn else{throw error}
+                try db.backup(prior,auto:false)
+                try db.sql("CREATE TABLE IF NOT EXISTS recovery AS SELECT * FROM snapshot WHERE 0")
+                try db.sql("INSERT INTO recovery SELECT * FROM snapshot WHERE id=1")
+                try db.write(prior)
+                snapshot=prior
+            }
+            if let raw=UserDefaults.standard.string(forKey:"landing"),let value=Module(rawValue:raw){module=value}
             database = db
             Storage.ready = true
         } catch {message = error.localizedDescription}
@@ -199,7 +215,7 @@ final class Storage {
             alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else {return}
             try database?.backup(data,auto:false)
-            data = next
+            commit(next,history:EditHistory())
         } catch {message = error.localizedDescription}
     }
 }

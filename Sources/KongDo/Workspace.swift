@@ -22,6 +22,8 @@ struct Workspace:View {
     @ObservedObject var store:Store
     @AppStorage("appearance") var appearance=0
     @AppStorage("compactRail") var compact=false
+    @AppStorage("palette") var palette=Palette.jade
+    @AppStorage("reduceMotion") var reduce=false
     @State private var globalSearch=false
     @State private var hover:Module?
     var body:some View {
@@ -37,9 +39,10 @@ struct Workspace:View {
                                 if !compact {Text(m.rawValue).font(.system(size:12,weight:selected ? .semibold:.regular))}
                             }.frame(width:compact ? 42:62,height:compact ? 42:47)
                             .foregroundStyle(selected ? Color.white:Color.primary)
-                            .background(selected ? Color(red:0.02,green:0.48,blue:0.45):hover==m ? Color.secondary.opacity(0.11):.clear,in:RoundedRectangle(cornerRadius:13))
+                            .background(selected ? palette.tint:hover==m ? Color.secondary.opacity(0.11):.clear,in:RoundedRectangle(cornerRadius:13))
                             .contentShape(Rectangle())
                         }.buttonStyle(.plain).help(m.rawValue).accessibilityLabel(m.rawValue)
+                        .animation(reduce ? nil:.easeOut(duration:0.16),value:selected)
                         .onHover{inside in hover=inside ? m:nil}
                     }
                     Spacer(minLength:4)
@@ -50,12 +53,14 @@ struct Workspace:View {
             }
             content.frame(maxWidth:.infinity,maxHeight:.infinity)
         }.frame(minWidth:compact ? 1070:1094,minHeight:680)
-        .tint(.teal)
+        .tint(palette.tint)
         .preferredColorScheme(store.immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
         .navigationTitle("KongDo · "+store.module.rawValue)
         .toolbar {
             if !store.immersive {
                 ToolbarItemGroup {
+                    Button("撤销数据操作",systemImage:"arrow.uturn.backward"){store.stepHistory(false)}.disabled(store.history.back.isEmpty)
+                    Button("重做数据操作",systemImage:"arrow.uturn.forward"){store.stepHistory(true)}.disabled(store.history.forward.isEmpty)
                     Button("新增任务",systemImage:"plus"){store.taskAction="new";store.module = .tasks}.keyboardShortcut("n")
                     Button("搜索",systemImage:"magnifyingglass"){store.taskAction="search";store.module = .tasks}.keyboardShortcut("f")
                     Button("全局搜索",systemImage:"text.magnifyingglass"){globalSearch=true}.keyboardShortcut("f",modifiers:[.command,.shift])
@@ -63,6 +68,9 @@ struct Workspace:View {
                 }
             }
         }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didWakeNotification)){_ in store.refreshNotifications()}
+        .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in store.refreshNotifications()}
+        .onReceive(NotificationCenter.default.publisher(for:.NSSystemTimeZoneDidChange)){_ in store.refreshNotifications()}
         .sheet(isPresented:$globalSearch){GlobalSearch(store:store)}
         .sheet(item:$store.incoming){batch in ImportPreview(store:store,batch:batch)}
         .onOpenURL{url in

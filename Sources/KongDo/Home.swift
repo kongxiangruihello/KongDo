@@ -29,7 +29,16 @@ struct Home:View {
     @AppStorage("appearance") var appearance = 0
     var active:Grouping? {store.data.groups.first{$0.id.uuidString == filter}}
     var title:String {search.isEmpty ? (navigation.first{$0.0 == filter}?.1 ?? active?.name ?? smart?.name ?? filter) : "搜索结果"}
-    var filtered:[Todo] {store.data.items.filter{matches($0,filter,search)}}
+    @AppStorage("dense") private var dense=false
+    @AppStorage("prioritySort") private var sort=false
+    var filtered:[Todo] {
+        let selected=smart
+        let rows=store.data.items.filter{task in
+            if let selected,search.isEmpty {return selected.accepts(task,now:now)}
+            return task.matches(filter,search,now:now)
+        }
+        return sort ? rows.sorted{$0.priority<$1.priority}:rows
+    }
     var body:some View {
         HSplitView {
             sidebar.frame(minWidth:185,idealWidth:215,maxWidth:340).padding(.top,12).background(.regularMaterial)
@@ -43,7 +52,6 @@ struct Home:View {
             }.frame(minWidth:290,idealWidth:340,maxWidth:540,maxHeight:.infinity)
         }
         .frame(minWidth:860,minHeight:540)
-        .tint(.teal)
         .preferredColorScheme(appearance == 0 ? nil : appearance == 1 ? .light : .dark)
         .onChange(of:store.taskAction,initial:true){
             guard let action=store.taskAction else{return}
@@ -87,7 +95,7 @@ struct Home:View {
         .dropDestination(for:String.self){values,_ in
             guard let raw=values.first,let i=store.data.items.firstIndex(where:{$0.id.uuidString==raw}) else{return false}
             if store.data.smart?.contains(where:{$0.id.uuidString==key}) == true {return false}
-            if key=="inbox" || UUID(uuidString:key) != nil {store.data.items[i].list=UUID(uuidString:key)}
+            if key=="inbox" || store.data.groups.contains(where:{!$0.isFolder && $0.id.uuidString==key}) {store.data.items[i].list=UUID(uuidString:key)}
             else if key=="trash"{store.data.items[i].trashed=true}
             else if key=="done"{let id=store.data.items[i].id;store.data.setCompleted([id],true)}
             else if ["today","tomorrow"].contains(key){
@@ -158,19 +166,22 @@ struct Home:View {
         }
         if filter.hasPrefix("#"){item.labels=String(filter.dropFirst())}
         store.data.items.insert(item,at:0)
+        guard Storage.ready else{return}
         selection=item.id
         draft=""
         adding=true
     }
     var center:some View {
-        VStack(alignment:.leading,spacing:0){
+        let visible=filtered
+        return VStack(alignment:.leading,spacing:0){
             VStack(alignment:.leading,spacing:12){
                 Text(now.formatted(.dateTime.year().month().day().weekday()))
                     .font(.callout).foregroundStyle(.secondary)
                 HStack(alignment:.firstTextBaseline){
                     Text(title).font(.system(size:29,weight:.bold)).lineLimit(1)
-                    Text("\(filtered.count)").font(.title3).foregroundStyle(.secondary)
+                    Text("\(visible.count)").font(.title3).foregroundStyle(.secondary)
                     Spacer()
+                    Button{sort.toggle()}label:{Image(systemName:sort ? "flag.fill":"arrow.up.arrow.down")}.help(sort ? "按优先级排序，点击恢复拖动排序":"点击按优先级排序")
                     Button(batch ? "结束":"多选"){batch.toggle()}.buttonStyle(.borderless)
                 }
                 if batch {batchBar}
@@ -185,13 +196,15 @@ struct Home:View {
                     }
                 }
             }.padding(20)
-            if filtered.isEmpty {
+            if visible.isEmpty {
                 ContentUnavailableView(search.isEmpty ? "暂无任务":"没有找到匹配项",systemImage:search.isEmpty ? "checkmark.circle":"magnifyingglass")
             } else {
-                List(filtered,selection:batch ? Binding<UUID?>.constant(nil):$selection){item in
+                List(visible,selection:batch ? Binding<UUID?>.constant(nil):$selection){item in
                     row(item).tag(item.id).draggable(item.id.uuidString)
                     .dropDestination(for:String.self){values,_ in
                         guard let raw=values.first,let from=store.data.items.firstIndex(where:{$0.id.uuidString==raw}),let to=store.data.items.firstIndex(where:{$0.id==item.id}) else{return false}
+                        guard from != to else{return false}
+                        sort=false
                         store.data.items.move(fromOffsets:IndexSet(integer:from),toOffset:from<to ? to+1:to)
                         return true
                     }
@@ -224,9 +237,23 @@ struct Home:View {
                     Text(store.data.groups.first{$0.id==item.list}?.name ?? "收集箱")
                 }.font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-        }.padding(.vertical,7).contentShape(Rectangle())
+        }.padding(.vertical,dense ? 2:8).contentShape(Rectangle())
         .contextMenu{
+            if !item.trashed {
+                Button(item.completed==nil ? "标记完成":"重新打开"){store.data.setCompleted([item.id],item.completed==nil)}
+                Button("复制为新任务"){store.duplicate(item)}
+                Menu("优先级"){
+                    ForEach(1...4,id:\.self){p in Button("P\(p)"){binding(item).wrappedValue.priority=p}}
+                }
+                Menu("移动到"){
+                    Button("收集箱"){binding(item).wrappedValue.list=nil}
+                    ForEach(store.data.groups.filter{!$0.isFolder}){g in Button(g.name){binding(item).wrappedValue.list=g.id}}
+                }
+            }
             if !item.trashed && item.completed==nil {
+                Button("安排到今天"){binding(item).wrappedValue.moveDay(0)}
+                Button("安排到明天"){binding(item).wrappedValue.moveDay(1)}
+                Divider()
                 Button(store.book.active==nil ? "为此任务专注":"查看当前专注"){
                     if store.book.active==nil {store.focusRequest=item.id}
                     store.module = .focus

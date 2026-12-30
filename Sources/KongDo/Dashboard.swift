@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Dashboard:View {
     @ObservedObject var store:Store
+    @AppStorage("palette") private var palette=Palette.jade
     @State private var now=Date()
     @State private var editing:Todo?
     @AppStorage("showSchedule") private var schedule=true
@@ -19,6 +20,12 @@ struct Dashboard:View {
         return ScrollView {
             VStack(spacing:18){
                 banner(plan)
+                HStack(spacing:12){
+                    summary("待办",String(plan.due.count-plan.complete),"checklist",palette.tint){list("today")}
+                    summary("已逾期",String(plan.overdue.count),"clock.badge.exclamationmark",.orange){list("late")}
+                    summary("专注",clockText(plan.focus),"timer",.indigo){store.module = .focus}
+                    summary("习惯达标","\(plan.habits.filter{$0.done($0.today)}.count) / \(plan.habits.count)","leaf",.green){store.module = .habits}
+                }
                 HStack(alignment:.top,spacing:18){
                     if left {
                         VStack(spacing:16){
@@ -40,6 +47,16 @@ struct Dashboard:View {
         }.background(Color(nsColor:.underPageBackgroundColor).opacity(0.5))
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
+    }
+    private func summary(_ label:String,_ value:String,_ symbol:String,_ tone:Color,_ action:@escaping ()->Void)->some View {
+        Button(action:action){
+            HStack(spacing:10){
+                Image(systemName:symbol).font(.title3).foregroundStyle(tone)
+                Text(label).foregroundStyle(.secondary)
+                Spacer()
+                Text(value).font(.system(size:19,weight:.semibold,design:.rounded)).monospacedDigit()
+            }.padding(15).background(tone.opacity(0.085),in:RoundedRectangle(cornerRadius:14)).contentShape(Rectangle())
+        }.buttonStyle(.plain)
     }
     private func reset(){showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
     private func banner(_ plan:TodayPlan)->some View {
@@ -73,7 +90,7 @@ struct Dashboard:View {
                 }label:{Label("添加今日任务",systemImage:"plus").padding(.horizontal,14).padding(.vertical,9).background(.white.opacity(0.15),in:Capsule())}.buttonStyle(.plain)
             }
         }.padding(.horizontal,30).padding(.vertical,23).foregroundStyle(.white)
-        .background(LinearGradient(colors:[Color(red:0.025,green:0.26,blue:0.28),Color(red:0.02,green:0.49,blue:0.45)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:20))
+        .background(LinearGradient(colors:[Color(red:0.06,green:0.13,blue:0.19),palette.tint],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:20))
     }
     private func panel<Content:View>(_ name:String,_ icon:String,_ color:Color,_ action:@escaping ()->Void,@ViewBuilder rows:()->Content)->some View {
         VStack(alignment:.leading,spacing:14){

@@ -53,13 +53,14 @@ struct ScheduleOptions:View {
             ForEach(Cycle.allCases,id:\.self){type in Text(type.rawValue).tag(Optional(type))}
         }
         if item.cycle != nil {
+            Toggle("跳过已错过的周期",isOn:Binding(get:{item.skipMissed ?? false},set:{item.skipMissed=$0}))
             Stepper("每 \(item.interval ?? 1) 个周期",value:Binding(get:{item.interval ?? 1},set:{item.interval=$0}),in:1...99)
             Toggle("设置重复结束日期",isOn:Binding(get:{item.until != nil},set:{item.until=$0 ? Civil.plus(item.due ?? Date(),30):nil}))
             if let end=Binding($item.until){DatePicker("重复至",selection:end,displayedComponents:.date)}
         }
         Picker("提醒",selection:$item.lead){
             Text("关闭").tag(nil as Int?)
-            Text(item.timed ? "到期时":"当天 09:00").tag(Optional(0))
+            Text(item.timed ? "到期时":String(format:"当天 %02d:00",Todo.wholeHour)).tag(Optional(0))
             ForEach([5,10,15,30,60,1440],id:\.self){n in Text(n==1440 ? "提前一天":"提前 \(n) 分钟").tag(Optional(n))}
         }
         if let date=item.alertDate {
@@ -67,7 +68,7 @@ struct ScheduleOptions:View {
                 .font(.caption).foregroundStyle(date<Date() ? Color.orange:.secondary)
         }
         if !alerts.issue.isEmpty {Text(alerts.issue).foregroundStyle(.orange)}
-        if item.cycle != nil {Text("完成后按原定日期生成下一次，子任务重置为未完成。").font(.caption).foregroundStyle(.secondary)}
+        if item.cycle != nil {Text(item.skipMissed==true ? "完成后从原排期向后找到尚未过期的一次。":"完成后按原定日期生成下一次，子任务重置为未完成。").font(.caption).foregroundStyle(.secondary)}
     }
 }
 extension Home {

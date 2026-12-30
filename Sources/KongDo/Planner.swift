@@ -69,7 +69,7 @@ struct Planner:View {
                 Label("时间冲突",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
                 Text("仅显示已排期待办")
             }.font(.caption).foregroundStyle(.secondary).padding(10)
-        }.frame(minWidth:900,minHeight:610).tint(.teal)
+        }.frame(minWidth:900,minHeight:610)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onChange(of:store.calendarTarget,initial:true){
             guard let id=store.calendarTarget else{return}

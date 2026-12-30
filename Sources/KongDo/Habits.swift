@@ -53,7 +53,7 @@ struct Habits:View {
                     }
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }
-        }.frame(minWidth:1010,minHeight:680).tint(.teal)
+        }.frame(minWidth:1010,minHeight:680)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){v in if !Civil.cal.isDate(v,inSameDayAs:now){now=v}}
         .onChange(of:store.searchTarget,initial:true){

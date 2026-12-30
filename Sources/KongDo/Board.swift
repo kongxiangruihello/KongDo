@@ -70,7 +70,7 @@ struct Board:View {
                     }
                 }
             }
-        }.frame(minWidth:860,minHeight:560).tint(.teal)
+        }.frame(minWidth:860,minHeight:560)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .onChange(of:groups){if !groups.contains(where:{$0.id==project}) {project=nil}}

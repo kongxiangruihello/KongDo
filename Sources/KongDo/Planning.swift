@@ -35,7 +35,7 @@ extension Archive {
         var extra=[Todo]()
         for i in items.indices where ids.contains(items[i].id) && !items[i].trashed && (items[i].completed == nil) == done {
             let t=items[i]
-            if done,let due=t.due,let next=t.subsequent(due) {
+            if done,let due=t.due,let next=t.nextDue(due,now:now) {
                 var copy=t
                 copy.id=UUID()
                 copy.stage=nil
@@ -53,9 +53,21 @@ extension Archive {
     }
 }
 extension Todo {
+    func nextDue(_ due:Date,now:Date)->Date? {
+        var d=due
+        let threshold=timed ? now:Civil.cal.startOfDay(for:now)
+        var rule=self
+        rule.anchor=anchor ?? due
+        while let next=rule.subsequent(d),next>d {
+            if skipMissed != true || next>=threshold {return next}
+            d=next
+        }
+        return nil
+    }
+    static var wholeHour:Int {min(23,max(0,UserDefaults.standard.object(forKey:"wholeHour") as? Int ?? 9))}
     var alertDate:Date? {
         guard let due,let minutes=lead,completed==nil,!trashed else{return nil}
-        let base=timed ? due:Calendar.current.date(bySettingHour:9,minute:0,second:0,of:due)
+        let base=timed ? due:Calendar.current.date(bySettingHour:Self.wholeHour,minute:0,second:0,of:due)
         return base?.addingTimeInterval(-Double(minutes)*60)
     }
     var scheduleText:String {

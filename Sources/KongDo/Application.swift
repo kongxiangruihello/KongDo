@@ -14,6 +14,7 @@ import SwiftUI
                 if Storage.ready{HabitNotices.shared.update(store.data.habits ?? []);Alerts.shared.refresh(store.data.items);AppUpdateInstaller.acknowledgeLaunch()}}
         }.defaultSize(width:1220,height:800)
         .commands {
+            LibraryCommands(store:store)
             CommandMenu("导航"){
                 ForEach(Array(Module.allCases.enumerated()),id:\.offset){index,m in
                     Button(m.rawValue){store.module=m}.keyboardShortcut(KeyEquivalent(Character(String(index))))
@@ -24,27 +25,7 @@ import SwiftUI
             }
         }
         MenuBarExtra {StatusMenu(store:store)} label:{ClockBadge(store:store)}
-        Settings {
-            Form {
-                Picker("外观",selection:$appearance){
-                    Text("跟随系统").tag(0)
-                    Text("浅色").tag(1)
-                    Text("深色").tag(2)
-                }
-                Section("快速添加"){
-                    Text("⌥⌘K · 在其他应用中呼出输入框")
-                    Text("试试“下周三下午两点开会，提前一小时提醒”").foregroundStyle(.secondary)
-                }
-                Section("本地数据"){
-                    Text("每天首次修改前自动备份已有任务。备份包含任务和备注，请妥善保管。")
-                    HStack {
-                        Button("立即备份"){store.backup()}
-                        Button("恢复备份…"){store.restore()}
-                    }.disabled(store.database == nil)
-                }
-                Section("KongDo 1.9.0"){Button("检查更新…"){AppUpdateWindow.shared.show()}}
-            }.formStyle(.grouped).frame(width:420,height:430)
-        }
+        Settings {Preferences(store:store)}
     }
     static func check() throws {
         if CommandLine.arguments.contains("--feed-test"){
@@ -63,6 +44,7 @@ import SwiftUI
         try goalChecks()
         try academicChecks()
         try exchangeChecks()
+        try stabilityTests()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)
