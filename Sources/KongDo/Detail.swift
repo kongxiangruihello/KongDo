@@ -1,0 +1,100 @@
+import SwiftUI
+
+struct GroupEditor:View {
+    @State var group:Grouping
+    @ObservedObject var store:Store
+    @Binding var filter:String
+    @Environment(\.dismiss) var dismiss
+    var body:some View {
+        VStack(alignment:.leading,spacing:16){
+            Text(group.isFolder ? "文件夹":"清单").font(.title2.bold())
+            TextField("名称",text:$group.name)
+            if !group.isFolder {
+                HStack {
+                    ForEach(tones.indices,id:\.self){i in
+                        Button{group.tone=i}label:{
+                            Circle().fill(tones[i]).frame(width:24,height:24)
+                                .overlay{if group.tone==i {Image(systemName:"checkmark").foregroundStyle(.white)}}
+                        }.buttonStyle(.plain)
+                    }
+                }
+                Picker("文件夹",selection:$group.folder){
+                    Text("无").tag(nil as UUID?)
+                    ForEach(store.data.groups.filter(\.isFolder)){g in Text(g.name).tag(Optional(g.id))}
+                }
+            }
+            HStack {
+                if store.data.groups.contains(where:{$0.id==group.id}){
+                    Button(group.isFolder ? "解散文件夹":"删除并将任务移入收集箱",role:.destructive){
+                        store.data.remove(group);filter="inbox";dismiss()
+                    }
+                }
+                Spacer()
+                Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
+                Button("保存"){
+                    if let i=store.data.groups.firstIndex(where:{$0.id==group.id}) {store.data.groups[i]=group}
+                    else {store.data.groups.append(group)}
+                    if !group.isFolder {filter=group.id.uuidString}
+                    dismiss()
+                }.keyboardShortcut(.defaultAction).disabled(group.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+        }.padding(24).frame(width:390)
+    }
+}
+
+struct Inspector:View {
+    @Binding var item:Todo
+    @ObservedObject var store:Store
+    let erase:()->Void
+    @State var step=""
+    var body:some View {
+        VStack(spacing:0){
+            Form {
+                Section {
+                    TextField("任务标题",text:$item.title,axis:.vertical).font(.title3.bold())
+                    Toggle("已完成",isOn:Binding(get:{item.completed != nil},set:{item.completed=$0 ? Date():nil}))
+                    if let date=item.completed {Text(date.formatted()).foregroundStyle(.secondary)}
+                }
+                Section {
+                    Picker("清单",selection:$item.list){
+                        Text("收集箱").tag(nil as UUID?)
+                        ForEach(store.data.groups.filter{!$0.isFolder}){group in Text(group.name).tag(Optional(group.id))}
+                    }
+                    Picker("优先级",selection:$item.priority){
+                        Text("P1 · 高").tag(1)
+                        Text("P2 · 中").tag(2)
+                        Text("P3 · 低").tag(3)
+                        Text("无").tag(4)
+                    }
+                    TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
+                }
+                Section {
+                    Toggle("设置截止日期",isOn:Binding(get:{item.due != nil},set:{item.due=$0 ? Date():nil}))
+                    if let date=Binding($item.due) {
+                        DatePicker("日期",selection:date,displayedComponents:.date)
+                        Toggle("指定时间",isOn:$item.timed)
+                        if item.timed {DatePicker("时间",selection:date,displayedComponents:.hourAndMinute)}
+                    }
+                }
+                Section("子任务"){
+                    ForEach($item.steps){$part in
+                        HStack {
+                            Toggle("",isOn:$part.done).labelsHidden().toggleStyle(.checkbox)
+                            TextField("步骤",text:$part.title).strikethrough(part.done)
+                            Button{item.steps.removeAll{$0.id==part.id}}label:{Image(systemName:"minus.circle")}.buttonStyle(.plain)
+                        }
+                    }
+                    TextField("＋ 添加子任务后按回车",text:$step).onSubmit{
+                        if !step.isEmpty {item.steps.append(StepItem(title:step));step=""}
+                    }
+                }
+                Section("备注"){TextEditor(text:$item.notes).frame(minHeight:95)}
+            }.formStyle(.grouped).disabled(item.trashed)
+            HStack {
+                if item.trashed {Button("永久删除",role:.destructive,action:erase)}
+                Spacer()
+                Button(item.trashed ? "恢复任务":"移入回收站"){item.trashed.toggle()}
+            }.padding()
+        }.frame(minWidth:290)
+    }
+}

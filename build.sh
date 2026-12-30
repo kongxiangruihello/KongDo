@@ -1,0 +1,80 @@
+set -euo pipefail
+version=1.0.0
+app=stage/KongDo.app
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
+swift icon.swift
+for n in 16 32 128 256 512; do
+  file="AppIcon.iconset/icon_$n"x"$n"
+  sips -z "$n" "$n" icon.png --out "$file.png"
+  sips -z "$((n*2))" "$((n*2))" icon.png --out "$file@2x.png"
+done
+iconutil -c icns AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
+iconutil -c iconset "$app/Contents/Resources/AppIcon.icns" -o checked.iconset
+for n in 16 32 128 256 512; do
+  test -s "checked.iconset/icon_${n}x${n}.png"
+  test -s "checked.iconset/icon_${n}x${n}@2x.png"
+done
+echo "Verified ten AppIcon sizes"
+for cpu in arm64 x86_64; do
+  swift build -c release --arch "$cpu" --product KongDo
+  swift build -c release --arch "$cpu" --product KongDoUpdater
+  cp "$(swift build -c release --arch "$cpu" --show-bin-path)/KongDoUpdater" "helper-$cpu"
+  cp "$(swift build -c release --arch "$cpu" --show-bin-path)/KongDo" "$cpu"
+done
+mkdir -p "$app/Contents/Helpers"
+helper="$app/Contents/Helpers/KongDoUpdater"
+lipo -create helper-arm64 helper-x86_64 -output "$helper"
+lipo "$helper" -verify_arch arm64 x86_64
+chmod +x "$helper"
+codesign --force -s - "$helper"
+bin="$app/Contents/MacOS/KongDo"
+lipo -create arm64 x86_64 -output "$bin"
+lipo "$bin" -verify_arch arm64 x86_64
+chmod +x "$bin"
+cat > "$app/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.kongoffice.KongDo</string>
+<key>CFBundleName</key><string>KongDo</string>
+<key>CFBundleExecutable</key><string>KongDo</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSMinimumSystemVersion</key><string>15.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+plutil -lint "$app/Contents/Info.plist"
+codesign --force -s - "$app"
+codesign --verify --deep --strict --verbose "$app"
+echo "Running packaged application smoke on $(uname -m)"
+"$bin" --smoke-test
+ln -s /Applications stage/Applications
+dmg="KongDo-$version.dmg"
+hdiutil create -volname KongDo -srcfolder stage -format UDZO "$dmg"
+hdiutil verify "$dmg"
+qa="$PWD/qa"
+mkdir "$qa"
+cp "$dmg" "$qa/test.dmg"
+ditto "$app" "$qa/KongDo.app"
+plutil -replace CFBundleShortVersionString -string 0.9.0 "$qa/KongDo.app/Contents/Info.plist"
+codesign --force -s - "$qa/KongDo.app"
+swiftc -parse-as-library Sources/KongDoUpdateKit/UpdateInstallCore.swift Sources/KongDo/AppUpdate.swift Sources/KongDo/AppUpdateInstaller.swift UpgradeCheck.swift -o "$qa/check"
+"$qa/check" "$qa" "$version"
+result="$qa/Updates/last-install.json"
+for i in {1..100}; do
+  if [[ -s "$result" ]]; then break; fi
+  sleep 1
+done
+cat "$result"
+python3 - "$result" "$version" <<'PY'
+import sys,json
+from pathlib import Path
+from urllib.parse import urlsplit,unquote
+r=json.load(open(sys.argv[1]))
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='0.9.0'
+assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
+print('Isolated DMG upgrade, helper relaunch and retained backup verified')
+PY
+shasum -a 256 "$dmg" > SHA256SUMS
