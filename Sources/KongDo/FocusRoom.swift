@@ -17,7 +17,10 @@ struct FocusRoom:View {
     @State private var kind=ClockKind.tomato
     @Binding var immersive:Bool
     @State private var confirm=false
-    @AppStorage("focusWork") private var work=25
+    @AppStorage("quietFocus") private var quiet=false
+    @State private var configure=false
+    @State private var day=Date()
+    @AppStorage("focusWork") private var work=60
     @AppStorage("focusCountdown") private var countdown=45
     @AppStorage("focusSmall") private var small=5
     @AppStorage("focusLarge") private var large=15
@@ -26,7 +29,7 @@ struct FocusRoom:View {
     var current:ClockKind {run?.kind ?? kind}
     var habitLinks:[Habit]{(store.data.habits ?? []).filter{$0.byFocus && !$0.archived && $0.scheduled(Date())}}
     var tasks:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil}}
-    var color:Color {immersive ? Color(red:0.82,green:0.76,blue:0.59):current.rest ? .indigo:.teal}
+    var color:Color {immersive ? Color(red:0.82,green:0.76,blue:0.59):current.rest ? .indigo:Color(red:0.29,green:0.45,blue:0.98)}
     var length:Binding<Int>{
         switch current {
         case .tomato:return $work
@@ -37,20 +40,10 @@ struct FocusRoom:View {
     }
     var body:some View {
         VStack(spacing:0){
-            if !immersive {
-                HStack {
-                    StudyHeading("专注","FOCUS")
-                    Spacer()
-                    Picker("视图",selection:$page){
-                        Text("计时").tag(0)
-                        Text("历史与统计").tag(1)
-                    }.labelsHidden().pickerStyle(.segmented).frame(width:230)
-                    Spacer()
-                    Button("沉浸专注",systemImage:"arrow.up.left.and.arrow.down.right"){enter()}.disabled(page != 0)
-                }.padding()
-                Divider()
+            if page==1 {
+                HStack{Button("返回计时"){page=0};Spacer();StudyHeading("历史与统计","FOCUS")}.padding()
+                FocusReview(store:store)
             }
-            if page==1 {FocusReview(store:store)}
             else {timerPanel}
         }.frame(minWidth:800,minHeight:640)
         .tint(color).preferredColorScheme(immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
@@ -82,88 +75,121 @@ struct FocusRoom:View {
         immersive=false
         if let w=NSApp.keyWindow,w.styleMask.contains(.fullScreen){w.toggleFullScreen(nil)}
     }
-    var timerPanel:some View {
-        VStack(spacing:18){
-            Spacer(minLength:8)
-            if !immersive {
-                Picker("模式",selection:$kind){
-                    ForEach(ClockKind.allCases,id:\.self){k in Text(k.rawValue).tag(k)}
-                }.labelsHidden().pickerStyle(.segmented).frame(width:520).disabled(run != nil)
-                if run==nil && !current.rest {
-                    Picker("关联任务或习惯",selection:$store.focusLink){
-                        Text("自由专注").tag(nil as UUID?)
-                        ForEach(habitLinks){h in Text("习惯 · "+h.name).tag(Optional(h.id))}
-                        ForEach(tasks){t in Text(t.title).tag(Optional(t.id))}
-                    }.frame(width:400)
+    private var header:some View {
+        HStack(spacing:22){
+            Menu {
+                ForEach(ClockKind.allCases,id:\.self){k in
+                    Button(k == .tomato ? "番茄计时":k.rawValue){kind=k}
                 }
-            }
-            if immersive {
-                Text("静  观").font(.folio(17)).tracking(6).foregroundStyle(color)
-            }
-            if run != nil || immersive {
-                Text(run?.title ?? habitLinks.first{$0.id==store.focusLink}?.name ?? tasks.first{$0.id==store.focusLink}?.title ?? current.rawValue)
-                    .font(.folio(23)).lineLimit(2).padding(.horizontal,40)
-            }
-            TimelineView(.periodic(from:.now,by:1)){ctx in
-                dial(ctx.date)
-            }
-            if run==nil && !immersive && current != .up {
-                HStack {
-                    Text("时长")
-                    TextField("分钟",value:length,format:.number).frame(width:62).multilineTextAlignment(.center)
-                    Stepper("分钟",value:length,in:1...720).labelsHidden()
-                    Text("分钟")
-                    ForEach(current.rest ? [5,10,15]:[25,45,60],id:\.self){n in Button("\(n)"){length.wrappedValue=n}}
+            }label:{
+                HStack(spacing:10){
+                    Text(current == .tomato ? "番茄计时":current.rawValue).font(.system(size:25,weight:.semibold))
+                    Image(systemName:"chevron.down").foregroundStyle(.secondary)
                 }
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(run != nil)
+            Spacer()
+            Button{quiet.toggle();store.scheduleClock()}label:{
+                Image(systemName:quiet ? "speaker.slash":"speaker.wave.2").font(.title2)
+            }.help(quiet ? "开启结束提示音":"关闭结束提示音")
+            Menu {
+                Button("计时时长…"){configure=true}.disabled(run != nil || current == .up)
+                Button("历史与统计"){page=1}
+                Button("沉浸专注"){enter()}
+                Divider()
+                Text("本组已完成 \(store.book.streak) / 4 轮")
+            }label:{Image(systemName:"ellipsis").font(.title2).frame(width:30,height:30)}
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多")
+        }.buttonStyle(.plain).padding(.horizontal,30).padding(.top,20)
+    }
+    private var subject:some View {
+        let title=habitLinks.first{$0.id==store.focusLink}?.name ?? tasks.first{$0.id==store.focusLink}?.title ?? "专注"
+        return Group{
+            if let run {Text(run.title)}
+            else if current.rest {Text(current.rawValue)}
+            else if immersive {Text(title)}
+            else {
+                Menu {
+                    Button("自由专注"){store.focusLink=nil}
+                    if !habitLinks.isEmpty {
+                        Section("习惯"){ForEach(habitLinks){h in Button(h.name){store.focusLink=h.id}}}
+                    }
+                    Section("任务"){ForEach(tasks){t in Button(t.title){store.focusLink=t.id}}}
+                }label:{HStack(spacing:5){Text(title).lineLimit(1);Image(systemName:"chevron.right").font(.body)}}
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal:false,vertical:true)
             }
-            HStack(spacing:14){
+        }.font(.system(size:19,weight:.medium)).lineLimit(1).frame(maxWidth:410)
+    }
+    private var controls:some View {
+        VStack(spacing:10){
+            Button{
+                if run != nil {store.toggleClock()}
+                else {store.startClock(kind,length.wrappedValue,store.focusLink)}
+            }label:{
+                Text(run==nil ? "开始":run?.since==nil ? "继续":"暂停").font(.system(size:18,weight:.medium))
+                    .frame(width:180,height:52).foregroundStyle(immersive ? Color.black:.white)
+                    .background(color,in:Capsule()).contentShape(Capsule())
+            }.buttonStyle(.plain).keyboardShortcut(run==nil ? .return:.space,modifiers:[])
+            HStack(spacing:24){
                 if let run {
-                    Button(run.since==nil ? "继续":"暂停"){store.toggleClock()}.buttonStyle(.borderedProminent).keyboardShortcut(.space,modifiers:[])
                     Button(run.kind.rest ? "结束休息":"结束并记录"){store.finishClock()}
                     if !run.kind.rest {Button("放弃"){confirm=true}}
-                } else {
-                    Button(current.rest ? "开始休息":"开始专注"){
-                        store.startClock(kind,length.wrappedValue,store.focusLink)
-                    }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                    if current.rest {Button("跳过休息"){kind = .tomato}}
-                }
+                } else if current.rest {Button("跳过休息"){kind = .tomato}}
                 if immersive {Button("退出沉浸"){leave()}.keyboardShortcut(.cancelAction)}
-            }.controlSize(.large)
-            if !immersive {
-                HStack(spacing:7){
-                    ForEach(0..<4,id:\.self){i in Circle().fill(i<store.book.streak ? Color.teal:Color.secondary.opacity(0.24)).frame(width:9,height:9)}
-                    Text("本组已完成 \(store.book.streak) / 4 轮").foregroundStyle(.secondary)
-                }.font(.callout)
-            }
-            Spacer(minLength:8)
-        }.frame(maxWidth:.infinity,maxHeight:.infinity)
-        .background{
-            if immersive {
-                MountainScroll(tint:Color(red:0.055,green:0.18,blue:0.23))
-                    .overlay(Color.black.opacity(0.44))
-                    .overlay(RadialGradient(colors:[.black.opacity(0.50),.clear],center:.center,startRadius:120,endRadius:500))
-                    .ignoresSafeArea()
-            } else {RadialGradient(colors:[color.opacity(0.12),.clear],center:.center,startRadius:10,endRadius:450)}
+            }.buttonStyle(.plain).foregroundStyle(.secondary).frame(height:18)
         }
     }
-    private func dial(_ now:Date)->some View {
+    var timerPanel:some View {
+        let totals=FocusToday(store.book,day)
+        return GeometryReader{geo in
+            let size=min(geo.size.height-320,geo.size.width-100,immersive ? 430:390)
+            VStack(spacing:0){
+                if !immersive {header}
+                else {Text("静  观").font(.folio(17)).tracking(6).foregroundStyle(color).padding(.top,18)}
+                Spacer(minLength:12)
+                subject
+                Spacer(minLength:18)
+                TimelineView(.periodic(from:.now,by:1)){ctx in dial(ctx.date,size)}
+                    .onTapGesture{if !immersive && run==nil && current != .up {configure=true}}
+                    .popover(isPresented:$configure){
+                        VStack(spacing:16){
+                            Text("计时时长 · 分钟").font(.headline)
+                            HStack{
+                                ForEach(current.rest ? [5,10,15,20]:[25,45,60,90],id:\.self){n in
+                                    Button("\(n)"){length.wrappedValue=n;configure=false}
+                                }
+                            }
+                            HStack{
+                                Stepper("\(length.wrappedValue) 分钟",value:length,in:1...720)
+                                Button("完成"){configure=false}
+                            }
+                        }.padding(20)
+                    }
+                Spacer(minLength:24)
+                controls
+                Button{page=1}label:{
+                    TimelineView(.periodic(from:.now,by:1)){ctx in
+                        Text(totals.label(run,ctx.date)).font(.system(size:16)).monospacedDigit()
+                    }
+                }.buttonStyle(.plain).foregroundStyle(.secondary).disabled(immersive).padding(.top,6)
+                Spacer(minLength:22)
+            }.frame(maxWidth:.infinity,maxHeight:.infinity)
+        }.background{
+            if immersive {MountainScroll(tint:Color(red:0.055,green:0.18,blue:0.23)).overlay(Color.black.opacity(0.48)).ignoresSafeArea()}
+            else {Color(nsColor:.textBackgroundColor)}
+        }.onAppear{day=Date()}
+        .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)){_ in day=Date()}
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didWakeNotification)){_ in day=Date()}
+    }
+    private func dial(_ now:Date,_ size:CGFloat)->some View {
         let elapsed=run?.elapsed(now) ?? 0
         let limit=run?.limit ?? (current == .up ? 0:min(720,max(1,length.wrappedValue))*60)
         let ratio=limit>0 ? elapsed/Double(limit):elapsed.truncatingRemainder(dividingBy:3600)/3600
-        let size:CGFloat=immersive ? 360:295
+        let remaining=limit==0 ? Int(elapsed):Int(ceil(max(0,Double(limit)-elapsed)))
         return ZStack{
-            if immersive {Circle().fill(.black.opacity(0.23)).overlay(Circle().stroke(color.opacity(0.36),lineWidth:1)).padding(-9)}
-            Circle().stroke(color.opacity(0.13),lineWidth:9)
-            Circle().trim(from:0,to:CGFloat(ratio)).stroke(color.gradient,style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
-            ForEach(0..<60,id:\.self){i in
-                Capsule().fill(color.opacity(i%5==0 ? 0.65:0.22)).frame(width:1.5,height:i%5==0 ? 9:4)
-                    .offset(y:16-size/2).rotationEffect(.degrees(Double(i)*6))
-            }
-            VStack(spacing:10){
-                Text(current.rawValue).font(.headline).foregroundStyle(color)
-                Text(run?.display(now) ?? clockText(limit)).font(.system(size:immersive ? 74:54,weight:.light,design:.rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                Text(run==nil ? "准备开始":run?.since==nil ? "已暂停":"计时中").foregroundStyle(.secondary)
-            }.frame(width:size*0.81)
-        }.frame(width:size,height:size)
+            Circle().stroke(Color.primary.opacity(0.065),lineWidth:6)
+            Circle().trim(from:0,to:CGFloat(ratio)).stroke(color,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
+            Text(minuteDial(remaining)).font(.system(size:size*0.208,weight:.regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55).frame(width:size*0.85)
+            if let run,run.since==nil {Text("已暂停").foregroundStyle(.secondary).offset(y:size*0.19)}
+        }.frame(width:size,height:size).contentShape(Circle())
     }
 }

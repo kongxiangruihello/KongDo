@@ -204,6 +204,8 @@ extension Archive {
     data.items[0].richNote=rich
     data.items[0].resources=[ref,saved]
     precondition(SearchEntry.find("文献 摘要",in:data).count==1)
+    let indexed=SearchEntry.find("文献 摘要",in:data)
+    precondition(indexed.first?.matches(1)==true && indexed.first?.matches(2)==true)
     let decoded=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(data)).validated()
     precondition(decoded==data)
     print("Dossier checks passed: RTF Chinese text and underline, nested tasks, template, paired links, 50-entry history, file reference and copy, URL checks, search and JSON")

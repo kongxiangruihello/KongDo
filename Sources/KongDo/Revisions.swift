@@ -81,6 +81,14 @@ struct VersionShelf:View {
                         Text("修订 \(r.id)").foregroundStyle(.secondary)
                         Spacer()
                         Text(ByteCountFormatter.string(fromByteCount:r.bytes,countStyle:.file))
+                        Button("另存 JSON…"){
+                            let panel=NSSavePanel()
+                            panel.nameFieldStringValue="KongDo-修订-\(r.id).json"
+                            if panel.runModal() == .OK,let url=panel.url,let db=store.database {
+                                do {try JSONEncoder().encode(db.checkpoint(r.id)).write(to:url,options:.atomic)}
+                                catch {status=error.localizedDescription}
+                            }
+                        }
                         Button("预览与恢复…"){
                             do{
                                 if let db=store.database {store.confirmRestore(try db.checkpoint(r.id));reload()}

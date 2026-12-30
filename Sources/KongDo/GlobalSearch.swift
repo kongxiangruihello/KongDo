@@ -6,14 +6,25 @@ struct SearchEntry:Identifiable {
     var type:String
     var target:Module
     var details:String
+    var hasMaterials=false
+    func matches(_ scope:Int)->Bool {
+        switch scope {
+        case 1:return target == .tasks
+        case 2:return hasMaterials
+        case 3:return target == .academic || type=="课程" || type=="文献"
+        case 4:return target == .journal
+        case 5:return target == .goals || target == .habits
+        default:return true
+        }
+    }
     static func find(_ query:String,in data:Archive)->[Self] {
         let tokens=query.split(whereSeparator:{$0.isWhitespace}).map(String.init)
         guard !tokens.isEmpty else{return []}
         var hits=[Self]()
-        func add(_ id:UUID,_ title:String,_ type:String,_ target:Module,_ detail:String){
+        func add(_ id:UUID,_ title:String,_ type:String,_ target:Module,_ detail:String,_ attached:Bool=false){
             let text=title+" "+type+" "+detail
             if tokens.allSatisfy({text.localizedStandardContains($0)}){
-                hits.append(Self(id:id,title:title,type:type,target:target,details:detail))
+                hits.append(Self(id:id,title:title,type:type,target:target,details:detail,hasMaterials:attached))
             }
         }
         for d in data.logs.keys.sorted(by:>) {
@@ -30,9 +41,10 @@ struct SearchEntry:Identifiable {
             let kind=t.completed != nil ? "已完成":t.pages != nil ? "文献":t.termID==nil ? "待办":"课程"
             let detail=[t.list.flatMap{names[$0]} ?? "收集箱",t.labels,t.notes,t.steps.map(\.title).joined(separator:" ")].joined(separator:" ")
             let refs=t.materials.map{$0.name+" "+$0.address}.joined(separator:" ")
-            add(t.id,t.title,kind,.tasks,detail+" "+(t.outputKind ?? "")+" "+refs)
+            add(t.id,t.title,kind,.tasks,detail+" "+(t.outputKind ?? "")+" "+refs,!t.materials.isEmpty)
         }
-        return hits
+        let exact=query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return hits.filter{$0.title.localizedStandardContains(exact)}+hits.filter{!$0.title.localizedStandardContains(exact)}
     }
 }
 private struct SearchRequest:Equatable {let query:String;let archive:Archive}
@@ -40,6 +52,7 @@ struct GlobalSearch:View {
     @ObservedObject var store:Store
     @State private var text=""
     @State private var results=[SearchEntry]()
+    @State private var scope=0
     @State private var item:Todo?
     @FocusState private var input:Bool
     @Environment(\.dismiss) var dismiss
@@ -47,11 +60,20 @@ struct GlobalSearch:View {
         VStack{
             HStack{
                 Image(systemName:"magnifyingglass")
-                TextField("搜索任务、备注、标签、子任务、课程、目标、习惯和书稿",text:$text).textFieldStyle(.plain).focused($input)
+                TextField("搜索任务、附件、日志、成果、书稿、目标和习惯",text:$text).textFieldStyle(.plain).focused($input)
                 Button("关闭"){dismiss()}.keyboardShortcut(.cancelAction)
             }.font(.title3)
             Divider()
-            List(results){r in
+            Picker("结果范围",selection:$scope){
+                Text("全部").tag(0)
+                Text("任务").tag(1)
+                Text("含附件").tag(2)
+                Text("学术").tag(3)
+                Text("日志").tag(4)
+                Text("目标与习惯").tag(5)
+            }.pickerStyle(.segmented).labelsHidden()
+            let visible=results.filter{r in scope==0 || r.matches(scope)}
+            List(visible){r in
                 Button{
                     if r.target == .tasks {item=store.data.items.first{$0.id==r.id}}
                     else {
@@ -70,7 +92,7 @@ struct GlobalSearch:View {
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-            Text("共 \(results.count) 项 · 多个关键词用空格分隔").font(.caption)
+            Text("共 \(visible.count) 项 · 多个关键词用空格分隔").font(.caption)
         }.frame(width:680,height:480).padding(20)
         .onAppear{input=true}
         .task(id:SearchRequest(query:text,archive:store.data)){

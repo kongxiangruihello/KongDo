@@ -1,4 +1,10 @@
-# KongDo 2.9.0
+# KongDo 3.0.0
+
+## 3.0 番茄计时与数据中心
+
+- 「专注」采用大字分钟表盘。首次默认 60 分钟，已有设置保留。点击圆环选择时长，左上切换模式，点击「专注」关联任务或习惯。右上角可静音、查看历史与统计或进入沉浸模式。
+- 今日时长按本机日期拆分，包含本轮已用时。完整番茄按结束日计数，提前结束只记录用时，放弃不入历史。每四个完整番茄提示长休息。
+- 数据中心新增附件中心与历史版本另存功能。全局搜索支持分类筛选，优先显示标题匹配。增加历史版本时间索引和外部改写检查。
 
 ## 2.9 学术成果档案
 
@@ -131,7 +137,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-2.9.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.9.0/KongDo-2.9.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-3.0.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v3.0.0/KongDo-3.0.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -145,7 +151,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.8.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.9.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

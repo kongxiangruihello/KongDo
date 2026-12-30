@@ -24,7 +24,7 @@ struct Preferences:View {
     @AppStorage("startWeek") var week=false
     @AppStorage("prioritySort") var sort=false
     @AppStorage("reduceMotion") var reduce=false
-    @AppStorage("focusWork") var focus=25
+    @AppStorage("focusWork") var focus=60
     @AppStorage("focusSmall") var short=5
     @AppStorage("focusLarge") var long=15
     var body:some View {

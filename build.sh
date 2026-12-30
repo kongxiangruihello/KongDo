@@ -1,5 +1,5 @@
 set -euo pipefail
-version=2.9.0
+version=3.0.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -91,8 +91,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v2.8.0/KongDo-2.8.0.dmg -o "$qa/previous.dmg"
-echo "751cabc5f3e8905736dd46f0a853e17fd9f9033d15fee81536d6bded67eae9f1  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v2.9.0/KongDo-2.9.0.dmg -o "$qa/previous.dmg"
+echo "1e979e2471a7d1c3369c9423fb61027b9923cb3020aa84ca2435292088346a66  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -110,7 +110,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='2.8.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='2.9.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

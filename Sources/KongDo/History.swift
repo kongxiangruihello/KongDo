@@ -73,6 +73,7 @@ extension Storage {
         }
     }
     func integrity()throws->String {
+        guard try version()==observed else{throw Failure("数据库已由其他进程更改，请重新打开。")}
         var stmt:OpaquePointer?
         defer{sqlite3_finalize(stmt)}
         guard sqlite3_prepare_v2(db,"PRAGMA quick_check",-1,&stmt,nil)==SQLITE_OK,

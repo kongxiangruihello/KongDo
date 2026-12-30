@@ -137,6 +137,7 @@ final class Storage {
         try sql("CREATE TABLE IF NOT EXISTS localRevision(id INTEGER PRIMARY KEY,library TEXT NOT NULL,revision INTEGER NOT NULL,updated INTEGER NOT NULL)")
         try sql("INSERT OR IGNORE INTO localRevision VALUES(1,hex(randomblob(16)),0,0)")
         try sql("CREATE TABLE IF NOT EXISTS checkpoints(rev INTEGER PRIMARY KEY,created INTEGER NOT NULL,payload BLOB NOT NULL)")
+        try sql("CREATE INDEX IF NOT EXISTS checkpointTime ON checkpoints(created)")
         observed=try version()
     }
     deinit { sqlite3_close(db) }

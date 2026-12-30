@@ -102,7 +102,7 @@ struct FocusBook:Codable,Equatable {
     func reconcileClock(){
         guard let end=data.focus?.active?.deadline,end<=Date() else{return}
         finishClock()
-        if NSApp.isActive {NSSound.beep()}
+        if NSApp.isActive && !UserDefaults.standard.bool(forKey:"quietFocus") {NSSound.beep()}
     }
     func scheduleClock(){
         let key="KongDo.Focus"
@@ -119,7 +119,7 @@ struct FocusBook:Codable,Equatable {
                 let content=UNMutableNotificationContent()
                 content.title=run.kind.rawValue+"结束"
                 content.body=run.kind.rest ? "休息结束，可以开始下一轮。":"本次专注已结束，请适当休息。"
-                content.sound = .default
+                if !UserDefaults.standard.bool(forKey:"quietFocus"){content.sound = .default}
                 let trigger=UNTimeIntervalNotificationTrigger(timeInterval:max(1,seconds),repeats:false)
                 try await center.add(UNNotificationRequest(identifier:key,content:content,trigger:trigger))
             } catch is CancellationError {} catch {message=error.localizedDescription}
@@ -144,6 +144,8 @@ func checkFocus() throws {
     precondition(book.daily()[midnight]==60 && book.history.first?.seconds==120 && book.next == .short)
     for _ in 0..<3 {book.active=run;book.finish(midnight.addingTimeInterval(900))}
     precondition(book.next == .long && book.history.count==4)
+    let totals=FocusToday(book,midnight.addingTimeInterval(1000))
+    precondition(totals.count==4 && totals.seconds==240 && minuteDial(3600)=="60:00" && minuteDial(3599)=="59:59")
     book.active=FocusRun(kind:.long,title:"休息",limit:60,since:midnight)
     book.finish(midnight.addingTimeInterval(90))
     precondition(book.next == .tomato && book.history.count==4)
@@ -155,4 +157,35 @@ func checkFocus() throws {
     book.finish(Date(),save:false)
     precondition(book.history.count==4)
     print("Focus checks passed: pause, midnight split, deadline cap, breaks, count up, discard and persistence")
+}
+
+func minuteDial(_ seconds:Int)->String {String(format:"%02ld:%02ld",seconds/60,seconds%60)}
+
+struct FocusToday {
+    let first:Date,end:Date
+    var count=0
+    var seconds=0.0
+    init(_ book:FocusBook,_ now:Date){
+        first=Civil.cal.startOfDay(for:now)
+        end=Civil.plus(first,1)
+        for r in book.history where !r.kind.rest {
+            if r.kind == .tomato,r.limit>0,r.seconds>=Double(r.limit)-0.01,let d=r.pieces.last?.end,d>=first,d<end {count+=1}
+            seconds+=saved(r,end)
+        }
+    }
+    func saved(_ r:FocusRun,_ now:Date)->Double {
+        var total=0.0
+        for p in r.pieces {total+=max(0,min(now,end,p.end).timeIntervalSince(max(first,p.start)))}
+        return total
+    }
+    func label(_ r:FocusRun?,_ now:Date)->String {
+        var total=seconds
+        if let r,!r.kind.rest {
+            total+=saved(r,now)
+            if let start=r.since {total+=max(0,min(now,end,r.deadline ?? now).timeIntervalSince(max(start,first)))}
+        }
+        let m=Int(total)/60
+        let duration=m>=60 ? "\(m/60)小时\(m%60)分钟":"\(m)分钟"
+        return "今日专注：\(count) 个番茄 · "+duration
+    }
 }
