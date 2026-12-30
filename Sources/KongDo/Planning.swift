@@ -37,7 +37,7 @@ extension Archive {
             let t=items[i]
             if done,let due=t.due,let next=t.nextDue(due,now:now) {
                 var copy=t
-                copy.id=UUID();copy.later=nil
+                copy.id=UUID();copy.todayPin=nil;copy.later=nil
                 copy.stage=nil
                 copy.changes=nil;copy.related=nil;copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
                 copy.manualQuadrant=nil

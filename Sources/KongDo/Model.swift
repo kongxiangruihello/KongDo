@@ -4,6 +4,11 @@ import UniformTypeIdentifiers
 import SQLite3
 
 let tones:[Color] = [.teal,.blue,.indigo,.orange,.pink,.green,.purple]
+// Kept only for old backup and sync compatibility.
+struct Stage:Codable,Identifiable,Equatable {
+    var id=UUID()
+    var title:String
+}
 struct Grouping: Codable, Identifiable, Equatable {
     var id = UUID()
     var name:String
@@ -55,6 +60,7 @@ struct Todo: Codable, Identifiable, Equatable {
     var resources:[MaterialRef]?
     var related:[UUID]?
     var changes:[TaskChange]?
+    var todayPin:Int?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -105,7 +111,7 @@ struct Archive: Codable, Equatable {
               items.allSatisfy({ (1...99).contains($0.interval ?? 1) && (0...525600).contains($0.lead ?? 0) }),
                Set(habitsList.map(\.id)).count==habitsList.count, habitsList.allSatisfy({$0.valid}),
               version == 1, Set(groups.map(\.id)).count == groups.count,
-              Set(lanes).count==lanes.count,
+              Set((stages ?? []).map(\.id)).count==(stages ?? []).count,
               Set(allIDs).count == allIDs.count,
               groups.allSatisfy({ tones.indices.contains($0.tone) && ($0.folder == nil || (!$0.isFolder && folders.contains($0.folder!))) }),
               items.allSatisfy({ (1...4).contains($0.priority) && ($0.list == nil || lists.contains($0.list!)) && Set($0.steps.map(\.id)).count == $0.steps.count })

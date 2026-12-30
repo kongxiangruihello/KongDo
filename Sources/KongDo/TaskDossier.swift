@@ -110,7 +110,7 @@ extension Todo {
             if old.materials != materials {fields.append("资料");description="\(old.materials.count) → \(materials.count) 项"}
             if old.connections != connections {fields.append("相关任务")}
             if old.priority != priority {fields.append("优先级 P\(old.priority) → P\(priority)")}
-            if old.list != list || old.phase != phase || old.stage != stage {fields.append("归属或阶段")}
+            if old.list != list || old.phase != phase {fields.append("归属或阶段")}
             if old.labels != labels {fields.append("标签")}
             if old.due != due || old.timed != timed || old.duration != duration {
                 fields.append("排期");description=(old.due?.formatted() ?? "无日期")+" → "+(due?.formatted() ?? "无日期")

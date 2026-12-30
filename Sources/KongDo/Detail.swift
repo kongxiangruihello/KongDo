@@ -115,11 +115,6 @@ struct Inspector:View {
                         Text("P3 · 低").tag(3)
                         Text("无").tag(4)
                     }
-                    if item.completed==nil {
-                        Picker("看板阶段",selection:Binding(get:{item.lane},set:{v in item.stage=v=="todo" ? nil:v})){
-                            ForEach(store.data.lanes.filter{$0 != "done"},id:\.self){key in Text(store.data.laneTitle(key)).tag(key)}
-                        }
-                    }
                     Picker("学术成果",selection:$item.outputKind){
                         Text("不计成果").tag(nil as String?)
                         ForEach(Todo.outputs,id:\.self){kind in Text(kind).tag(Optional(kind))}

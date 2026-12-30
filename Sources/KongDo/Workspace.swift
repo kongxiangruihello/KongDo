@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Module:String,CaseIterable,Identifiable {
-    case overview="首页",tasks="清单",calendar="日历",board="看板",focus="专注",habits="习惯",goals="目标",academic="学术",transfer="数据",journal="日志"
+    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="目标",academic="学术",transfer="数据",journal="日志"
     var id:String {rawValue}
     // Keep navigation shortcuts independent of the sidebar order.
     var shortcut:Character {
@@ -9,7 +9,6 @@ enum Module:String,CaseIterable,Identifiable {
         case .overview:return "0"
         case .tasks:return "1"
         case .calendar:return "2"
-        case .board:return "4"
         case .focus:return "5"
         case .habits:return "6"
         case .goals:return "7"
@@ -23,7 +22,6 @@ enum Module:String,CaseIterable,Identifiable {
         case .overview:return "house"
         case .tasks:return "checklist"
         case .calendar:return "calendar"
-        case .board:return "rectangle.split.3x1"
         case .focus:return "timer"
         case .habits:return "leaf"
         case .goals:return "target"
@@ -113,7 +111,6 @@ struct Workspace:View {
         case .overview:Dashboard(store:store)
         case .tasks:Home(store:store,filter:$store.listFilter,search:$store.listSearch,draft:$store.listDraft,selection:$store.listSelection)
         case .calendar:Planner(store:store)
-        case .board:Board(store:store)
         case .focus:FocusRoom(store:store,immersive:$store.immersive)
         case .habits:Habits(store:store)
         case .goals:GoalCenter(store:store)
@@ -158,6 +155,28 @@ func checkDashboard(){
     let deleted=Todo(title:"删除",due:now,trashed:true)
     let plan=TodayPlan(Archive(items:[old,scheduled,done,deleted],habits:[Habit(name:"读书",start:day)]),now:now)
     precondition(plan.due.count==2 && plan.ratio==0.5 && plan.overdue==[old] && plan.timeline==[scheduled] && plan.habits.count==1)
-    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==10)
+    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==9)
     print("Dashboard checks passed: due, progress, overdue, timeline, habits and empty state")
+}
+
+func navigationChecks() throws {
+    precondition(String(Module.allCases.map(\.shortcut))=="01256789j")
+    for retired in ["四象限","看板"] {
+        precondition((Module(rawValue:retired) ?? .overview) == .overview)
+    }
+    let day=Civil.cal.startOfDay(for:Date())
+    let group=Grouping(name:"教学")
+    let oldStage=Stage(title:"复核")
+    var task=Todo(title:"课程",list:group.id,due:day,priority:2,cycle:.weekly)
+    task.stage=oldStage.id.uuidString
+    task.manualQuadrant=2
+    let prior=Archive(groups:[group],items:[task],stages:[oldStage])
+    var a=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(prior)).validated()
+    precondition(a==prior && a.items[0].matches("today","",now:day))
+    a.setCompleted([task.id],true,now:day)
+    a.setCompleted([task.id],true,now:day)
+    precondition(a.items.count==2 && a.items[0].completed != nil && a.items[1].list==group.id && a.items[1].priority==2)
+    a.setCompleted([task.id],false,now:day)
+    precondition(a.items[0].completed==nil && a.items[0].due==day)
+    print("Navigation checks passed: shortcuts, retired landing pages, legacy archive, list membership, priority, dates and recurrence")
 }

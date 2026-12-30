@@ -32,6 +32,7 @@ struct Home:View {
     var title:String {search.isEmpty ? (navigation.first{$0.0 == filter}?.1 ?? active?.name ?? smart?.name ?? filter) : "搜索结果"}
     @AppStorage("dense") private var dense=false
     @AppStorage("prioritySort") private var sort=false
+    var todayView:Bool {filter=="today" && search.isEmpty}
     var filtered:[Todo] {
         let selected=smart
         let dates=FilterDays(now)
@@ -44,7 +45,8 @@ struct Home:View {
             if let selected,search.isEmpty {return selected.accepts(task,now:now)}
             return dates.includes(task,filter)
         }
-        return sort ? rows.sorted{$0.priority<$1.priority}:rows
+        let ordered=sort ? rows.sorted{$0.priority<$1.priority}:rows
+        return todayView ? ordered.pinsFirst(now):ordered
     }
     var body:some View {
         HSplitView {
@@ -218,6 +220,7 @@ struct Home:View {
                     .dropDestination(for:String.self){values,_ in
                         guard let raw=values.first,let from=store.data.items.firstIndex(where:{$0.id.uuidString==raw}),let to=store.data.items.firstIndex(where:{$0.id==item.id}) else{return false}
                         guard from != to else{return false}
+                        if todayView,store.data.items[from].isPinned(now) != item.isPinned(now) {return false}
                         sort=false
                         store.data.items.move(fromOffsets:IndexSet(integer:from),toOffset:from<to ? to+1:to)
                         return true
@@ -251,8 +254,18 @@ struct Home:View {
                     Text(store.data.groups.first{$0.id==item.list}?.name ?? "收集箱")
                 }.font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+            if todayView && !batch {
+                let pinned=item.isPinned(now)
+                Button{binding(item).wrappedValue.todayPin=pinned ? nil:Habit.key(now)}label:{
+                    Image(systemName:pinned ? "pin.fill":"pin").foregroundStyle(pinned ? Color.orange:Color.secondary).frame(width:22,height:22).contentShape(Rectangle())
+                }.buttonStyle(.plain).help(pinned ? "取消置顶":"置顶").accessibilityLabel(pinned ? "取消置顶":"置顶")
+            }
         }.padding(.vertical,dense ? 2:8).contentShape(Rectangle())
         .contextMenu{
+            if todayView {
+                let pinned=item.isPinned(now)
+                Button(pinned ? "取消置顶":"置顶",systemImage:pinned ? "pin.slash":"pin"){binding(item).wrappedValue.todayPin=pinned ? nil:Habit.key(now)}
+            }
             if !item.trashed {
                 Button(item.completed==nil ? "标记完成":"重新打开"){store.data.setCompleted([item.id],item.completed==nil)}
                 Button("复制为新任务"){store.duplicate(item)}
@@ -280,4 +293,32 @@ struct Home:View {
             Button(item.trashed ? "恢复任务":"移入回收站"){binding(item).wrappedValue.trashed.toggle();selection=nil}
         }
     }
+}
+
+extension Todo {
+    func isPinned(_ date:Date)->Bool {todayPin==Habit.key(date)}
+}
+extension Array where Element==Todo {
+    func pinsFirst(_ date:Date)->[Todo] {
+        let key=Habit.key(date)
+        return filter{$0.todayPin==key}+filter{$0.todayPin != key}
+    }
+}
+func todayPinChecks()throws {
+    let day=Civil.cal.startOfDay(for:Date())
+    let first=Todo(title:"普通",due:day,priority:1)
+    var second=Todo(title:"重要日程",due:day,priority:3,cycle:.daily)
+    var third=Todo(title:"置顶二",due:day,priority:2)
+    second.todayPin=Habit.key(day);third.todayPin=Habit.key(day)
+    let items=[first,second,third]
+    precondition(items.pinsFirst(day)==[second,third,first])
+    precondition(items.sorted{$0.priority<$1.priority}.pinsFirst(day)==[third,second,first])
+    precondition(items.pinsFirst(Civil.plus(day,1))==items)
+    var a=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(Archive(items:items))).validated()
+    precondition(a.items==items)
+    a.setCompleted([second.id],true,now:day)
+    precondition(a.items.count==4 && a.items[3].todayPin==nil)
+    a.items[1].todayPin=nil
+    precondition(a.items.pinsFirst(day).first?.id==third.id)
+    print("Today pins passed: multiple tasks, priority order, rollover, archive, recurrence and unpin")
 }

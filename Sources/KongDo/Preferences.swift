@@ -48,7 +48,7 @@ struct Preferences:View {
                     Toggle("关闭导航动效",isOn:$reduce)
                 }
                 Section("快捷键"){
-                    Text("⇧⌘M 清单多选　⌥⌘K 快速添加　⇧⌘F 全局搜索　⌘0–2、⌘4–9 切换模块　⌘J 日志")
+                    Text("⇧⌘M 清单多选　⌥⌘K 快速添加　⇧⌘F 全局搜索　⌘0–2、⌘5–9 切换模块　⌘J 日志")
                     Text("⌥⌘Z 撤销数据操作　⇧⌥⌘Z 重做　⌘Z 撤销文本编辑")
                 }
             }.tabItem{Label("通用",systemImage:"gearshape")}
@@ -105,7 +105,7 @@ extension Store {
     }
     func duplicate(_ t:Todo){
         var copy=t
-        copy.id=UUID();copy.completed=nil;copy.trashed=false
+        copy.id=UUID();copy.todayPin=nil;copy.completed=nil;copy.trashed=false
         copy.title+=" · 副本";copy.termID=nil;copy.lead=nil;copy.later=nil
         copy.changes=nil;copy.related=nil;copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
         copy.steps=t.steps.map{$0.fresh}

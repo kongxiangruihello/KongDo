@@ -63,7 +63,7 @@ struct MenuClockPanel:View {
                 Text("逾期").tag("late")
                 Text("收集箱").tag("inbox")
             }.labelsHidden().pickerStyle(.segmented)
-            rows(due)
+            rows(due,today:filter=="today")
             Button("快速添加",systemImage:"plus"){QuickPanel.shared.show()}.disabled(store.database==nil)
         }.padding(16)
     }
@@ -82,11 +82,13 @@ struct MenuClockPanel:View {
             rows(items)
         }.padding(16)
     }
-    private func rows(_ items:[Todo])->some View {
-        ScrollView{
+    private func rows(_ items:[Todo],today:Bool=false)->some View {
+        let now=Date()
+        let ordered=items.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}
+        return ScrollView{
             LazyVStack(alignment:.leading,spacing:14){
                 if items.isEmpty {Text("暂无待办").foregroundStyle(.secondary).padding(.vertical)}
-                ForEach(items.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}){t in
+                ForEach(today ? ordered.pinsFirst(now):ordered){t in
                     HStack{
                         Button{store.data.setCompleted([t.id],true)}label:{Image(systemName:"circle")}.help("标记完成")
                         VStack(alignment:.leading,spacing:4){
@@ -94,6 +96,12 @@ struct MenuClockPanel:View {
                             if !t.scheduleText.isEmpty {Text(t.scheduleText).font(.caption).foregroundStyle(.secondary)}
                         }
                         Spacer()
+                        if today {
+                            let pinned=t.isPinned(now)
+                            Button{store.adjustTask(t.id){$0.todayPin=pinned ? nil:Habit.key(now)}}label:{
+                                Image(systemName:pinned ? "pin.fill":"pin").foregroundStyle(pinned ? Color.orange:Color.secondary)
+                            }.help(pinned ? "取消置顶":"置顶")
+                        }
                         Button{store.focusLink=t.id;store.focusMode = .tomato;tab=2}label:{
                             Image(systemName:"timer").foregroundStyle(blue)
                         }.disabled(store.book.active != nil).help("关联此任务")

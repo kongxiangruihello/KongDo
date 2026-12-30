@@ -72,7 +72,6 @@ extension Archive {
         if let start {t.schedule(start,minutes:t.minutes)}
         if !groups.contains(where:{$0.id==t.list}) {t.list=nil}
         if !objectives.contains(where:{$0.phases.contains(where:{$0.id==t.phase})}) {t.phase=nil}
-        if !lanes.contains(t.lane){t.stage=nil}
         items.append(t)
     }
 }

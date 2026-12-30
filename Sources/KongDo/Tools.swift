@@ -96,6 +96,11 @@ extension Home {
             Text("已选 \(checked.count)").monospacedDigit()
             Spacer()
             Menu("批量操作"){
+                if todayView {
+                    Button("置顶"){bulk{$0.todayPin=Habit.key(now)}}
+                    Button("取消置顶"){bulk{$0.todayPin=nil}}
+                    Divider()
+                }
                 if filter=="trash" {
                     Button("恢复"){bulk{$0.trashed=false}}
                 } else {
