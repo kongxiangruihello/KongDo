@@ -1,0 +1,18 @@
+name: KongDo Mac
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  mac:
+    if: startsWith(github.ref, 'refs/heads/') && contains(github.event.head_commit.message, 'build:')
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash build.sh
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, 'release:')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash publish.sh
+    permissions:
+      contents: write
