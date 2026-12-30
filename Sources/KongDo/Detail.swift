@@ -46,14 +46,42 @@ struct Inspector:View {
     @Binding var item:Todo
     @ObservedObject var store:Store
     let erase:()->Void
-    @State var step=""
+    @State private var page=0
+    @State private var writeNote=false
     @State var savedTemplate=false
     @State private var manageBlocks=false
     var body:some View {
         VStack(spacing:0){
             TaskMasthead(task:$item,toggle:{store.data.setCompleted([item.id],item.completed==nil)}).disabled(item.trashed)
+            Picker("详情页",selection:$page){
+                Text("详情").tag(0)
+                Text("资料").tag(1)
+                Text("关联").tag(2)
+                Text("历史").tag(3)
+            }.labelsHidden().pickerStyle(.segmented).padding(10)
             Divider()
+            Group{
+                switch page {
+                case 1:TaskMaterials(task:$item,store:store)
+                case 2:TaskRelations(task:item,store:store)
+                case 3:DossierLog(task:item)
+                default:details
+                }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            Divider()
+            footer
+        }.frame(minWidth:290)
+        .sheet(isPresented:$manageBlocks){BlockManager(store:store,id:item.id)}
+        .sheet(isPresented:$writeNote){NoteEditor(store:store,original:item)}
+    }
+    private var details:some View {
             Form {
+                Section("备注"){
+                    if !item.notes.isEmpty {
+                        Text(item.formattedPreview).lineLimit(5).textSelection(.enabled)
+                    }
+                    Button(item.notes.isEmpty ? "写备注":"编辑富文本备注",systemImage:"textformat"){writeNote=true}
+                }
                 if item.completed==nil && item.termID==nil {
                     Section("时间规划"){
                         Button("管理时间块 · 已排 \(item.planned) 分钟"){manageBlocks=true}
@@ -117,26 +145,15 @@ struct Inspector:View {
                     }
                 }
                 if let later=item.laterDate,later>Date(){HStack{Label("稍后提醒 · "+later.formatted(),systemImage:"bell");Button("取消提醒"){item.later=nil}}}
-                Section("子任务"){
-                    ForEach($item.steps){$part in
-                        HStack {
-                            Toggle("",isOn:$part.done).labelsHidden().toggleStyle(.checkbox)
-                            TextField("步骤",text:$part.title).strikethrough(part.done)
-                            Button{item.steps.removeAll{$0.id==part.id}}label:{Image(systemName:"minus.circle")}.buttonStyle(.plain)
-                        }
-                    }
-                    TextField("＋ 添加子任务后按回车",text:$step).onSubmit{
-                        if !step.isEmpty {item.steps.append(StepItem(title:step));step=""}
-                    }
-                }
-                Section("备注"){TextEditor(text:$item.notes).frame(minHeight:95)}
+                Section("子任务"){StepOutline(task:$item)}
             }.formStyle(.grouped).scrollContentBackground(.hidden).background(StudyPaper()).disabled(item.trashed)
+    }
+    private var footer:some View {
             HStack {
                 if !item.trashed {Button(savedTemplate ? "已保存":"存为模板"){let copy=item.asTemplate();store.data.school.templates.append(copy);savedTemplate=true}.disabled(savedTemplate)}
                 if item.trashed {Button("永久删除",role:.destructive,action:erase)}
                 Spacer()
                 Button(item.trashed ? "恢复任务":"移入回收站"){item.trashed.toggle()}
             }.padding()
-        }.frame(minWidth:290).sheet(isPresented:$manageBlocks){BlockManager(store:store,id:item.id)}
     }
 }

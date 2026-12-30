@@ -103,7 +103,8 @@ struct ReadingEditor:View {
             StudyHeading("阅读进度","READING")
             Form{
                 TextField("书名或篇名",text:$item.title)
-                TextField("作者、出处与笔记",text:$item.notes,axis:.vertical).lineLimit(2...5)
+                if item.richNote==nil {TextField("作者、出处与笔记",text:$item.notes,axis:.vertical).lineLimit(2...5)}
+                else {Text("请在任务详情中编辑富文本笔记。").font(.caption)}
                 TextField("总页数",value:Binding(get:{item.pages ?? 1},set:{item.pages=$0}),format:.number)
                 TextField("已读页数",value:Binding(get:{item.readPages ?? 0},set:{item.readPages=$0}),format:.number)
                 Toggle("设定读完日期",isOn:Binding(get:{item.due != nil},set:{v in

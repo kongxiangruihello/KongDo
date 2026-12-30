@@ -39,7 +39,7 @@ extension Archive {
                 var copy=t
                 copy.id=UUID();copy.later=nil
                 copy.stage=nil
-                copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
+                copy.changes=nil;copy.related=nil;copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
                 copy.manualQuadrant=nil
                 copy.due=next
                 copy.anchor=t.anchor ?? due

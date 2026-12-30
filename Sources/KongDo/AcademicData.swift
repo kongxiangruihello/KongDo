@@ -78,7 +78,7 @@ extension Archive {
 }
 extension Todo {
     func asTemplate()->Todo {
-        Todo(title:title,priority:priority,notes:notes,labels:labels,steps:steps.map{StepItem(title:$0.title)})
+        Todo(title:title,priority:priority,notes:notes,labels:labels,steps:steps.map{$0.fresh},richNote:richNote)
     }
     func subsequent(_ date:Date)->Date? {
         guard let cycle else{return nil}

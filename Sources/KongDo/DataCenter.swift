@@ -53,6 +53,7 @@ struct DataCenter:View {
                     }
                 }.formStyle(.grouped)
             } else if page==2 {VersionShelf(store:store)} else {
+                Text("JSON 仅保存附件引用。迁移时请另行复制 Attachments 文件夹，并保留原件路径或重新关联。").font(.caption).foregroundStyle(.secondary).padding(.top,12)
                 HStack{
                     Button("立即备份"){store.backup();refresh()}
                     Button("打开备份文件夹"){store.reveal()}

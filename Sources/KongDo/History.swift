@@ -16,7 +16,7 @@ struct EditHistory {
             if changed.count==1,let index=changed.first {
                 let a=before.items[index],b=after.items[index]
                 var matching=a
-                matching.title=b.title;matching.notes=b.notes;matching.labels=b.labels
+                matching.changes=b.changes;matching.richNote=b.richNote;matching.title=b.title;matching.notes=b.notes;matching.labels=b.labels
                 if matching==b {key=a.id}
             }
         }
@@ -83,9 +83,11 @@ extension Storage {
         get{snapshot}
         set{_ = commit(newValue)}
     }
-    @discardableResult func commit(_ next:Archive,history replacement:EditHistory?=nil)->Bool {
+    @discardableResult func commit(_ candidate:Archive,history replacement:EditHistory?=nil)->Bool {
         guard let database else{return false}
         let old=snapshot
+        var next=candidate
+        if replacement==nil {next.updateDossiers(old)}
         if old==next {if let replacement {history=replacement};return true}
         do {
             if old != Archive(){try database.backup(old,auto:true)}

@@ -25,7 +25,8 @@ struct SearchEntry:Identifiable {
             if Task.isCancelled {return []}
             let kind=t.completed != nil ? "已完成":t.pages != nil ? "文献":t.termID==nil ? "待办":"课程"
             let detail=[t.list.flatMap{names[$0]} ?? "收集箱",t.labels,t.notes,t.steps.map(\.title).joined(separator:" ")].joined(separator:" ")
-            add(t.id,t.title,kind,.tasks,detail+" "+(t.outputKind ?? ""))
+            let refs=t.materials.map{$0.name+" "+$0.address}.joined(separator:" ")
+            add(t.id,t.title,kind,.tasks,detail+" "+(t.outputKind ?? "")+" "+refs)
         }
         return hits
     }
@@ -129,7 +130,7 @@ extension Todo {
     func containsAll(_ terms:[String])->Bool{
         terms.allSatisfy{token in
             title.localizedStandardContains(token) || labels.localizedStandardContains(token) ||
-            notes.localizedStandardContains(token) || steps.contains{$0.title.localizedStandardContains(token)}
+            notes.localizedStandardContains(token) || steps.contains{$0.title.localizedStandardContains(token)} || materials.contains{$0.name.localizedStandardContains(token) || $0.address.localizedStandardContains(token)}
         }
     }
 }

@@ -1,4 +1,11 @@
-# KongDo 2.6.0
+# KongDo 2.7.0
+
+## 2.7 任务资料与修改历史
+
+- 在任务详情编辑富文本备注，支持标题、正文、粗体、斜体、下划线与项目符号。⌘S 保存。搜索和常规导出使用纯文本。
+- 资料页支持拖入或选择本地文档、图片，添加网页地址和题名。可打开、定位、重新关联或移除。拖入默认关联原件，选择「复制到本机库」可保留独立副本，移除关联不删除磁盘文件。
+- JSON 备份保留备注格式、资料引用、任务关联、步骤层级和历史记录。附件正文不嵌入 JSON，迁移时请另存资料页可打开的 Attachments 文件夹，并保留原件路径或重新关联。旧版本重新保存会丢失新增字段。
+- 子任务支持五层。点加号建立下级，完成父项会同步下级，删除父项保留下级。关联页可以双向查阅任务，独立于排程的前置条件。历史页显示最近 50 条变更摘要，连续输入合并记录，撤销和恢复随数据回退。
 
 ## 2.6 智能排程与假期专项计划
 
@@ -111,7 +118,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-2.6.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.6.0/KongDo-2.6.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-2.7.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v2.7.0/KongDo-2.7.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -125,7 +132,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.5.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 2.6.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

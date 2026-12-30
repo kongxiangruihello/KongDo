@@ -15,6 +15,7 @@ struct StepItem: Codable, Identifiable, Equatable {
     var id = UUID()
     var title:String
     var done = false
+    var depth:Int?
 }
 struct Todo: Codable, Identifiable, Equatable {
     var id = UUID()
@@ -49,6 +50,10 @@ struct Todo: Codable, Identifiable, Equatable {
     var workArea:String?
     var blocks:[WorkBlock]?
     var estimate:Int?
+    var richNote:Data?
+    var resources:[MaterialRef]?
+    var related:[UUID]?
+    var changes:[TaskChange]?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -90,7 +95,7 @@ struct Archive: Codable, Equatable {
         let habitsList=habits ?? []
         let allIDs=items.map(\.id)+school.terms.flatMap{$0.suspended.map(\.id)}
         guard school.valid,validGoals,validBlocks,
-              items.allSatisfy({$0.validReading}),
+              items.allSatisfy({$0.validReading && $0.validDossier}) && school.templates.allSatisfy({$0.validDossier}) && school.terms.flatMap({$0.suspended}).allSatisfy({$0.validDossier}),
               Set((smart ?? []).map(\.id)).count==(smart ?? []).count,
               items.allSatisfy({ (1...99).contains($0.interval ?? 1) && (0...525600).contains($0.lead ?? 0) }),
                Set(habitsList.map(\.id)).count==habitsList.count, habitsList.allSatisfy({$0.valid}),
