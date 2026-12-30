@@ -19,7 +19,8 @@ struct DataCenter:View {
                     Text("本地备份").tag(1)
                     Text("历史版本").tag(2)
                     Text("附件中心").tag(3)
-                }.pickerStyle(.segmented).labelsHidden().frame(width:480)
+                    Text("云盘同步").tag(4)
+                }.pickerStyle(.segmented).labelsHidden().frame(width:590)
             }.padding(20)
             Divider()
             if page==0 {
@@ -53,7 +54,7 @@ struct DataCenter:View {
                         Text("使用 kongdo://add?title=任务名称&notes=备注 打开新增预览，参数需进行 URL 编码。").textSelection(.enabled)
                     }
                 }.formStyle(.grouped)
-            } else if page==3 {MaterialCenter(store:store)} else if page==2 {VersionShelf(store:store)} else {
+            } else if page==4 {DrivePage(store:store)} else if page==3 {MaterialCenter(store:store)} else if page==2 {VersionShelf(store:store)} else {
                 Text("JSON 仅保存附件引用。迁移时请另行复制 Attachments 文件夹，并保留原件路径或重新关联。").font(.caption).foregroundStyle(.secondary).padding(.top,12)
                 HStack{
                     Button("立即备份"){store.backup();refresh()}

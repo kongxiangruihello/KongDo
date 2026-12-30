@@ -126,6 +126,7 @@ final class Storage {
     let folder:URL
     var db:OpaquePointer?
     var observed:Int64=0
+    private(set) var libraryID=""
     private var backedUpDay:Date?
     init(_ folder:URL) throws {
         self.folder = folder
@@ -138,6 +139,11 @@ final class Storage {
         try sql("INSERT OR IGNORE INTO localRevision VALUES(1,hex(randomblob(16)),0,0)")
         try sql("CREATE TABLE IF NOT EXISTS checkpoints(rev INTEGER PRIMARY KEY,created INTEGER NOT NULL,payload BLOB NOT NULL)")
         try sql("CREATE INDEX IF NOT EXISTS checkpointTime ON checkpoints(created)")
+        var identifier:OpaquePointer?
+        defer {sqlite3_finalize(identifier)}
+        guard sqlite3_prepare_v2(db,"SELECT library FROM localRevision WHERE id=1",-1,&identifier,nil)==SQLITE_OK,
+              sqlite3_step(identifier)==SQLITE_ROW,let raw=sqlite3_column_text(identifier,0) else{throw Failure("无法读取数据库标识。")}
+        libraryID=String(cString:raw)
         observed=try version()
     }
     deinit { sqlite3_close(db) }
