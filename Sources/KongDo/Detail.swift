@@ -66,6 +66,15 @@ struct Inspector:View {
                         Text("P3 · 低").tag(3)
                         Text("无").tag(4)
                     }
+                    if item.completed==nil {
+                        Picker("看板阶段",selection:Binding(get:{item.lane},set:{v in item.stage=v=="todo" ? nil:v})){
+                            ForEach(store.data.lanes.filter{$0 != "done"},id:\.self){key in Text(store.data.laneTitle(key)).tag(key)}
+                        }
+                        Picker("四象限",selection:$item.manualQuadrant){
+                            Text("自动").tag(nil as Int?)
+                            ForEach(0..<4,id:\.self){q in Text(quadrantNames[q]).tag(Optional(q))}
+                        }
+                    }
                     TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
                 }
                 Section {

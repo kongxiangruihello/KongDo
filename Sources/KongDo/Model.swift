@@ -31,6 +31,8 @@ struct Todo: Codable, Identifiable, Equatable {
     var anchor:Date?
     var lead:Int?
     var duration:Int?
+    var stage:String?
+    var manualQuadrant:Int?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -56,10 +58,12 @@ struct Archive: Codable, Equatable {
     var groups:[Grouping] = []
     var items:[Todo] = []
     var smart:[Smart]?
+    var stages:[Stage]?
     func validated() throws -> Self {
         let folders = Set(groups.filter(\.isFolder).map(\.id))
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
         guard version == 1, Set(groups.map(\.id)).count == groups.count,
+              Set(lanes).count==lanes.count,
               Set(items.map(\.id)).count == items.count,
               groups.allSatisfy({ tones.indices.contains($0.tone) && ($0.folder == nil || (!$0.isFolder && folders.contains($0.folder!))) }),
               items.allSatisfy({ (1...4).contains($0.priority) && ($0.list == nil || lists.contains($0.list!)) && Set($0.steps.map(\.id)).count == $0.steps.count })
@@ -121,6 +125,7 @@ final class Storage {
     }
 }
 @MainActor final class Store:ObservableObject {
+    @Published var calendarTarget:UUID?
     @Published var data = Archive() {
         didSet {
             guard let database else {return}

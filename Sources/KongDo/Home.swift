@@ -118,6 +118,8 @@ struct Home:View {
                 .overlay(alignment:.trailing){if !search.isEmpty {Button{search=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).padding(.trailing,5)}}
                 .padding(.horizontal,12)
             List(selection:Binding<String?>(get:{filter},set:{if let value=$0 {filter=value;search=""}})){
+                Button{openWindow(id:"matrix")}label:{Label("四象限",systemImage:"square.grid.2x2").foregroundStyle(.indigo)}.buttonStyle(.plain).keyboardShortcut("3")
+                Button{openWindow(id:"board")}label:{Label("项目看板",systemImage:"rectangle.split.3x1").foregroundStyle(.orange)}.buttonStyle(.plain).keyboardShortcut("4")
                 Button{openWindow(id:"calendar")}label:{Label("日历",systemImage:"calendar").foregroundStyle(.teal)}.buttonStyle(.plain)
                 ForEach(navigation,id:\.0){row in link(row.0,row.1,row.2,row.3)}
                 if let rules=store.data.smart,!rules.isEmpty {
@@ -227,6 +229,9 @@ struct Home:View {
             }
         }.padding(.vertical,7).contentShape(Rectangle())
         .contextMenu{
+            if !item.trashed && item.completed==nil && item.due != nil {
+                Button("在日历中查看"){store.calendarTarget=item.id;openWindow(id:"calendar")}
+            }
             Button(item.trashed ? "恢复任务":"移入回收站"){binding(item).wrappedValue.trashed.toggle();selection=nil}
         }
     }

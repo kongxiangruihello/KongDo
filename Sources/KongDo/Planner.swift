@@ -71,18 +71,17 @@ struct Planner:View {
             }.font(.caption).foregroundStyle(.secondary).padding(10)
         }.frame(minWidth:900,minHeight:610).tint(.teal)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
-        .sheet(item:$proposed){item in PlanForm(item:item,store:store)}
-        .sheet(item:$editing){item in
-            VStack {
-                HStack {
-                    Text("任务详情").font(.headline)
-                    Spacer()
-                    Button("完成编辑"){editing=nil}.keyboardShortcut(.cancelAction)
-                }.padding()
-                Inspector(item:Binding(get:{index(item).map{store.data.items[$0]} ?? item},set:{v in if let i=index(item){store.data.items[i]=v}}),store:store,erase:{editing=nil})
-            }.frame(width:425,height:575)
-            .onChange(of:store.data.items.first{$0.id==item.id}?.trashed){editing=nil}
+        .onChange(of:store.calendarTarget,initial:true){
+            guard let id=store.calendarTarget else{return}
+            store.calendarTarget=nil
+            if let target=tasks.first(where:{$0.id==id}),let date=target.blockStart {
+                focus=date
+                mode=0
+                editing=target
+            }
         }
+        .sheet(item:$proposed){item in PlanForm(item:item,store:store)}
+        .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
     }
     private func header(_ date:Date)->some View {
         let today=c.isDateInToday(date)

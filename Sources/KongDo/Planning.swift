@@ -38,6 +38,8 @@ extension Archive {
             if done,let cycle=t.cycle,let due=t.due,let next=cycle.following(due,anchor:t.anchor ?? due) {
                 var copy=t
                 copy.id=UUID()
+                copy.stage=nil
+                copy.manualQuadrant=nil
                 copy.due=next
                 copy.anchor=t.anchor ?? due
                 for k in copy.steps.indices {copy.steps[k].done=false;copy.steps[k].id=UUID()}

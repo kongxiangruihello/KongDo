@@ -1,4 +1,11 @@
-# KongDo 1.2.0
+# KongDo 1.3.0
+
+## 四象限和项目看板
+
+- 主窗口 ⌘3 打开四象限。P1、P2 视为重要，今天到期或已逾期视为紧急。拖到另一象限会固定归类，不改优先级和截止时间。右键可恢复自动判断。
+- 主窗口 ⌘4 打开项目看板。按清单筛选项目，进度为已完成数除以未删除的任务总数。拖动卡片切换阶段，拖到另一张卡片上可排到它前面，排序同步到清单。自定义列由各项目共用，可通过列头菜单改名或删除。
+- 拖入已完成会同步完成原任务。重复任务的下一次自动回到待处理并重新判断象限。把历史记录拖回待办不会撤销下一次。
+- 四种视图共享任务详情。右键单击有日期的待办，可在日历中查看。回退旧版前请备份，旧版编辑后无法保留新增字段。
 
 适用于 macOS 15 及以上的本地任务管理器。通用安装包包含 Apple Silicon 和 Intel 两种架构。
 
@@ -13,7 +20,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-1.2.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v1.2.0/KongDo-1.2.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-1.3.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v1.3.0/KongDo-1.3.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -27,7 +34,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 1.1.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 1.2.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 
