@@ -47,7 +47,12 @@ struct Todo: Codable, Identifiable, Equatable {
         }
         if trashed { return true }
         if completed != nil { return filter == "done" }
-        if filter=="all"{return true}\n        if filter=="inbox"{return list==nil}\n        if filter=="done"{return false}\n        if filter.hasPrefix("#"){return tags.contains(String(filter.dropFirst()))}\n        if filter.count==36{return list?.uuidString==filter}\n        let day = due.flatMap { Calendar.current.dateComponents([.day],from:Calendar.current.startOfDay(for:now),to:Calendar.current.startOfDay(for:$0)).day }
+        if filter=="all"{return true}
+        if filter=="inbox"{return list==nil}
+        if filter=="done"{return false}
+        if filter.hasPrefix("#"){return tags.contains(String(filter.dropFirst()))}
+        if filter.count==36{return list?.uuidString==filter}
+        let day = due.flatMap { Calendar.current.dateComponents([.day],from:Calendar.current.startOfDay(for:now),to:Calendar.current.startOfDay(for:$0)).day }
         switch filter {
         case "today":return day == 0
         case "late":return (day ?? 0) < 0

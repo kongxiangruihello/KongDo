@@ -13,7 +13,8 @@ struct EditHistory {
         var key:UUID?
         if before.items.count==after.items.count {
             let changed=before.items.indices.filter{before.items[$0] != after.items[$0]}
-            if changed.count==1,let index=changed.first {\n                let a=before.items[index],b=after.items[index]
+            if changed.count==1,let index=changed.first {
+                let a=before.items[index],b=after.items[index]
                 var matching=a
                 matching.title=b.title;matching.notes=b.notes;matching.labels=b.labels
                 if matching==b {key=a.id}
