@@ -50,6 +50,8 @@ struct GoalCenter:View {
                     }
                 }
             }
+        }.onChange(of:store.searchTarget,initial:true){
+            if let g=store.data.objectives.first(where:{$0.id==store.searchTarget}) {review=false;archived=g.archived;selected=g.id;store.searchTarget=nil}
         }.sheet(item:$editing){g in
             GoalEditor(goal:g,existing:store.data.objectives.contains{$0.id==g.id}){v in
                 store.data.updateGoal(v);selected=v.id;archived=v.archived;review=false

@@ -62,6 +62,9 @@ struct WritingPage:View {
         }.padding(20)
         .onChange(of:active?.id,initial:true){reload()}
         .onChange(of:day){reload()}
+        .onChange(of:store.searchTarget,initial:true){
+            if let b=store.data.school.books.first(where:{$0.id==store.searchTarget}) {archived=b.archived;selected=b.id;store.searchTarget=nil}
+        }
         .sheet(item:$editing){book in
             BookEditor(book:book){v in
                 if let i=store.data.school.books.firstIndex(where:{$0.id==v.id}) {store.data.school.books[i]=v}

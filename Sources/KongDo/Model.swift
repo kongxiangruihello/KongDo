@@ -140,6 +140,8 @@ final class Storage {
     var focusNotice:Task<Void,Never>?
     @Published var focusLink:UUID?
     @Published var focusRequest:UUID?
+    @Published var searchTarget:UUID?
+    @Published var incoming:Batch?
     @Published var module=Module.overview
     @Published var immersive=false
     @Published var listFilter="today"
@@ -183,11 +185,16 @@ final class Storage {
         panel.allowedContentTypes = [.json]
         panel.directoryURL = Storage.root.appending(path:"Backups")
         guard panel.runModal() == .OK,let file = panel.url else {return}
+        previewRestore(file)
+    }
+    func previewRestore(_ file:URL){
         do {
             let next = try JSONDecoder().decode(Archive.self,from:Data(contentsOf:file)).validated()
             let alert = NSAlert()
             alert.messageText = "恢复 \(next.items.count) 条任务？"
             alert.informativeText = "将先备份现有数据，再替换任务、学期课表、写作记录、模板、长期目标、习惯打卡、计时状态和专注历史。"
+            let lines=next.items.prefix(6).map{$0.title}.joined(separator:"\n")
+            alert.informativeText+="\n\n当前 \(data.items.count) 项 → 备份 \(next.items.count) 项\n清单 \(next.groups.filter{!$0.isFolder}.count) · 目标 \(next.objectives.count) · 习惯 \(next.habits?.count ?? 0) · 专注 \(next.focus?.history.count ?? 0) · 学期 \(next.school.terms.count) · 写作 \(next.school.books.count)\n\n"+String(lines.prefix(260))
             alert.addButton(withTitle:"恢复")
             alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else {return}

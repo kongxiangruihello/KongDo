@@ -1,5 +1,5 @@
 set -euo pipefail
-version=1.8.0
+version=1.9.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -45,9 +45,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>9</string>
+<key>CFBundleVersion</key><string>10</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSCalendarsFullAccessUsageDescription</key><string>读取所选日期范围的日程供您预览并导入 KongDo。</string>
+<key>NSRemindersFullAccessUsageDescription</key><string>读取未完成的提醒事项供您预览并导入 KongDo。</string>
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>com.kongoffice.KongDo.add</string><key>CFBundleURLSchemes</key><array><string>kongdo</string></array></dict></array>
 </dict></plist>
 PLIST
 plutil -lint "$app/Contents/Info.plist"
@@ -56,6 +59,14 @@ codesign --verify --deep --strict --verbose "$app"
 echo "Running packaged application smoke on $(uname -m)"
 echo "::notice::Testing application"
 "$bin" --smoke-test
+python3 - <<'CHECK'
+import zipfile,xml.etree.ElementTree as ET
+with zipfile.ZipFile('exchange-test.xlsx') as z:
+    for name in z.namelist():
+        if not name.endswith('/'):ET.fromstring(z.read(name))
+    assert '备课,周五' in z.read('xl/worksheets/sheet1.xml').decode()
+print('XLSX package and worksheet XML verified')
+CHECK
 ln -s /Applications stage/Applications
 dmg="KongDo-$version.dmg"
 hdiutil create -volname KongDo -srcfolder stage -format UDZO "$dmg"
@@ -64,8 +75,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v1.7.0/KongDo-1.7.0.dmg -o "$qa/previous.dmg"
-echo "d3f5f08b4738c5d58a73ccc206777cb02743d2fd7d2aed52788d0791f0b365ef  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v1.8.0/KongDo-1.8.0.dmg -o "$qa/previous.dmg"
+echo "f83e482edb0ed09870b2e25cee562fee87b9f8b847a9c3cce4572fd26b086b06  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -83,7 +94,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='1.7.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='1.8.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

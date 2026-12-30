@@ -12,6 +12,7 @@ let navigation = [
 ]
 struct Home:View {
     @ObservedObject var store:Store
+    @State private var counts=[String:Int]()
     @State var checked=Set<UUID>()
     @State var batch=false
     @State var ruleEdit:Smart?
@@ -54,6 +55,8 @@ struct Home:View {
                 DispatchQueue.main.async{adding=true}
             } else {DispatchQueue.main.async{searching=true}}
         }
+        .onChange(of:store.data,initial:true){counts=store.data.badges(now)}
+        .onChange(of:Civil.cal.startOfDay(for:now)){counts=store.data.badges(now)}
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .onChange(of:filter){selection=nil;search="";batch=false;checked=[]}
         .onChange(of:search){selection=nil;checked=[]}
@@ -74,7 +77,7 @@ struct Home:View {
         })
     }
     func link(_ key:String,_ name:String,_ symbol:String,_ color:Color)->some View {
-        let count=store.data.items.filter{matches($0,key,"")}.count
+        let count=counts[key] ?? 0
         return HStack(spacing:10){
             Image(systemName:symbol).foregroundStyle(color).frame(width:19)
             Text(name).lineLimit(1)

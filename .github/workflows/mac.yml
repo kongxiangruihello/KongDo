@@ -6,7 +6,7 @@ jobs:
   mac:
     if: startsWith(github.ref, 'refs/heads/') && contains(github.event.head_commit.message, 'build:')
     runs-on: macos-15-intel
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
       - run: bash build.sh icon

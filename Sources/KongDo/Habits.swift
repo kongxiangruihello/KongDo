@@ -56,6 +56,9 @@ struct Habits:View {
         }.frame(minWidth:1010,minHeight:680).tint(.teal)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){v in if !Civil.cal.isDate(v,inSameDayAs:now){now=v}}
+        .onChange(of:store.searchTarget,initial:true){
+            if let h=store.data.habits?.first(where:{$0.id==store.searchTarget}) {archived=h.archived;selection=h.id;store.searchTarget=nil}
+        }
         .sheet(item:$edit){h in
             HabitEditor(habit:h,existing:store.data.habits?.contains(where:{$0.id==h.id})==true){value in
                 var all=store.data.habits ?? []

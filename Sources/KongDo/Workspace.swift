@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Module:String,CaseIterable,Identifiable {
-    case overview="首页",tasks="清单",calendar="日历",matrix="四象限",board="看板",focus="专注",habits="习惯",goals="目标",academic="学术"
+    case overview="首页",tasks="清单",calendar="日历",matrix="四象限",board="看板",focus="专注",habits="习惯",goals="目标",academic="学术",transfer="数据"
     var id:String {rawValue}
     var symbol:String {
         switch self {
@@ -13,6 +13,7 @@ enum Module:String,CaseIterable,Identifiable {
         case .focus:return "timer"
         case .habits:return "leaf"
         case .goals:return "target"
+        case .transfer:return "arrow.left.arrow.right"
         case .academic:return "graduationcap"
         }
     }
@@ -21,6 +22,7 @@ struct Workspace:View {
     @ObservedObject var store:Store
     @AppStorage("appearance") var appearance=0
     @AppStorage("compactRail") var compact=false
+    @State private var globalSearch=false
     @State private var hover:Module?
     var body:some View {
         HStack(spacing:0){
@@ -33,7 +35,7 @@ struct Workspace:View {
                             VStack(spacing:5){
                                 Image(systemName:m.symbol).font(.system(size:19,weight:selected ? .semibold:.regular))
                                 if !compact {Text(m.rawValue).font(.system(size:12,weight:selected ? .semibold:.regular))}
-                            }.frame(width:compact ? 42:62,height:compact ? 42:53)
+                            }.frame(width:compact ? 42:62,height:compact ? 42:47)
                             .foregroundStyle(selected ? Color.white:Color.primary)
                             .background(selected ? Color(red:0.02,green:0.48,blue:0.45):hover==m ? Color.secondary.opacity(0.11):.clear,in:RoundedRectangle(cornerRadius:13))
                             .contentShape(Rectangle())
@@ -56,9 +58,15 @@ struct Workspace:View {
                 ToolbarItemGroup {
                     Button("新增任务",systemImage:"plus"){store.taskAction="new";store.module = .tasks}.keyboardShortcut("n")
                     Button("搜索",systemImage:"magnifyingglass"){store.taskAction="search";store.module = .tasks}.keyboardShortcut("f")
+                    Button("全局搜索",systemImage:"text.magnifyingglass"){globalSearch=true}.keyboardShortcut("f",modifiers:[.command,.shift])
                     Button("检查更新",systemImage:"arrow.down.circle"){AppUpdateWindow.shared.show()}
                 }
             }
+        }
+        .sheet(isPresented:$globalSearch){GlobalSearch(store:store)}
+        .sheet(item:$store.incoming){batch in ImportPreview(store:store,batch:batch)}
+        .onOpenURL{url in
+            if store.incoming==nil,let row=Exchange.deepLink(url){store.incoming=Batch(rows:[row])}
         }
         .onChange(of:store.module){if store.module != .focus {store.immersive=false}}
         .alert("KongDo",isPresented:Binding(get:{store.message != nil},set:{if !$0{store.message=nil}})){
@@ -76,6 +84,7 @@ struct Workspace:View {
         case .focus:FocusRoom(store:store,immersive:$store.immersive)
         case .habits:Habits(store:store)
         case .goals:GoalCenter(store:store)
+        case .transfer:DataCenter(store:store)
         case .academic:Academic(store:store)
         }
     }
@@ -115,6 +124,6 @@ func checkDashboard(){
     let deleted=Todo(title:"删除",due:now,trashed:true)
     let plan=TodayPlan(Archive(items:[old,scheduled,done,deleted],habits:[Habit(name:"读书",start:day)]),now:now)
     precondition(plan.due.count==2 && plan.ratio==0.5 && plan.overdue==[old] && plan.timeline==[scheduled] && plan.habits.count==1)
-    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==9)
+    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==10)
     print("Dashboard checks passed: due, progress, overdue, timeline, habits and empty state")
 }

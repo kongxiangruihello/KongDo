@@ -18,6 +18,8 @@ struct Academic:View {
             if tab==0 {SemesterPage(store:store)}
             else if tab==1 {WritingPage(store:store)}
             else {TemplatesPage(store:store)}
+        }.onChange(of:store.searchTarget,initial:true){
+            if let id=store.searchTarget {tab=store.data.school.books.contains{$0.id==id} ? 1:0}
         }
     }
 }
@@ -76,6 +78,9 @@ struct SemesterPage:View {
                 }.listStyle(.inset)
             } else {ContentUnavailableView("建立学期课表",systemImage:"calendar",description:Text("先选定第一周的周一，再按起止教学周批量排课。"))}
         }.padding(20)
+        .onChange(of:store.searchTarget,initial:true){
+            if let t=terms.first(where:{$0.id==store.searchTarget}){selected=t.id;week=0;store.searchTarget=nil}
+        }
         .sheet(isPresented:$newTerm){TermForm{t in store.data.school.terms.insert(t,at:0);selected=t.id;week=0}}
         .sheet(isPresented:$adding){if let t=active {LessonForm(term:t,store:store){week=0}}}
         .sheet(item:$details){item in TaskSheet(store:store,original:item)}

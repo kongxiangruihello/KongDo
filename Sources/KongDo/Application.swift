@@ -42,7 +42,7 @@ import SwiftUI
                         Button("恢复备份…"){store.restore()}
                     }.disabled(store.database == nil)
                 }
-                Section("KongDo 1.8.0"){Button("检查更新…"){AppUpdateWindow.shared.show()}}
+                Section("KongDo 1.9.0"){Button("检查更新…"){AppUpdateWindow.shared.show()}}
             }.formStyle(.grouped).frame(width:420,height:430)
         }
     }
@@ -62,6 +62,7 @@ import SwiftUI
         checkDashboard()
         try goalChecks()
         try academicChecks()
+        try exchangeChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)
