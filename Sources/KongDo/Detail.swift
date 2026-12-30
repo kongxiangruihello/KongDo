@@ -52,7 +52,7 @@ struct Inspector:View {
             Form {
                 Section {
                     TextField("任务标题",text:$item.title,axis:.vertical).font(.title3.bold())
-                    Toggle("已完成",isOn:Binding(get:{item.completed != nil},set:{item.completed=$0 ? Date():nil}))
+                    Toggle("已完成",isOn:Binding(get:{item.completed != nil},set:{store.data.setCompleted([item.id],$0)}))
                     if let date=item.completed {Text(date.formatted()).foregroundStyle(.secondary)}
                 }
                 Section {
@@ -69,11 +69,12 @@ struct Inspector:View {
                     TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
                 }
                 Section {
-                    Toggle("设置截止日期",isOn:Binding(get:{item.due != nil},set:{item.due=$0 ? Date():nil}))
+                    Toggle("设置截止日期",isOn:Binding(get:{item.due != nil},set:{value in var updated=item;updated.due=value ? Date():nil;updated.timed=false;updated.cycle=nil;updated.lead=nil;updated.anchor=nil;item=updated}))
                     if let date=Binding($item.due) {
-                        DatePicker("日期",selection:date,displayedComponents:.date)
+                        DatePicker("日期",selection:date,displayedComponents:.date).onChange(of:item.due){if item.anchor != nil {item.anchor=nil}}
                         Toggle("指定时间",isOn:$item.timed)
                         if item.timed {DatePicker("时间",selection:date,displayedComponents:.hourAndMinute)}
+                        if item.completed==nil {ScheduleOptions(item:$item)}
                     }
                 }
                 Section("子任务"){

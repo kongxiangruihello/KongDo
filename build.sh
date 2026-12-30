@@ -1,5 +1,5 @@
 set -euo pipefail
-version=1.0.0
+version=1.1.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -45,7 +45,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleVersion</key><string>2</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
@@ -64,9 +64,12 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-ditto "$app" "$qa/KongDo.app"
-plutil -replace CFBundleShortVersionString -string 0.9.0 "$qa/KongDo.app/Contents/Info.plist"
-codesign --force -s - "$qa/KongDo.app"
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v1.0.0/KongDo-1.0.0.dmg -o "$qa/previous.dmg"
+echo "ec8e9d77bfd233913c4794de9e0749b69eef9c33e9c1e190b5bf7e2c6a55be6f  $qa/previous.dmg" | shasum -a 256 -c -
+mkdir "$qa/mount"
+hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
+ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
+hdiutil detach "$qa/mount"
 swiftc -parse-as-library Sources/KongDoUpdateKit/UpdateInstallCore.swift Sources/KongDo/AppUpdate.swift Sources/KongDo/AppUpdateInstaller.swift UpgradeCheck.swift -o "$qa/check"
 "$qa/check" "$qa" "$version"
 result="$qa/Updates/last-install.json"
@@ -80,7 +83,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='0.9.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='1.0.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

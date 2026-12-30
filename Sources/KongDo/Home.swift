@@ -12,6 +12,10 @@ let navigation = [
 ]
 struct Home:View {
     @ObservedObject var store:Store
+    @State var checked=Set<UUID>()
+    @State var batch=false
+    @State var ruleEdit:Smart?
+    var smart:Smart? {store.data.smart?.first{$0.id.uuidString==filter}}
     @State var filter = "today"
     @State var search = ""
     @State var draft = ""
@@ -23,8 +27,8 @@ struct Home:View {
     @FocusState var searching:Bool
     @AppStorage("appearance") var appearance = 0
     var active:Grouping? {store.data.groups.first{$0.id.uuidString == filter}}
-    var title:String {search.isEmpty ? (navigation.first{$0.0 == filter}?.1 ?? active?.name ?? filter) : "搜索结果"}
-    var filtered:[Todo] {store.data.items.filter{$0.matches(filter,search,now:now)}}
+    var title:String {search.isEmpty ? (navigation.first{$0.0 == filter}?.1 ?? active?.name ?? smart?.name ?? filter) : "搜索结果"}
+    var filtered:[Todo] {store.data.items.filter{matches($0,filter,search)}}
     var body:some View {
         NavigationSplitView {
             sidebar.navigationSplitViewColumnWidth(min:185,ideal:215,max:360)
@@ -42,15 +46,17 @@ struct Home:View {
         .preferredColorScheme(appearance == 0 ? nil : appearance == 1 ? .light : .dark)
         .toolbar {
             ToolbarItemGroup {
-                Button("新增任务",systemImage:"plus"){if ["done","trash","late"].contains(filter){filter="inbox"};search="";adding=true}.keyboardShortcut("n")
+                Button("新增任务",systemImage:"plus"){batch=false;if smart != nil || ["done","trash","late"].contains(filter){filter="inbox"};search="";adding=true}.keyboardShortcut("n")
                 Button("搜索",systemImage:"magnifyingglass"){searching=true}.keyboardShortcut("f")
                 Button("检查更新",systemImage:"arrow.down.circle"){AppUpdateWindow.shared.show()}
                 SettingsLink { Image(systemName:"gearshape") }.help("设置")
             }
         }
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
-        .onChange(of:filter){selection=nil;search=""}
-        .onChange(of:search){selection=nil}
+        .onChange(of:filter){selection=nil;search="";batch=false;checked=[]}
+        .onChange(of:search){selection=nil;checked=[]}
+        .onChange(of:batch){checked=[];selection=nil}
+        .sheet(item:$ruleEdit){rule in SmartEditor(rule:rule,store:store,filter:$filter)}
         .sheet(item:$editing){group in
             GroupEditor(group:group,store:store,filter:$filter)
         }
@@ -69,7 +75,7 @@ struct Home:View {
         })
     }
     func link(_ key:String,_ name:String,_ symbol:String,_ color:Color)->some View {
-        let count=store.data.items.filter{$0.matches(key,"",now:now)}.count
+        let count=store.data.items.filter{matches($0,key,"")}.count
         return HStack(spacing:10){
             Image(systemName:symbol).foregroundStyle(color).frame(width:19)
             Text(name).lineLimit(1)
@@ -78,11 +84,12 @@ struct Home:View {
         }.padding(.vertical,4).contentShape(Rectangle()).tag(key)
         .dropDestination(for:String.self){values,_ in
             guard let raw=values.first,let i=store.data.items.firstIndex(where:{$0.id.uuidString==raw}) else{return false}
+            if store.data.smart?.contains(where:{$0.id.uuidString==key}) == true {return false}
             if key=="inbox" || UUID(uuidString:key) != nil {store.data.items[i].list=UUID(uuidString:key)}
             else if key=="trash"{store.data.items[i].trashed=true}
-            else if key=="done"{store.data.items[i].completed=Date()}
+            else if key=="done"{let id=store.data.items[i].id;store.data.setCompleted([id],true)}
             else if ["today","tomorrow"].contains(key){
-                store.data.items[i].due=Calendar.current.date(byAdding:.day,value:key=="today" ? 0:1,to:Date())
+                store.data.items[i].moveDay(key=="today" ? 0:1)
             } else {return false}
             return true
         }
@@ -101,6 +108,7 @@ struct Home:View {
                 Spacer()
                 Menu {
                     Button("新建清单"){editing=Grouping(name:"")}
+                    Button("新建智能清单"){ruleEdit=Smart()}
                     Button("新建文件夹"){editing=Grouping(name:"",isFolder:true)}
                 } label:{Image(systemName:"plus.circle")}.menuStyle(.borderlessButton).fixedSize()
             }.padding(.horizontal,14)
@@ -109,6 +117,14 @@ struct Home:View {
                 .padding(.horizontal,12)
             List(selection:Binding<String?>(get:{filter},set:{if let value=$0 {filter=value;search=""}})){
                 ForEach(navigation,id:\.0){row in link(row.0,row.1,row.2,row.3)}
+                if let rules=store.data.smart,!rules.isEmpty {
+                    Section("智能清单"){
+                        ForEach(rules){r in
+                            link(r.id.uuidString,r.name,"line.3.horizontal.decrease.circle",.purple)
+                                .contextMenu{Button("编辑智能清单"){ruleEdit=r}}
+                        }
+                    }
+                }
                 Section("我的清单"){
                     lists(nil)
                     ForEach(store.data.groups.filter(\.isFolder)){g in
@@ -133,8 +149,9 @@ struct Home:View {
     func add(){
         let name=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !name.isEmpty else{return}
-        var item=Todo(title:name,list:active?.id)
-        if ["today","week","tomorrow"].contains(filter){
+        var item=Todo.parse(name)
+        item.list=active?.id
+        if item.due==nil && ["today","week","tomorrow"].contains(filter){
             item.due=Calendar.current.date(byAdding:.day,value:filter=="tomorrow" ? 1:0,to:Date())
         }
         if filter.hasPrefix("#"){item.labels=String(filter.dropFirst())}
@@ -151,18 +168,25 @@ struct Home:View {
                 HStack(alignment:.firstTextBaseline){
                     Text(title).font(.system(size:29,weight:.bold)).lineLimit(1)
                     Text("\(filtered.count)").font(.title3).foregroundStyle(.secondary)
+                    Spacer()
+                    Button(batch ? "结束":"多选"){batch.toggle()}.buttonStyle(.borderless)
                 }
-                if search.isEmpty && !["done","trash","late"].contains(filter){
+                if batch {batchBar}
+                else if smart==nil && search.isEmpty && !["done","trash","late"].contains(filter){
                     HStack{
                         Button(action:add){Image(systemName:"plus").foregroundStyle(.teal)}.buttonStyle(.plain)
                         TextField("添加任务，回车保存",text:$draft).focused($adding).onSubmit(add).textFieldStyle(.plain)
                     }.padding(12).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:10))
+                    if !draft.isEmpty {
+                        let info=Todo.parse(draft).scheduleText
+                        if !info.isEmpty {Label(info,systemImage:"calendar").font(.caption).foregroundStyle(.teal)}
+                    }
                 }
             }.padding(20)
             if filtered.isEmpty {
                 ContentUnavailableView(search.isEmpty ? "暂无任务":"没有找到匹配项",systemImage:search.isEmpty ? "checkmark.circle":"magnifyingglass")
             } else {
-                List(filtered,selection:$selection){item in
+                List(filtered,selection:batch ? Binding<UUID?>.constant(nil):$selection){item in
                     row(item).tag(item.id).draggable(item.id.uuidString)
                     .dropDestination(for:String.self){values,_ in
                         guard let raw=values.first,let from=store.data.items.firstIndex(where:{$0.id.uuidString==raw}),let to=store.data.items.firstIndex(where:{$0.id==item.id}) else{return false}
@@ -175,10 +199,14 @@ struct Home:View {
     }
     func row(_ item:Todo)->some View {
         HStack(alignment:.top,spacing:12) {
-            Button{binding(item).wrappedValue.completed = item.completed == nil ? Date():nil} label:{
+            if batch {
+                Toggle("",isOn:Binding(get:{checked.contains(item.id)},set:{v in if v {checked.insert(item.id)} else {checked.remove(item.id)}})).labelsHidden().toggleStyle(.checkbox)
+            } else {
+            Button{store.data.setCompleted([item.id],item.completed == nil)} label:{
                 Image(systemName:item.completed == nil ? "circle":"checkmark.circle.fill")
                     .font(.title3).foregroundStyle([Color.red,.orange,.blue,.secondary][item.priority-1])
             }.buttonStyle(.plain).disabled(item.trashed).help("切换完成状态")
+            }
             VStack(alignment:.leading,spacing:5){
                 Text(item.title).strikethrough(item.completed != nil).font(.body.weight(.medium)).lineLimit(2)
                 HStack(spacing:9){
@@ -186,6 +214,8 @@ struct Home:View {
                         Text(due.formatted(date:.abbreviated,time:item.timed ? .shortened:.omitted))
                             .foregroundStyle(due < (item.timed ? now:Calendar.current.startOfDay(for:now)) && item.completed == nil ? Color.red:.secondary)
                     }
+                    if item.lead != nil {Image(systemName:"bell.fill").foregroundStyle(.teal)}
+                    if item.cycle != nil {Image(systemName:"repeat")}
                     if !item.steps.isEmpty{Label("\(item.steps.filter(\.done).count)/\(item.steps.count)",systemImage:"checklist")}
                     if let tag=item.tags.first{Text("#"+tag).foregroundStyle(.teal)}
                     Spacer()

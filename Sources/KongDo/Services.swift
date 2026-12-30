@@ -1,0 +1,130 @@
+import SwiftUI
+import UserNotifications
+import Carbon.HIToolbox
+
+final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
+    func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler completionHandler:@escaping (UNNotificationPresentationOptions)->Void){
+        completionHandler([.banner,.sound,.list])
+    }
+}
+@MainActor final class Alerts:ObservableObject {
+    static let shared=Alerts()
+    private let delegate=NotificationPresentation()
+    private let center=UNUserNotificationCenter.current()
+    private var work:Task<Void,Never>?
+    @Published var issue=""
+    func refresh(_ items:[Todo]){
+        center.delegate=delegate
+        work?.cancel()
+        work=Task {
+            do {
+                try await Task.sleep(for:.milliseconds(280))
+                let pending=await center.pendingNotificationRequests()
+                try Task.checkCancellation()
+                let future=items.compactMap { t -> (Todo,Date)? in
+                    guard let date=t.alertDate,date>Date() else{return nil}
+                    return (t,date)
+                }.sorted{$0.1<$1.1}
+                let wanted=Set(future.map{$0.0.id.uuidString})
+                let obsolete=pending.map(\.identifier).filter{!wanted.contains($0)}
+                if !obsolete.isEmpty {center.removePendingNotificationRequests(withIdentifiers:obsolete)}
+                issue=""
+                guard !future.isEmpty else{return}
+                let granted=try await center.requestAuthorization(options:[.alert,.sound])
+                try Task.checkCancellation()
+                guard granted else {issue="提醒未启用，请在系统设置的通知中允许 KongDo。";return}
+                for (item,date) in future {
+                    try Task.checkCancellation()
+                    let id=item.id.uuidString
+                    if let previous=pending.first(where:{$0.identifier==id}),
+                        previous.content.body==item.title,
+                        let old=(previous.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate(),
+                        abs(old.timeIntervalSince(date))<1 {continue}
+                    let content=UNMutableNotificationContent()
+                    content.title="KongDo · 任务提醒"
+                    content.body=item.title
+                    content.sound = .default
+                    let comps=Calendar.current.dateComponents([.year,.month,.day,.hour,.minute,.second],from:date)
+                    let trigger=UNCalendarNotificationTrigger(dateMatching:comps,repeats:false)
+                    try await center.add(UNNotificationRequest(identifier:id,content:content,trigger:trigger))
+                }
+            } catch is CancellationError {} catch {issue="无法安排提醒 · "+error.localizedDescription}
+        }
+    }
+}
+
+@MainActor final class QuickPanel {
+    static let shared=QuickPanel()
+    var store:Store?
+    var panel:NSPanel?
+    var key:EventHotKeyRef?
+    var handler:EventHandlerRef?
+    func register(_ store:Store){
+        self.store=store
+        guard handler==nil else{return}
+        var spec=EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
+        let result=InstallEventHandler(GetApplicationEventTarget(),{_,_,_ in
+            DispatchQueue.main.async{QuickPanel.shared.show()}
+            return noErr
+        },1,&spec,nil,&handler)
+        let id=EventHotKeyID(signature:0x4B444F31,id:1)
+        if result != noErr || RegisterEventHotKey(UInt32(kVK_ANSI_K),UInt32(cmdKey | optionKey),id,GetApplicationEventTarget(),0,&key) != noErr {
+            store.message="快捷键 ⌥⌘K 不可用，请使用菜单栏快速添加。"
+        }
+    }
+    func show(){
+        guard let store,store.database != nil else{return}
+        let window=panel ?? NSPanel(contentRect:NSRect(x:0,y:0,width:460,height:155),styleMask:[.titled,.closable,.utilityWindow],backing:.buffered,defer:false)
+        if panel==nil {
+            panel=window
+            window.isReleasedWhenClosed=false
+            window.title="快速添加 · KongDo"
+            window.level = .floating
+            window.collectionBehavior=[.moveToActiveSpace,.fullScreenAuxiliary]
+            window.contentView=NSHostingView(rootView:QuickEntry(store:store))
+            window.center()
+        }
+        NSApp.activate(ignoringOtherApps:true)
+        window.makeKeyAndOrderFront(nil)
+        NotificationCenter.default.post(name:Notification.Name("KongDoFocus"),object:nil)
+    }
+}
+struct QuickEntry:View {
+    @ObservedObject var store:Store
+    @State private var text=""
+    @FocusState var focus:Bool
+    var body:some View {
+        let item=Todo.parse(text)
+        VStack(alignment:.leading,spacing:12){
+            TextField("例如，明天下午两点备课，提前半小时提醒",text:$text).focused($focus).font(.title3).textFieldStyle(.plain)
+            Divider()
+            HStack {
+                Text(item.due==nil ? "收集箱":item.scheduleText).font(.caption).foregroundStyle(.teal)
+                Spacer()
+                Button("取消"){text="";QuickPanel.shared.panel?.orderOut(nil)}.keyboardShortcut(.cancelAction)
+                Button("添加"){
+                    store.data.items.insert(item,at:0)
+                    if Storage.ready {text="";QuickPanel.shared.panel?.orderOut(nil)}
+                }.keyboardShortcut(.defaultAction).disabled(item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+        }.padding(18).frame(width:460)
+        .onAppear{focus=true}
+        .onReceive(NotificationCenter.default.publisher(for:Notification.Name("KongDoFocus"))){_ in focus=true}
+    }
+}
+struct StatusMenu:View {
+    @ObservedObject var store:Store
+    @Environment(\.openWindow) var openWindow
+    var body:some View {
+        Button("快速添加…    ⌥⌘K"){QuickPanel.shared.show()}.disabled(store.database==nil)
+        Button("打开 KongDo"){openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}
+        Divider()
+        let today=store.data.items.filter{$0.matches("today","",now:Date())}
+        Text("今日待办 · \(today.count)")
+        ForEach(Array(today.prefix(8))){item in
+            Button{store.data.setCompleted([item.id],true)}label:{Label(item.title,systemImage:"circle")}
+        }
+        Divider()
+        Button("退出 KongDo"){NSApp.terminate(nil)}
+    }
+}

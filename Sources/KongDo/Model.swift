@@ -27,6 +27,9 @@ struct Todo: Codable, Identifiable, Equatable {
     var steps:[StepItem] = []
     var completed:Date?
     var trashed = false
+    var cycle:Cycle?
+    var anchor:Date?
+    var lead:Int?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -51,6 +54,7 @@ struct Archive: Codable, Equatable {
     var version = 1
     var groups:[Grouping] = []
     var items:[Todo] = []
+    var smart:[Smart]?
     func validated() throws -> Self {
         let folders = Set(groups.filter(\.isFolder).map(\.id))
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
@@ -62,6 +66,7 @@ struct Archive: Codable, Equatable {
         return self
     }
     mutating func remove(_ g:Grouping) {
+        smart = smart?.map { var s=$0; if s.list == g.id {s.list=nil};return s }
         groups.removeAll{$0.id == g.id}
         for i in groups.indices where groups[i].folder == g.id { groups[i].folder = nil }
         for i in items.indices where items[i].list == g.id { items[i].list = nil }
@@ -121,6 +126,7 @@ final class Storage {
             do {
                 if !oldValue.items.isEmpty || !oldValue.groups.isEmpty { try database.backup(oldValue,auto:true) }
                 try database.write(data)
+                Alerts.shared.refresh(data.items)
                 Storage.ready = true
             } catch { Storage.ready = false; message = error.localizedDescription }
         }
