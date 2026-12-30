@@ -59,6 +59,8 @@ codesign --verify --deep --strict --verbose "$app"
 echo "Running packaged application smoke on $(uname -m)"
 echo "::notice::Testing application"
 "$bin" --smoke-test
+"$bin" --desk-render
+"$bin" --desk-render --night
 python3 - <<'CHECK'
 import zipfile,xml.etree.ElementTree as ET
 with zipfile.ZipFile('exchange-test.xlsx') as z:

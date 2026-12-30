@@ -153,10 +153,10 @@ struct DeskLayoutEditor:View {
     }
 }
 
-@MainActor func deskRenderChecks(){
+@MainActor func deskRenderChecks(_ scheme:ColorScheme){
     let today=Date()
     let sample=Todo(title:"备课",completed:today)
-    for scheme in [ColorScheme.light,.dark] {
+    autoreleasepool {
         let view=VStack(spacing:12){
             MountainScroll(tint:Palette.jade.tint).frame(height:160)
             HStack(alignment:.top,spacing:16){
@@ -165,8 +165,22 @@ struct DeskLayoutEditor:View {
             }
         }.frame(width:940).background(StudyPaper()).environment(\.colorScheme,scheme)
         let renderer=ImageRenderer(content:view)
-        renderer.scale=1
-        guard let image=renderer.cgImage,image.width==940,image.height>350 else{fatalError("Dashboard render failed")}
-        print("Desk render passed \(scheme) \(image.width) x \(image.height)")
+        var rendered=false
+        renderer.render{size,draw in
+            let width=Int(size.width.rounded(.up))
+            let height=Int(size.height.rounded(.up))
+            guard width==940,height>350,height<1800,
+                  let image=CGContext(data:nil,width:width,height:height,bitsPerComponent:8,bytesPerRow:width*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else{return}
+            draw(image)
+            guard let pixels=image.data?.assumingMemoryBound(to:UInt8.self) else{return}
+            var colors=Set<UInt32>()
+            for p in stride(from:0,to:width*height,by:32) where pixels[p*4+3]>0 {
+                let k=UInt32(pixels[p*4])*65536+UInt32(pixels[p*4+1])*256+UInt32(pixels[p*4+2])
+                colors.insert(k)
+            }
+            rendered=colors.count>64
+            print("Desk render passed \(scheme) \(width) x \(height), \(colors.count) sample colors")
+        }
+        precondition(rendered,"Dashboard bitmap failed")
     }
 }

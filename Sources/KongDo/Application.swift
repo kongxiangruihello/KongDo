@@ -4,6 +4,10 @@ import SwiftUI
     @StateObject private var store = Store()
     @AppStorage("appearance") var appearance=0
     init(){
+        if CommandLine.arguments.contains("--desk-render"){
+            deskRenderChecks(CommandLine.arguments.contains("--night") ? .dark:.light)
+            exit(0)
+        }
         if CommandLine.arguments.contains("--smoke-test") || CommandLine.arguments.contains("--feed-test"){
             do {try Self.check();exit(0)} catch {print(error);exit(1)}
         }
@@ -51,7 +55,6 @@ import SwiftUI
         try revisionChecks()
         try deskChecks()
         try recessChecks()
-        deskRenderChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)
