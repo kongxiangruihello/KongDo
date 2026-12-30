@@ -1,4 +1,11 @@
-# KongDo 1.3.0
+# KongDo 1.4.0
+
+## 专注计时与回顾
+
+- 在主窗口按 ⌘5，或右键待办选择“为此任务专注”。可选番茄钟、正向计时、倒计时。开始前可设 1 至 720 分钟，短休息与长休息分别设置。关联任务不会因计时结束而自动完成。
+- 菜单栏显示计时，支持暂停、继续与结束。沉浸专注可全屏显示。四轮完整番茄后建议长休息，其余建议短休息，每段均由你启动。计时结束通知需允许系统通知。
+- 未暂停时按实际经过时间计算，包含电脑睡眠和应用退出期间。限时模式最多计到截止时间。中途结束并记录可保存已用时间，放弃、暂停和休息时长不计入统计。
+- 历史与统计提供今天、本周、本月累计及年度热力图，点击日期筛选。跨午夜分日计算。备份含任务标题、专注历史和计时状态，恢复时会一并替换。回退到旧版前请先备份，旧版无法保留专注数据。
 
 ## 四象限和项目看板
 
@@ -20,7 +27,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-1.3.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v1.3.0/KongDo-1.3.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-1.4.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v1.4.0/KongDo-1.4.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -34,7 +41,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 1.2.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 1.3.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

@@ -118,6 +118,7 @@ struct Home:View {
                 .overlay(alignment:.trailing){if !search.isEmpty {Button{search=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).padding(.trailing,5)}}
                 .padding(.horizontal,12)
             List(selection:Binding<String?>(get:{filter},set:{if let value=$0 {filter=value;search=""}})){
+                Button{openWindow(id:"focus")}label:{Label("专注",systemImage:"timer").foregroundStyle(.teal)}.buttonStyle(.plain).keyboardShortcut("5")
                 Button{openWindow(id:"matrix")}label:{Label("四象限",systemImage:"square.grid.2x2").foregroundStyle(.indigo)}.buttonStyle(.plain).keyboardShortcut("3")
                 Button{openWindow(id:"board")}label:{Label("项目看板",systemImage:"rectangle.split.3x1").foregroundStyle(.orange)}.buttonStyle(.plain).keyboardShortcut("4")
                 Button{openWindow(id:"calendar")}label:{Label("日历",systemImage:"calendar").foregroundStyle(.teal)}.buttonStyle(.plain)
@@ -229,6 +230,12 @@ struct Home:View {
             }
         }.padding(.vertical,7).contentShape(Rectangle())
         .contextMenu{
+            if !item.trashed && item.completed==nil {
+                Button(store.book.active==nil ? "为此任务专注":"查看当前专注"){
+                    if store.book.active==nil {store.focusRequest=item.id}
+                    openWindow(id:"focus")
+                }
+            }
             if !item.trashed && item.completed==nil && item.due != nil {
                 Button("在日历中查看"){store.calendarTarget=item.id;openWindow(id:"calendar")}
             }

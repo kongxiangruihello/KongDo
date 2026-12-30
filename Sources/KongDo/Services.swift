@@ -26,7 +26,7 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                     return (t,date)
                 }.sorted{$0.1<$1.1}
                 let wanted=Set(future.map{$0.0.id.uuidString})
-                let obsolete=pending.map(\.identifier).filter{!wanted.contains($0)}
+                let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && !wanted.contains($0)}
                 if !obsolete.isEmpty {center.removePendingNotificationRequests(withIdentifiers:obsolete)}
                 issue=""
                 guard !future.isEmpty else{return}
@@ -117,6 +117,12 @@ struct StatusMenu:View {
     @Environment(\.openWindow) var openWindow
     var body:some View {
         Button("快速添加…    ⌥⌘K"){QuickPanel.shared.show()}.disabled(store.database==nil)
+        Button("专注计时    ⌘5"){openWindow(id:"focus");NSApp.activate(ignoringOtherApps:true)}
+        if let run=store.book.active {
+            Text(run.title)
+            Button(run.since==nil ? "继续计时":"暂停计时"){store.toggleClock()}
+            Button(run.kind.rest ? "结束休息":"结束并记录"){store.finishClock()}
+        }
         Button("打开 KongDo"){openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}
         Divider()
         let today=store.data.items.filter{$0.matches("today","",now:Date())}

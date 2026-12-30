@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import UniformTypeIdentifiers
 import SQLite3
 
@@ -59,6 +60,7 @@ struct Archive: Codable, Equatable {
     var items:[Todo] = []
     var smart:[Smart]?
     var stages:[Stage]?
+    var focus:FocusBook?
     func validated() throws -> Self {
         let folders = Set(groups.filter(\.isFolder).map(\.id))
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
@@ -125,14 +127,19 @@ final class Storage {
     }
 }
 @MainActor final class Store:ObservableObject {
+    var focusTimer:AnyCancellable?
+    var focusNotice:Task<Void,Never>?
+    @Published var focusLink:UUID?
+    @Published var focusRequest:UUID?
     @Published var calendarTarget:UUID?
     @Published var data = Archive() {
         didSet {
             guard let database else {return}
             do {
-                if !oldValue.items.isEmpty || !oldValue.groups.isEmpty { try database.backup(oldValue,auto:true) }
+                if oldValue.focus != nil || !oldValue.items.isEmpty || !oldValue.groups.isEmpty { try database.backup(oldValue,auto:true) }
                 try database.write(data)
-                Alerts.shared.refresh(data.items)
+                if oldValue.items != data.items {Alerts.shared.refresh(data.items)}
+                if oldValue.focus?.active != data.focus?.active {scheduleClock()}
                 Storage.ready = true
             } catch { Storage.ready = false; message = error.localizedDescription }
         }
@@ -163,7 +170,7 @@ final class Storage {
             let next = try JSONDecoder().decode(Archive.self,from:Data(contentsOf:file)).validated()
             let alert = NSAlert()
             alert.messageText = "恢复 \(next.items.count) 条任务？"
-            alert.informativeText = "将先备份现有数据，再用所选文件替换。"
+            alert.informativeText = "将先备份现有数据，再替换任务、计时状态和专注历史。"
             alert.addButton(withTitle:"恢复")
             alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else {return}
