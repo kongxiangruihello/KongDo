@@ -1,0 +1,246 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct PortfolioPage:View {
+    @ObservedObject var store:Store
+    @AppStorage("palette") private var palette=Palette.jade
+    @State private var mode=0
+    @State private var filter:OutputType?
+    @State private var query=""
+    @State private var year=Civil.cal.component(.year,from:Date())
+    @State private var selection:UUID?
+    @State private var record:OutputRecord?
+    @State private var editing:AppointmentPlan?
+    private var plans:[AppointmentPlan]{store.data.registry.plans}
+    private var plan:AppointmentPlan? {plans.first{$0.id==selection} ?? plans.first}
+    var body:some View {
+        VStack(alignment:.leading,spacing:14){
+            HStack{
+                Picker("成果视图",selection:$mode){
+                    Text("全部档案").tag(0)
+                    Text("聘期考核").tag(1)
+                    Text("年度汇编").tag(2)
+                }.pickerStyle(.segmented).labelsHidden().frame(width:315)
+                Spacer()
+                if mode==1 {Button("新增聘期"){editing=AppointmentPlan()}}
+                Menu("登记成果"){
+                    ForEach(OutputType.allCases,id:\.self){k in
+                        Button(k.rawValue){record=OutputRecord(k)}
+                    }
+                }.fixedSize().menuStyle(.borderlessButton).padding(.horizontal,12).padding(.vertical,6)
+                    .background(palette.tint.opacity(0.12),in:Capsule())
+            }
+            if mode==0 {library}
+            else if mode==1 && plans.isEmpty {
+                ContentUnavailableView("尚未设置聘期",systemImage:"calendar.badge.plus",description:Text("点击「新增聘期」，设置起止日期与各类成果目标。"))
+            } else {reportView}
+        }.padding(20)
+        .sheet(item:$record){value in OutputEditor(store:store,value:value)}
+        .sheet(item:$editing){value in PlanEditor(store:store,value:value){selection=$0}}
+        .onChange(of:store.searchTarget,initial:true){
+            if let r=store.data.records.first(where:{$0.id==store.searchTarget}){
+                mode=0;filter=nil;query="";record=r;store.searchTarget=nil
+            }
+        }
+    }
+    private var library:some View {
+        let found=store.data.records.filter{r in
+            (filter==nil || r.kind==filter) && (query.isEmpty || r.searchText.localizedStandardContains(query))
+        }.sorted{$0.day>$1.day}
+        return VStack(spacing:14){
+            HStack{
+                Picker("筛选",selection:$filter){
+                    Text("全部").tag(nil as OutputType?)
+                    ForEach(OutputType.allCases,id:\.self){k in Text(k.rawValue).tag(Optional(k))}
+                }.labelsHidden().pickerStyle(.segmented).frame(width:450)
+                TextField("检索题名、作者角色、刊物或编号",text:$query)
+                Text("\(found.count) 项").foregroundStyle(.secondary)
+            }
+            if found.isEmpty {
+                ContentUnavailableView("没有匹配的成果",systemImage:"books.vertical",description:Text("可从右上角登记成果，关联已有书稿或科研项目。"))
+            } else {rows(found)}
+        }
+    }
+    private var reportView:some View {
+        let report=OutputReport(store.data,year:year,plan:mode==1 ? plan:nil)
+        return VStack(alignment:.leading,spacing:14){
+            HStack{
+                if mode==1 {
+                    Picker("聘期",selection:Binding(get:{plan?.id},set:{selection=$0})){
+                        ForEach(plans){p in Text(p.name+" · "+dayTitle(p.first)).tag(Optional(p.id))}
+                    }.frame(maxWidth:320)
+                    Button("编辑聘期"){editing=plan}
+                } else {
+                    Stepper("\(String(year)) 年",value:$year,in:1000...9999).fixedSize()
+                    Button("今年"){year=Civil.cal.component(.year,from:Date())}
+                }
+                Spacer()
+                Button("导出 Word"){export(report,"docx")}.disabled(report.entries.isEmpty)
+                Button("导出 Excel"){export(report,"xlsx")}.disabled(report.entries.isEmpty)
+            }
+            VStack(alignment:.leading,spacing:16){
+                Text(report.title).font(.folio(21))
+                HStack(spacing:18){
+                    ForEach(OutputType.allCases,id:\.self){k in
+                        let n=report.count(k)
+                        let goal=report.targets[k.rawValue] ?? 0
+                        VStack(alignment:.leading,spacing:5){
+                            Text(k.rawValue).font(.callout)
+                            Text(goal>0 ? "\(n) / \(goal)":"\(n) 项").font(.folio(22))
+                            if goal>0 {
+                                ProgressView(value:Double(min(n,goal)),total:Double(goal)).tint(.white)
+                                Text(n>=goal ? "已达标":"还差 \(goal-n) 项").font(.caption)
+                            } else if mode==1 {Text("未设目标").font(.caption)}
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }
+                }
+            }.padding(20).foregroundStyle(.white).frame(maxWidth:.infinity,alignment:.leading)
+                .background(MountainScroll(tint:palette.tint)).clipShape(RoundedRectangle(cornerRadius:12))
+            Text("共 \(report.entries.count) 项 · 按成果日期统计已勾选的记录，含起止两日。导出不含内部备注。").foregroundStyle(.secondary)
+            if report.entries.isEmpty {
+                ContentUnavailableView("本期暂无计入的成果",systemImage:"doc.text",description:Text("在档案中打开一条记录，确认日期并勾选「计入聘期和年度汇编」。"))
+            } else {rows(report.entries)}
+        }
+    }
+    private func rows(_ entries:[OutputRecord])->some View {
+        ScrollView {
+            LazyVStack(spacing:10){
+                ForEach(entries){r in
+                    Button{record=r}label:{
+                        HStack(spacing:18){
+                            VStack(spacing:6){
+                                Text(r.kind.rawValue).font(.folio(16)).foregroundStyle(palette.tint)
+                                Text(dayTitle(r.day)).font(.caption.monospacedDigit())
+                            }.frame(width:92)
+                            Divider()
+                            VStack(alignment:.leading,spacing:6){
+                                Text(r.title).font(.folio(18)).lineLimit(2)
+                                Text(r.detail).foregroundStyle(.secondary).lineLimit(1)
+                                if let progress=r.progress(store.data){Text(progress).font(.caption).lineLimit(2)}
+                            }
+                            Spacer()
+                            VStack(spacing:6){
+                                Text(r.stage).padding(.horizontal,10).padding(.vertical,4).background(palette.tint.opacity(0.11),in:Capsule())
+                                Text(r.credited ? "已计入":"仅跟踪").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Image(systemName:"chevron.right").foregroundStyle(.secondary)
+                        }.deskCard().contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }.padding(2)
+        }
+    }
+    private func export(_ report:OutputReport,_ ext:String){
+        let panel=NSSavePanel()
+        if let type=UTType(filenameExtension:ext){panel.allowedContentTypes=[type]}
+        panel.nameFieldStringValue="KongDo-"+report.title.replacingOccurrences(of:"/",with:"-")+"."+ext
+        guard panel.runModal() == .OK,let url=panel.url else{return}
+        do {
+            let data=try ext=="xlsx" ? Exchange.workbook(report.rows):JournalFile.make(report.document,"docx")
+            try data.write(to:url,options:.atomic)
+        } catch {store.message=error.localizedDescription}
+    }
+}
+
+private func outputDate(_ key:Binding<Int>)->Binding<Date>{
+    Binding(get:{Recess.date(key.wrappedValue) ?? Date()},set:{key.wrappedValue=Habit.key($0)})
+}
+
+private struct OutputEditor:View {
+    @ObservedObject var store:Store
+    @State var value:OutputRecord
+    @State private var deleting=false
+    @Environment(\.dismiss) private var dismiss
+    var body:some View {
+        VStack(alignment:.leading,spacing:12){
+            StudyHeading(value.kind.rawValue+"档案","ACADEMIC RECORD")
+            Form {
+                TextField("名称",text:$value.title,axis:.vertical).lineLimit(1...3)
+                Picker("类型",selection:$value.subtype){ForEach(value.kind.types,id:\.self){Text($0).tag($0)}}
+                Picker("阶段",selection:$value.stage){ForEach(value.kind.stages,id:\.self){Text($0).tag($0)}}
+                DatePicker("成果日期",selection:outputDate($value.day),displayedComponents:.date)
+                Toggle("计入聘期和年度汇编",isOn:$value.credited)
+                TextField("本人角色或署名顺序",text:$value.role)
+                TextField(value.kind.source,text:$value.source)
+                TextField("DOI、ISBN、编号或链接",text:$value.reference)
+                if value.kind == .book || value.kind == .project {linkPicker}
+                TextField("内部备注（不导出）",text:$value.note,axis:.vertical).lineLimit(2...6)
+                Text(value.kind == .book ? "可在备注中记录合同、修订与校样安排。":"内部备注可通过本机全局搜索查找。").font(.caption).foregroundStyle(.secondary)
+            }.formStyle(.grouped)
+            HStack{
+                if store.data.records.contains(where:{$0.id==value.id}){
+                    Button("删除",role:.destructive){deleting=true}
+                }
+                Spacer()
+                Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
+                Button("保存"){
+                    var a=store.data;a.put(value)
+                    if store.commit(a){dismiss()}
+                }.keyboardShortcut(.defaultAction).disabled(!value.valid)
+            }
+        }.padding(22).frame(width:610,height:620)
+        .alert("删除这条成果档案？",isPresented:$deleting){
+            Button("取消",role:.cancel){}
+            Button("删除",role:.destructive){
+                var a=store.data;a.registry.entries.removeAll{$0.id==value.id}
+                if store.commit(a){dismiss()}
+            }
+        } message:{Text("关联的书稿和科研项目将保留。")}
+    }
+    private var linkPicker:some View {
+        let choices:[(UUID,String)]=value.kind == .book ? store.data.school.books.map{($0.id,$0.name)}:store.data.objectives.filter{$0.research==true}.map{($0.id,$0.name)}
+        return VStack(alignment:.leading){
+            Picker(value.kind == .book ? "关联书稿":"关联科研项目",selection:$value.link){
+                Text("不关联").tag(nil as UUID?)
+                if let id=value.link,!choices.contains(where:{$0.0==id}) {Text("原关联失效").tag(Optional(id))}
+                ForEach(choices,id:\.0){pair in Text(pair.1).tag(Optional(pair.0))}
+            }.onChange(of:value.link){
+                if value.title.isEmpty,let pair=choices.first(where:{$0.0==value.link}){value.title=pair.1}
+            }
+            if let p=value.progress(store.data){Text(p).font(.caption).foregroundStyle(.secondary)}
+        }
+    }
+}
+
+private struct PlanEditor:View {
+    @ObservedObject var store:Store
+    @State var value:AppointmentPlan
+    let choose:(UUID?)->Void
+    @State private var deleting=false
+    @Environment(\.dismiss) private var dismiss
+    var body:some View {
+        VStack(alignment:.leading,spacing:14){
+            StudyHeading("聘期考核","REVIEW PERIOD")
+            Form {
+                TextField("聘期名称",text:$value.name)
+                DatePicker("起始日期",selection:outputDate($value.first),displayedComponents:.date)
+                DatePicker("结束日期",selection:outputDate($value.last),displayedComponents:.date)
+                if value.last<value.first {Text("结束日期早于起始日期").foregroundStyle(.red)}
+                Section("分类目标（0 表示只统计数量）"){
+                    ForEach(OutputType.allCases,id:\.self){kind in
+                        let goal=Binding<Int>(get:{value.targets[kind.rawValue] ?? 0},set:{value.targets[kind.rawValue]=$0})
+                        Stepper("\(kind.rawValue) · \(goal.wrappedValue) 项",value:goal,in:0...9999)
+                    }
+                }
+            }.formStyle(.grouped)
+            HStack{
+                if store.data.registry.plans.contains(where:{$0.id==value.id}){
+                    Button("删除聘期",role:.destructive){deleting=true}
+                }
+                Spacer()
+                Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
+                Button("保存"){save(false)}.keyboardShortcut(.defaultAction).disabled(!value.valid)
+            }
+        }.padding(22).frame(width:490,height:510)
+        .alert("删除聘期设置并保留全部成果？",isPresented:$deleting){
+            Button("取消",role:.cancel){}
+            Button("删除",role:.destructive){save(true)}
+        }
+    }
+    private func save(_ remove:Bool){
+        var a=store.data
+        a.registry.plans.removeAll{$0.id==value.id}
+        if !remove {a.registry.plans.append(value)}
+        if store.commit(a){choose(remove ? nil:value.id);dismiss()}
+    }
+}

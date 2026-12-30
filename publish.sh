@@ -1,5 +1,5 @@
 set -euo pipefail
-version=2.8.0
+version=2.9.0
 if gh release view "v$version" > /dev/null 2>&1; then echo "Version already published"; exit 0; fi
 gh release create "v$version" --target "$GITHUB_SHA" --title "KongDo $version · Mac" --notes-file README.md "KongDo-$version.dmg" SHA256SUMS
 gh release download "v$version" -D verify

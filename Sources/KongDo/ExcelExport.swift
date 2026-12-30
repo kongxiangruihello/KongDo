@@ -1,6 +1,9 @@
 import Foundation
 extension Exchange {
     static func excel(_ data:Archive)throws->Data{
+        try workbook(table(data))
+    }
+    static func workbook(_ rows:[[String]])throws->Data {
         let fm=FileManager.default
         let dir=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer{try? fm.removeItem(at:dir)}
@@ -28,11 +31,10 @@ extension Exchange {
         var xml="""
         <worksheet xmlns="\(sheet)"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="9" width="24" customWidth="1"/></cols><sheetData>
         """
-        let rows=table(data)
         for row in rows {
             xml+="<row>"
             for value in row {
-                guard value.utf16.count<=32767 else{throw Failure("单个字段超过 Excel 限制，请改用 CSV。")}
+                guard value.utf16.count<=32767 else{throw Failure("单个字段超过 Excel 限制，请缩短内容后重试。")}
                 let text=value.unicodeScalars.filter{$0.value>=32 || [9,10,13].contains($0.value)}.map{String($0)}.joined().replacingOccurrences(of:"&",with:"&amp;").replacingOccurrences(of:"<",with:"&lt;").replacingOccurrences(of:">",with:"&gt;")
                 xml+="<c t=\"inlineStr\"><is><t xml:space=\"preserve\">"+text+"</t></is></c>"
             }

@@ -1,5 +1,5 @@
 set -euo pipefail
-version=2.8.0
+version=2.9.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -63,6 +63,14 @@ echo "::notice::Testing application"
 "$bin" --desk-render --night
 python3 - <<'CHECK'
 import zipfile,xml.etree.ElementTree as ET
+for ext,part in [("docx","word/document.xml"),("xlsx","xl/worksheets/sheet1.xml")]:
+    with zipfile.ZipFile("portfolio-test."+ext) as z:
+        for name in z.namelist():
+            if not name.endswith("/"):ET.fromstring(z.read(name))
+        content="".join(ET.fromstring(z.read(part)).itertext())
+        assert "版本 <甲> & 校勘" in content and "新著" in content
+        assert "内部意见" not in content and "待认定" not in content
+print("Portfolio DOCX and XLSX XML verified")
 with zipfile.ZipFile("journal-test.docx") as z:
     for name in z.namelist():
         if not name.endswith("/"):ET.fromstring(z.read(name))
@@ -83,8 +91,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v2.7.0/KongDo-2.7.0.dmg -o "$qa/previous.dmg"
-echo "c6c0c607fa1ce4f0c26739c97235c10dedd67d82b17d621f1f9b92c8ff55179c  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v2.8.0/KongDo-2.8.0.dmg -o "$qa/previous.dmg"
+echo "751cabc5f3e8905736dd46f0a853e17fd9f9033d15fee81536d6bded67eae9f1  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -102,7 +110,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='2.7.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='2.8.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

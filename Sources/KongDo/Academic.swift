@@ -15,8 +15,9 @@ struct Academic:View {
                     Text("任务模板").tag(2)
                     Text("科研项目").tag(3)
                     Text("文献阅读").tag(4)
+                    Text("成果档案").tag(7)
                     Text("工作回顾").tag(5)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:650)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:730)
             }.padding(20)
             Divider()
             if tab==0 {SemesterPage(store:store)}
@@ -24,10 +25,11 @@ struct Academic:View {
             else if tab==1 {WritingPage(store:store)}
             else if tab==3 {ResearchPage(store:store)}
             else if tab==4 {ReadingDesk(store:store)}
+            else if tab==7 {PortfolioPage(store:store)}
             else if tab==5 {ReportPage(store:store)}
             else {TemplatesPage(store:store)}
         }.onChange(of:store.searchTarget,initial:true){
-            if let id=store.searchTarget {tab=store.data.school.books.contains{$0.id==id} ? 1:0}
+            if let id=store.searchTarget {tab=store.data.records.contains{$0.id==id} ? 7:store.data.school.books.contains{$0.id==id} ? 1:0}
         }
     }
 }
