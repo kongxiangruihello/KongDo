@@ -13,10 +13,37 @@ struct Dashboard:View {
     @AppStorage("showDone") private var showDone=false
     @AppStorage("showAcademic") var showAcademic=true
     @AppStorage("academicTab") var academicTab=0
-    private var left:Bool {today || schedule || showAcademic}
-    private var right:Bool {habits || overdue || focus}
+    @AppStorage("deskOrder") private var order=""
+    @AppStorage("deskYear") private var yearVisible=true
+    @AppStorage("deskHours") private var hoursVisible=true
+    @State private var arranging=false
+    private func visibility(_ block:DeskBlock)->Binding<Bool>{
+        switch block {
+        case .today:return $today
+        case .focus:return $focus
+        case .writing:return $showAcademic
+        case .year:return $yearVisible
+        case .hours:return $hoursVisible
+        case .habits:return $habits
+        case .schedule:return $schedule
+        case .late:return $overdue
+        }
+    }
+    @ViewBuilder private func card(_ block:DeskBlock,_ plan:TodayPlan)->some View {
+        switch block {
+        case .today:tasksPanel(plan)
+        case .focus:focusPanel(plan)
+        case .writing:academicPanel
+        case .schedule:timePanel(plan)
+        case .year:CompletionMap(items:store.data.items,now:now,open:{editing=$0})
+        case .hours:TimeBalance(archive:store.data,now:now)
+        case .habits:habitPanel(plan)
+        case .late:latePanel(plan)
+        }
+    }
     var body:some View {
         let plan=TodayPlan(store.data,now:now)
+        let blocks=DeskBlock.order(order).filter{visibility($0).wrappedValue}
         return ScrollView {
             VStack(spacing:18){
                 banner(plan)
@@ -26,26 +53,21 @@ struct Dashboard:View {
                     summary("专注",clockText(plan.focus),"timer",.indigo){store.module = .focus}
                     summary("习惯达标","\(plan.habits.filter{$0.done($0.today)}.count) / \(plan.habits.count)","leaf",.green){store.module = .habits}
                 }
-                HStack(alignment:.top,spacing:18){
-                    if left {
-                        VStack(spacing:16){
-                            if today {tasksPanel(plan)}
-                            if showAcademic {academicPanel}
-                            if schedule {timePanel(plan)}
-                        }.frame(maxWidth:.infinity)
-                    }
-                    if right {
-                        VStack(spacing:16){
-                            if focus {focusPanel(plan)}
-                            if habits {habitPanel(plan)}
-                            if overdue {latePanel(plan)}
-                        }.frame(width:left ? 340:nil).frame(maxWidth:left ? nil:.infinity)
+                if blocks.isEmpty {Button("恢复首页内容"){reset()}}
+                else if blocks.count==1 {card(blocks[0],plan)}
+                else {
+                    HStack(alignment:.top,spacing:18){
+                        ForEach(0..<2,id:\.self){side in
+                            VStack(spacing:16){
+                                ForEach(blocks.indices.filter{$0%2==side},id:\.self){i in card(blocks[i],plan)}
+                            }.frame(minWidth:0,maxWidth:.infinity)
+                        }
                     }
                 }
-                if !left && !right {Button("恢复首页内容"){reset()}}
             }.padding(24).frame(maxWidth:1320).frame(maxWidth:.infinity)
         }.background(StudyPaper())
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
+        .sheet(isPresented:$arranging){DeskLayoutEditor(order:$order,visible:visibility,done:$showDone,reset:reset)}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
     }
     private func summary(_ label:String,_ value:String,_ symbol:String,_ tone:Color,_ action:@escaping ()->Void)->some View {
@@ -58,7 +80,7 @@ struct Dashboard:View {
             }.padding(15).background(Color(nsColor:.controlBackgroundColor).opacity(0.8),in:RoundedRectangle(cornerRadius:8)).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
-    private func reset(){showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
+    private func reset(){order="";yearVisible=true;hoursVisible=true;showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
     private func banner(_ plan:TodayPlan)->some View {
         HStack(spacing:24){
             ZStack{
@@ -67,7 +89,12 @@ struct Dashboard:View {
                 Text("\(Int(plan.ratio*100))%").font(.system(size:24,weight:.medium,design:.serif))
             }.frame(width:95,height:95)
             VStack(alignment:.leading,spacing:10){
-                Text(now.formatted(.dateTime.year().month().day().weekday())+"   ·   "+Civil.label(now)).font(.callout).opacity(0.86)
+                HStack(spacing:10){
+                    Text(now.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits))).monospacedDigit()
+                    Rectangle().fill(.white.opacity(0.45)).frame(width:1,height:12)
+                    Text(now.formatted(.dateTime.weekday(.wide)))
+                    Text(store.data.school.vacation(now)?.season.rawValue ?? Civil.label(now))
+                }.font(.callout).opacity(0.94)
                 HStack(spacing:13){
                     Text("今日案头").font(.folio(34)).tracking(3)
                     Text("日课").font(.folio(13)).tracking(1).padding(4).background(Color(red:0.7,green:0.22,blue:0.13),in:RoundedRectangle(cornerRadius:3)).overlay(RoundedRectangle(cornerRadius:3).stroke(.white.opacity(0.55)))
@@ -76,23 +103,13 @@ struct Dashboard:View {
             }
             Spacer()
             VStack(alignment:.trailing,spacing:22){
-                Menu{
-                    Toggle("今日任务",isOn:$today)
-                    Toggle("目标与写作",isOn:$showAcademic)
-                    Toggle("显示已完成任务",isOn:$showDone)
-                    Toggle("时间轴",isOn:$schedule)
-                    Toggle("专注",isOn:$focus)
-                    Toggle("习惯",isOn:$habits)
-                    Toggle("逾期任务",isOn:$overdue)
-                    Divider()
-                    Button("恢复默认"){reset()}
-                }label:{Label("自定义首页",systemImage:"slider.horizontal.3")}.menuStyle(.borderlessButton).fixedSize()
+                Button{arranging=true}label:{Label("自定义首页",systemImage:"slider.horizontal.3")}.buttonStyle(.plain)
                 Button{
                     store.listFilter="today";store.listSearch="";store.listSelection=nil
                     store.taskAction="new";store.module = .tasks
                 }label:{Label("添加今日任务",systemImage:"plus").padding(.horizontal,14).padding(.vertical,9).background(.white.opacity(0.15),in:Capsule())}.buttonStyle(.plain)
             }
-        }.padding(.horizontal,30).padding(.vertical,23).foregroundStyle(.white)
+        }.padding(.horizontal,30).padding(.vertical,29).foregroundStyle(.white)
         .background(MountainScroll(tint:palette.tint)).clipShape(RoundedRectangle(cornerRadius:12))
     }
     private func panel<Content:View>(_ name:String,_ icon:String,_ color:Color,_ action:@escaping ()->Void,@ViewBuilder rows:()->Content)->some View {
@@ -107,9 +124,7 @@ struct Dashboard:View {
             }.buttonStyle(.plain)
             Divider()
             rows()
-        }.padding(18).frame(maxWidth:.infinity,alignment:.leading)
-        .background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:10))
-        .overlay(RoundedRectangle(cornerRadius:10).stroke(Color.secondary.opacity(0.12)))
+        }.deskCard()
     }
     private func list(_ filter:String){
         store.listFilter=filter;store.listSearch="";store.listSelection=nil;store.module = .tasks

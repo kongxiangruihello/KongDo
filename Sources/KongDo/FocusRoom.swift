@@ -26,7 +26,7 @@ struct FocusRoom:View {
     var current:ClockKind {run?.kind ?? kind}
     var habitLinks:[Habit]{(store.data.habits ?? []).filter{$0.byFocus && !$0.archived && $0.scheduled(Date())}}
     var tasks:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil}}
-    var color:Color {current.rest ? .indigo:.teal}
+    var color:Color {immersive ? Color(red:0.82,green:0.76,blue:0.59):current.rest ? .indigo:.teal}
     var length:Binding<Int>{
         switch current {
         case .tomato:return $work
@@ -97,9 +97,12 @@ struct FocusRoom:View {
                     }.frame(width:400)
                 }
             }
+            if immersive {
+                Text("静  观").font(.folio(17)).tracking(6).foregroundStyle(color)
+            }
             if run != nil || immersive {
                 Text(run?.title ?? habitLinks.first{$0.id==store.focusLink}?.name ?? tasks.first{$0.id==store.focusLink}?.title ?? current.rawValue)
-                    .font(.system(size:23,weight:.medium,design:.serif)).lineLimit(2)
+                    .font(.folio(23)).lineLimit(2).padding(.horizontal,40)
             }
             TimelineView(.periodic(from:.now,by:1)){ctx in
                 dial(ctx.date)
@@ -134,14 +137,22 @@ struct FocusRoom:View {
             }
             Spacer(minLength:8)
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
-        .background(RadialGradient(colors:[color.opacity(0.12),.clear],center:.center,startRadius:10,endRadius:450))
+        .background{
+            if immersive {
+                MountainScroll(tint:Color(red:0.055,green:0.18,blue:0.23))
+                    .overlay(Color.black.opacity(0.44))
+                    .overlay(RadialGradient(colors:[.black.opacity(0.50),.clear],center:.center,startRadius:120,endRadius:500))
+                    .ignoresSafeArea()
+            } else {RadialGradient(colors:[color.opacity(0.12),.clear],center:.center,startRadius:10,endRadius:450)}
+        }
     }
     private func dial(_ now:Date)->some View {
         let elapsed=run?.elapsed(now) ?? 0
         let limit=run?.limit ?? (current == .up ? 0:min(720,max(1,length.wrappedValue))*60)
         let ratio=limit>0 ? elapsed/Double(limit):elapsed.truncatingRemainder(dividingBy:3600)/3600
-        let size:CGFloat=immersive ? 390:295
+        let size:CGFloat=immersive ? 360:295
         return ZStack{
+            if immersive {Circle().fill(.black.opacity(0.23)).overlay(Circle().stroke(color.opacity(0.36),lineWidth:1)).padding(-9)}
             Circle().stroke(color.opacity(0.13),lineWidth:9)
             Circle().trim(from:0,to:CGFloat(ratio)).stroke(color.gradient,style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
             ForEach(0..<60,id:\.self){i in

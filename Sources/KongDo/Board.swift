@@ -33,7 +33,6 @@ struct Board:View {
         let completed=all.filter{$0.completed != nil}.count
         return VStack(spacing:0){
             HStack(spacing:15){
-                Image(systemName:matrix ? "square.grid.2x2":"rectangle.split.3x1").font(.title).foregroundStyle(.teal)
                 VStack(alignment:.leading,spacing:4){
                     StudyHeading(matrix ? "四象限":"项目看板",matrix ? "PRIORITIES":"PROJECTS")
                     Text(matrix ? "P1、P2 为重要 · 今天到期或已逾期为紧急":"拖动卡片切换阶段 · 拖到另一张卡片前排序").font(.caption).foregroundStyle(.secondary)
@@ -46,13 +45,13 @@ struct Board:View {
                 if !matrix {Button("添加列",systemImage:"plus"){column=Stage(title:"")}}
                 Button(matrix ? "项目看板":"四象限"){store.module = matrix ? .board:.matrix}
                 Button("日历",systemImage:"calendar"){store.module = .calendar}
-            }.padding(18)
+            }.padding(18).background(Color(nsColor:.controlBackgroundColor).opacity(0.55))
             HStack(spacing:12) {
                 Text("项目进度").font(.headline)
                 ProgressView(value:Double(completed),total:Double(max(1,all.count)))
                 Text("\(completed) / \(all.count) 已完成").monospacedDigit()
-                Text("\(100*completed/max(1,all.count))%").font(.headline).foregroundStyle(.teal)
-            }.padding(.horizontal,20).padding(.bottom,15)
+                Text("\(100*completed/max(1,all.count))%").font(.headline).foregroundStyle(Color.accentColor)
+            }.padding(.horizontal,20).padding(.vertical,12)
             Divider()
             if matrix {
                 VStack(spacing:12){
@@ -99,8 +98,8 @@ struct Board:View {
         let tone=tint(key)
         return VStack(spacing:9){
             HStack{
-                Circle().fill(tone).frame(width:9,height:9)
-                Text(name(key)).font(.headline).lineLimit(1)
+                Capsule().fill(tone).frame(width:3,height:18)
+                Text(name(key)).font(.folio(17)).lineLimit(1)
                 Text("\(list.count)").font(.caption.bold()).foregroundStyle(tone)
                 Spacer()
                 if let stage=store.data.stages?.first(where:{$0.id.uuidString==key}){
@@ -122,11 +121,11 @@ struct Board:View {
                         card(t,tone).draggable(t.id.uuidString)
                             .dropDestination(for:String.self){values,_ in accept(values,key,t.id)}
                     }
-                    if list.isEmpty {Text("拖放任务到这里").font(.callout).foregroundStyle(.secondary).padding(18)}
+                    if list.isEmpty {Label("拖放任务到这里",systemImage:"arrow.down.to.line").foregroundStyle(.secondary).padding(18).frame(maxWidth:.infinity).overlay(RoundedRectangle(cornerRadius:10).stroke(tone.opacity(0.35),style:StrokeStyle(lineWidth:1,dash:[5,4])))}
                 }.padding(2)
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
         }.padding(10).frame(maxWidth:.infinity,maxHeight:.infinity)
-        .background(tone.opacity(hover==key ? 0.16:0.055),in:RoundedRectangle(cornerRadius:14))
+        .background(tone.opacity(hover==key ? 0.18:0.065),in:RoundedRectangle(cornerRadius:14))
         .overlay{RoundedRectangle(cornerRadius:14).stroke(tone.opacity(hover==key ? 0.75:0.18))}
         .contentShape(Rectangle())
         .dropDestination(for:String.self){values,_ in accept(values,key)} isTargeted:{v in if v {hover=key} else if hover==key {hover=nil}}
@@ -206,13 +205,13 @@ struct TaskSheet:View {
     var body:some View {
         VStack {
             HStack {
-                Text("任务详情").font(.headline)
+                StudyHeading("任务详情","TASK")
                 Spacer()
                 Button("完成编辑"){dismiss()}.keyboardShortcut(.cancelAction)
             }.padding()
             Inspector(item:Binding(get:{current ?? original},set:{v in
                 if let i=store.data.items.firstIndex(where:{$0.id==v.id}) {store.data.items[i]=v}
             }),store:store,erase:{dismiss()})
-        }.frame(width:425,height:575).onChange(of:current?.trashed){dismiss()}
+        }.frame(width:460,height:620).onChange(of:current?.trashed){dismiss()}
     }
 }

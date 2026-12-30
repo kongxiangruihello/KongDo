@@ -46,6 +46,7 @@ struct Todo: Codable, Identifiable, Equatable {
     var outputKind:String?
     var pages:Int?
     var readPages:Int?
+    var workArea:String?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -184,6 +185,7 @@ final class Storage {
     @Published var listDraft=""
     @Published var listSearch=""
     @Published var taskAction:String?
+    @Published var breakTarget:Date?
     @Published var teachingTarget:UUID?
     @Published var calendarTarget:UUID?
     @Published var snapshot=Archive()
@@ -253,7 +255,7 @@ final class Storage {
             alert.messageText = "恢复 \(next.items.count) 条任务？"
             alert.informativeText = "将先备份现有数据，再替换任务、学期课表、写作记录、模板、长期目标、习惯打卡、计时状态和专注历史。"
             let lines=next.items.prefix(6).map{$0.title}.joined(separator:"\n")
-            alert.informativeText+="\n\n当前 \(data.items.count) 项 → 备份 \(next.items.count) 项\n清单 \(next.groups.filter{!$0.isFolder}.count) · 目标 \(next.objectives.count) · 习惯 \(next.habits?.count ?? 0) · 专注 \(next.focus?.history.count ?? 0) · 学期 \(next.school.terms.count) · 写作 \(next.school.books.count)\n\n"+String(lines.prefix(260))
+            alert.informativeText+="\n\n当前 \(data.items.count) 项 → 备份 \(next.items.count) 项\n清单 \(next.groups.filter{!$0.isFolder}.count) · 目标 \(next.objectives.count) · 习惯 \(next.habits?.count ?? 0) · 专注 \(next.focus?.history.count ?? 0) · 寒暑假 \(next.school.breaks.count) · 学期 \(next.school.terms.count) · 写作 \(next.school.books.count)\n\n"+String(lines.prefix(260))
             alert.addButton(withTitle:"恢复")
             alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else {return}

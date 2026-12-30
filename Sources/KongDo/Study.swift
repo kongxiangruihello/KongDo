@@ -49,6 +49,7 @@ struct MountainScroll:View {
                 ctx.stroke(bird,with:.color(.white.opacity(0.8)),lineWidth:1)
             }
         }
+        .overlay{Shoreline()}
         .background(LinearGradient(colors:[tint,tint.opacity(0.5),Color(red:0.55,green:0.68,blue:0.63)],startPoint:.leading,endPoint:.trailing))
         .background(Color(red:0.08,green:0.21,blue:0.24))
         .overlay(LinearGradient(stops:[
@@ -73,5 +74,71 @@ struct StudyHeading:View {
                 Text(title).font(.folio(23)).lineLimit(1)
             }
         }.fixedSize()
+    }
+}
+
+struct Shoreline:View {
+    var body:some View {
+        Canvas{ctx,size in
+            let h=size.height,w=size.width
+            let ink=Color(red:0.036,green:0.135,blue:0.155)
+            let water=CGRect(x:0,y:h*0.78,width:w,height:h*0.22)
+            ctx.fill(Path(water),with:.linearGradient(Gradient(colors:[.white.opacity(0.26),ink.opacity(0.4)]),startPoint:CGPoint(x:0,y:h*0.78),endPoint:CGPoint(x:0,y:h)))
+            for i in 0..<34 {
+                let f=CGFloat(i)
+                let x=w*0.64+sin(f*8)*h*0.11
+                let y=h*(0.79+f*0.0058)
+                let line=CGRect(x:x,y:y,width:3+abs(cos(f*7))*h*0.17,height:0.75)
+                ctx.fill(Path(line),with:.color(.yellow.opacity(0.29)))
+            }
+            var bank=Path()
+            bank.move(to:CGPoint(x:w*0.69,y:h*0.88))
+            bank.addQuadCurve(to:CGPoint(x:w,y:h*0.60),control:CGPoint(x:w*0.83,y:h*0.76))
+            bank.addLine(to:CGPoint(x:w,y:h))
+            bank.addLine(to:CGPoint(x:w*0.89,y:h))
+            bank.closeSubpath()
+            ctx.fill(bank,with:.color(ink.opacity(0.86)))
+            let x=w*0.756,y=h*0.802
+            let s=min(h/170,w/980)
+            for i in [-11,-6,6,11] {
+                ctx.fill(Path(CGRect(x:x+CGFloat(i)*s,y:y-14*s,width:1.6*s,height:16*s)),with:.color(ink))
+            }
+            var roof=Path()
+            roof.move(to:CGPoint(x:x-21*s,y:y-17*s))
+            roof.addQuadCurve(to:CGPoint(x:x,y:y-27*s),control:CGPoint(x:x-12*s,y:y-12*s))
+            roof.addQuadCurve(to:CGPoint(x:x+21*s,y:y-17*s),control:CGPoint(x:x+12*s,y:y-12*s))
+            roof.addQuadCurve(to:CGPoint(x:x-21*s,y:y-17*s),control:CGPoint(x:x,y:y-9*s))
+            ctx.fill(roof,with:.color(ink))
+            ctx.fill(Path(CGRect(x:x-17*s,y:y-2*s,width:34*s,height:3*s)),with:.color(ink))
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+struct TaskMasthead:View {
+    @Binding var task:Todo
+    let toggle:()->Void
+    var body:some View {
+        VStack(alignment:.leading,spacing:10){
+            HStack{
+                Image(systemName:task.termID != nil ? "graduationcap":task.pages != nil ? "book":"square.and.pencil")
+                Text(task.termID != nil ? "课程":task.pages != nil ? "文献":"任务").font(.folio(16))
+                Spacer()
+                if task.priority<4 {Text("P\(task.priority)").font(.caption.bold()).foregroundStyle(.orange)}
+                if let date=task.completed {Text(date.formatted(date:.abbreviated,time:.shortened)).font(.caption)}
+            }.foregroundStyle(.secondary)
+            HStack(alignment:.top,spacing:10){
+                Button(action:toggle){
+                    Image(systemName:task.completed==nil ? "circle":"checkmark.circle.fill").font(.title2).foregroundStyle(Color.accentColor)
+                }.buttonStyle(.plain).help(task.completed==nil ? "标记完成":"重新打开")
+                TextField("任务标题",text:$task.title,axis:.vertical).font(.folio(21)).textFieldStyle(.plain).lineLimit(1...3)
+            }
+            if !task.steps.isEmpty {
+                let count=task.steps.filter{$0.done}.count
+                HStack{
+                    ProgressView(value:Double(count),total:Double(task.steps.count))
+                    Text("\(count) / \(task.steps.count)").monospacedDigit().font(.caption)
+                }
+            }
+        }.padding(16).background(Color.accentColor.opacity(0.06))
     }
 }

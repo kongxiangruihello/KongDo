@@ -10,15 +10,17 @@ struct Academic:View {
                 Spacer()
                 Picker("模块",selection:$tab){
                     Text("学期课表").tag(0)
+                    Text("寒暑假").tag(6)
                     Text("写作进度").tag(1)
                     Text("任务模板").tag(2)
                     Text("科研项目").tag(3)
                     Text("文献阅读").tag(4)
                     Text("工作回顾").tag(5)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:570)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:650)
             }.padding(20)
             Divider()
             if tab==0 {SemesterPage(store:store)}
+            else if tab==6 {RecessPage(store:store)}
             else if tab==1 {WritingPage(store:store)}
             else if tab==3 {ResearchPage(store:store)}
             else if tab==4 {ReadingDesk(store:store)}
@@ -57,6 +59,9 @@ struct SemesterPage:View {
                     }.frame(width:175)
                     Button("排课",systemImage:"plus"){adding=true}.buttonStyle(.borderedProminent)
                 }
+            }
+            if let nearby=store.data.school.breaks.filter({$0.last>=Habit.key(Date())}).min(by:{$0.first<$1.first}){
+                Label(nearby.season.rawValue+"  ·  "+nearby.caption+"  ·  "+nearby.status(Date()),systemImage:nearby.season.symbol).foregroundStyle(nearby.season.color)
             }
             if let t=active {
                 let current=t.number(Date())
@@ -100,6 +105,7 @@ struct SemesterPage:View {
         return HStack(spacing:16){
             Text((1...term.weeks).contains(n) ? "第 \(n) 周":"学期外").foregroundStyle(.teal).frame(width:70)
             VStack(alignment:.leading,spacing:4){
+                if let v=store.data.school.breaks.first(where:{$0.containsClass(task)}){Text(v.season.rawValue+"期间").foregroundStyle(v.season.color).font(.caption)}
                 Text(task.title).font(.headline).strikethrough(task.completed != nil)
                 if !task.notes.isEmpty{Text(task.notes).lineLimit(1).foregroundStyle(.secondary)}
             }
@@ -157,9 +163,12 @@ struct LessonForm:View {
     @State private var weekday=1
     @State private var time=Date()
     @State private var minutes=90
+    @State private var skipBreaks=true
     let done:()->Void
     var body:some View {
-        let rows=term.lessons(name,room:room,weekday:weekday,hour:time,length:minutes,range:first...max(first,last),strideBy:interval)
+        let all=term.lessons(name,room:room,weekday:weekday,hour:time,length:minutes,range:first...max(first,last),strideBy:interval)
+        let available=store.data.school.teachingDates(all,skip:true)
+        let rows=skipBreaks ? available:all
         let overlaps=rows.filter{t in store.data.items.contains{!$0.trashed && $0.completed==nil && t.overlaps($0)}}.count
         return VStack(alignment:.leading,spacing:14){
             Text("排课 · "+term.name).font(.title2.bold())
@@ -175,12 +184,13 @@ struct LessonForm:View {
                 DatePicker("开始时间",selection:$time,displayedComponents:.hourAndMinute)
                 Stepper("时长 \(minutes) 分钟",value:$minutes,in:5...720,step:5)
             }
+            if available.count<all.count {Toggle("跳过寒暑假内的 \(all.count-available.count) 节课",isOn:$skipBreaks)}
             if overlaps>0 {Text("\(overlaps) 节与其他日程重叠，请核对后再添加。").foregroundStyle(.orange)}
-            Text("从起始周开始排课。节假日需自行调课或停课。").font(.caption)
+            Text("教学周编号不变，法定节假日请自行核对。").font(.caption)
             HStack{
                 Spacer()
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
-                Button("添加 \(rows.count) 节"){store.data.items.append(contentsOf:rows);done();dismiss()}.disabled(name.isEmpty || last<first)
+                Button("添加 \(rows.count) 节"){var next=store.data;next.items.append(contentsOf:rows);if store.commit(next){done();dismiss()}}.disabled(name.isEmpty || last<first || rows.isEmpty)
             }
         }.padding(24).frame(width:450).onAppear{last=term.weeks}
     }
@@ -197,6 +207,7 @@ struct MoveClass:View {
         return VStack(spacing:16){
             Text((makeup ? "补课 · ":"调课 · ")+item.title).font(.title2.bold())
             DatePicker("新开始时间",selection:$time)
+            if let v=store.data.school.vacation(time){Text("新时间位于"+v.season.rawValue+"，请确认是否上课。").foregroundStyle(.orange)}
             HStack{
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
                 Button("确认"){

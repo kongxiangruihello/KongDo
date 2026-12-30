@@ -1,0 +1,172 @@
+import SwiftUI
+
+extension View {
+    func deskCard()->some View {
+        self.padding(18).frame(maxWidth:.infinity,alignment:.leading)
+            .background(Color(nsColor:.controlBackgroundColor).opacity(0.88),in:RoundedRectangle(cornerRadius:13))
+            .overlay(RoundedRectangle(cornerRadius:13).stroke(.secondary.opacity(0.14)))
+            .shadow(color:.black.opacity(0.035),radius:5,y:2)
+    }
+}
+struct CompletionMap:View {
+    let items:[Todo]
+    let now:Date
+    let open:(Todo)->Void
+    @State private var offset=0
+    @State private var selected:Int?
+    @AppStorage("palette") private var palette=Palette.jade
+    var body:some View {
+        let year=Civil.cal.component(.year,from:now)+offset
+        let record=YearRecord(items,year:year)
+        return VStack(alignment:.leading,spacing:10){
+            HStack{
+                Label("年度足迹",systemImage:"calendar").font(.folio(19))
+                Spacer()
+                Button{offset-=1;selected=nil}label:{Image(systemName:"chevron.left")}.disabled(year<=1900)
+                Button(String(year)+" 年"){offset=0;selected=nil}.help("回到今年")
+                Button{offset+=1;selected=nil}label:{Image(systemName:"chevron.right")}.disabled(offset>=0)
+            }.buttonStyle(.plain)
+            HStack{
+                Text("完成 \(record.count) 项  ·  活跃 \(record.days.count) 天").foregroundStyle(.secondary)
+                Spacer()
+                Text("少").font(.caption2)
+                HStack(spacing:2){ForEach([0,1,2,4,8],id:\.self){n in RoundedRectangle(cornerRadius:2).fill(shade(n)).frame(width:10,height:10)}}
+                Text("多").font(.caption2)
+            }
+            VStack(spacing:3){
+                HStack(spacing:2){
+                    Color.clear.frame(width:29)
+                    ForEach(1...31,id:\.self){d in
+                        Text([1,5,10,15,20,25,31].contains(d) ? String(d):"").font(.system(size:9)).frame(minWidth:0,maxWidth:.infinity).lineLimit(1).minimumScaleFactor(0.65)
+                    }
+                }.frame(height:12).foregroundStyle(.secondary)
+                ForEach(1...12,id:\.self){m in month(m,record)}
+            }
+            if let key=selected {
+                let tasks=record.days[key] ?? []
+                Text("\(key/100) 月 \(key%100) 日 · 完成 \(tasks.count) 项").font(.callout.weight(.medium))
+                if !tasks.isEmpty {
+                    ScrollView{
+                        VStack(alignment:.leading,spacing:6){
+                            ForEach(tasks){t in
+                                Button{open(t)}label:{Label(t.title,systemImage:"checkmark.circle").lineLimit(1)}.buttonStyle(.plain)
+                            }
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                    }.frame(height:min(100,CGFloat(tasks.count)*24))
+                }
+            } else {Text("点击日期查看当天完成的任务").font(.caption).foregroundStyle(.secondary)}
+        }.deskCard()
+    }
+    private func shade(_ n:Int)->Color {
+        if n==0 {return Color.secondary.opacity(0.12)}
+        return palette.tint.opacity(n>=8 ? 1:n>=4 ? 0.8:n>=2 ? 0.58:0.32)
+    }
+    private func month(_ m:Int,_ r:YearRecord)->some View {
+        HStack(spacing:2){
+            Text("\(m)月").font(.caption2).foregroundStyle(.secondary).frame(width:29,alignment:.leading)
+            ForEach(1...31,id:\.self){d in
+                let key=m*100+d
+                let n=r.days[key]?.count ?? 0
+                if d<=r.lengths[m-1] {
+                    Button{selected=selected==key ? nil:key}label:{
+                        RoundedRectangle(cornerRadius:2).fill(shade(n))
+                            .overlay(RoundedRectangle(cornerRadius:2).stroke(selected==key ? Color.primary:Color.clear,lineWidth:1.5))
+                    }.buttonStyle(.plain).frame(minWidth:0,maxWidth:.infinity)
+                        .help("\(m)月\(d)日 · \(n) 项").accessibilityLabel("\(m)月\(d)日完成 \(n) 项")
+                } else {Color.clear.frame(minWidth:0,maxWidth:.infinity)}
+            }
+        }.frame(height:11)
+    }
+}
+
+struct TimeBalance:View {
+    let archive:Archive
+    let now:Date
+    @AppStorage("deskTimePeriod") private var range="周"
+    var body:some View {
+        let period=ReviewPeriod(rawValue:range) ?? .week
+        let stats=HourTotals(archive,start:period.start(now),end:now)
+        return VStack(alignment:.leading,spacing:13){
+            HStack{
+                Label("专注分布",systemImage:"chart.bar").font(.folio(19))
+                Spacer()
+                Picker("周期",selection:$range){
+                    ForEach(ReviewPeriod.allCases,id:\.self){p in Text("本"+p.rawValue).tag(p.rawValue)}
+                }.labelsHidden().pickerStyle(.segmented).frame(width:160)
+            }
+            Text(clockText(Int(stats.total))).font(.system(size:28,weight:.medium,design:.serif)).monospacedDigit()
+            ForEach(WorkArea.allCases){area in
+                let seconds=stats.byArea[area] ?? 0
+                HStack(spacing:10){
+                    Text(area.rawValue).frame(width:34)
+                    ProgressView(value:seconds,total:max(1,stats.total)).tint(area.tone)
+                    Text(clockText(Int(seconds))).monospacedDigit().frame(width:81,alignment:.trailing)
+                    Text("\(Int((seconds*100/max(1,stats.total)).rounded()))%").font(.caption).foregroundStyle(.secondary).frame(width:36,alignment:.trailing)
+                }
+            }
+            Divider()
+            Text("仅统计已保存的专注时段。可在任务详情中指定分类，历史记录跟随当前分类。").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+        }.deskCard()
+    }
+}
+
+struct DeskLayoutEditor:View {
+    @Binding var order:String
+    let visible:(DeskBlock)->Binding<Bool>
+    @Binding var done:Bool
+    let reset:()->Void
+    @Environment(\.dismiss) var dismiss
+    var body:some View {
+        let blocks=DeskBlock.order(order)
+        return VStack(alignment:.leading,spacing:14){
+            StudyHeading("自定义首页","DESK LAYOUT")
+            Text("拖动行或使用箭头调整顺序。可见模块按从左到右、从上到下排列。").font(.callout).foregroundStyle(.secondary)
+            List{
+                ForEach(blocks){block in
+                    HStack(spacing:12){
+                        Image(systemName:"line.3.horizontal").foregroundStyle(.secondary)
+                        Image(systemName:block.symbol).frame(width:20).foregroundStyle(Color.accentColor)
+                        Toggle(block.rawValue,isOn:visible(block))
+                        Spacer()
+                        Button{move(block,-1)}label:{Image(systemName:"arrow.up")}.disabled(block==blocks.first).help("上移")
+                        Button{move(block,1)}label:{Image(systemName:"arrow.down")}.disabled(block==blocks.last).help("下移")
+                    }.buttonStyle(.borderless).padding(.vertical,5)
+                }.onMove{from,to in
+                    var list=blocks
+                    list.move(fromOffsets:from,toOffset:to)
+                    order=DeskBlock.encode(list)
+                }
+            }
+            Toggle("今日任务中显示已完成项",isOn:$done)
+            HStack{
+                Button("恢复默认",action:reset)
+                Spacer()
+                Button("完成"){dismiss()}.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)
+            }
+        }.padding(24).frame(width:480,height:500).background(StudyPaper())
+    }
+    func move(_ block:DeskBlock,_ delta:Int){
+        var list=DeskBlock.order(order)
+        guard let i=list.firstIndex(of:block),list.indices.contains(i+delta) else{return}
+        list.swapAt(i,i+delta)
+        order=DeskBlock.encode(list)
+    }
+}
+
+@MainActor func deskRenderChecks(){
+    let today=Date()
+    let sample=Todo(title:"备课",completed:today)
+    for scheme in [ColorScheme.light,.dark] {
+        let view=VStack(spacing:12){
+            MountainScroll(tint:Palette.jade.tint).frame(height:160)
+            HStack(alignment:.top,spacing:16){
+                CompletionMap(items:[sample],now:today,open:{_ in})
+                TimeBalance(archive:Archive(items:[sample]),now:today)
+            }
+        }.frame(width:940).background(StudyPaper()).environment(\.colorScheme,scheme)
+        let renderer=ImageRenderer(content:view)
+        renderer.scale=1
+        guard let image=renderer.cgImage,image.width==940,image.height>350 else{fatalError("Dashboard render failed")}
+        print("Desk render passed \(scheme) \(image.width) x \(image.height)")
+    }
+}

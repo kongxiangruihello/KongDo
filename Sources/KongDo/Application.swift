@@ -27,7 +27,7 @@ import SwiftUI
         MenuBarExtra {StatusMenu(store:store)} label:{ClockBadge(store:store)}
         Settings {Preferences(store:store)}
     }
-    static func check() throws {
+    @MainActor static func check() throws {
         if CommandLine.arguments.contains("--feed-test"){
             let release=try AppUpdateRelease.decode(Data(contentsOf:URL(fileURLWithPath:"latest.json")))
             try AppUpdateValidation.verify(URL(fileURLWithPath:release.filename),release:release)
@@ -49,6 +49,9 @@ import SwiftUI
         try captureChecks()
         try researchChecks()
         try revisionChecks()
+        try deskChecks()
+        try recessChecks()
+        deskRenderChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)

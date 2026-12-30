@@ -50,13 +50,14 @@ struct Inspector:View {
     @State var savedTemplate=false
     var body:some View {
         VStack(spacing:0){
+            TaskMasthead(task:$item,toggle:{store.data.setCompleted([item.id],item.completed==nil)}).disabled(item.trashed)
+            Divider()
             Form {
-                Section {
-                    TextField("任务标题",text:$item.title,axis:.vertical).font(.title3.bold())
-                    Toggle("已完成",isOn:Binding(get:{item.completed != nil},set:{store.data.setCompleted([item.id],$0)}))
-                    if let date=item.completed {Text(date.formatted()).foregroundStyle(.secondary)}
-                }
-                Section {
+                Section("归属与分类") {
+                    Picker("专注分类",selection:$item.workArea){
+                        Text("自动识别").tag(nil as String?)
+                        ForEach(WorkArea.allCases){area in Text(area.rawValue).tag(Optional(area.rawValue))}
+                    }
                     Picker("清单",selection:$item.list){
                         Text("收集箱").tag(nil as UUID?)
                         ForEach(store.data.groups.filter{!$0.isFolder}){group in Text(group.name).tag(Optional(group.id))}
@@ -94,7 +95,7 @@ struct Inspector:View {
                     }
                     TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
                 }
-                Section {
+                Section("排期与提醒") {
                     Toggle("设置截止日期",isOn:Binding(get:{item.due != nil},set:{value in var updated=item;updated.due=value ? Date():nil;updated.timed=false;updated.lastWeekday=nil;updated.cycle=nil;updated.until=nil;updated.interval=nil;updated.lead=nil;updated.anchor=nil;item=updated}))
                     if let date=Binding($item.due) {
                         DatePicker("日期",selection:date,displayedComponents:.date).onChange(of:item.due){if item.anchor != nil {item.anchor=nil}}
@@ -122,7 +123,7 @@ struct Inspector:View {
                     }
                 }
                 Section("备注"){TextEditor(text:$item.notes).frame(minHeight:95)}
-            }.formStyle(.grouped).disabled(item.trashed)
+            }.formStyle(.grouped).scrollContentBackground(.hidden).background(StudyPaper()).disabled(item.trashed)
             HStack {
                 if !item.trashed {Button(savedTemplate ? "已保存":"存为模板"){let copy=item.asTemplate();store.data.school.templates.append(copy);savedTemplate=true}.disabled(savedTemplate)}
                 if item.trashed {Button("永久删除",role:.destructive,action:erase)}

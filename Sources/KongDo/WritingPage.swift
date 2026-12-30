@@ -132,7 +132,7 @@ extension Dashboard {
         let books=store.data.school.books.filter{!$0.archived}
         return VStack(alignment:.leading,spacing:12){
             HStack{
-                Label("目标与写作",systemImage:"book.closed").font(.title3.bold())
+                Label("目标与写作",systemImage:"book.closed").font(.folio(19))
                 Spacer()
                 Button("目标"){store.module = .goals}
                 Button("写作"){academicTab=1;store.module = .academic}
@@ -149,6 +149,6 @@ extension Dashboard {
                 ProgressView(value:Double(min(b.total,b.target)),total:Double(b.target))
                 Text("今日 \(b.log[Habit.key(Date())] ?? 0) / \(b.daily) 字").font(.caption).foregroundStyle(.secondary)
             }
-        }.padding(18).background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:16))
+        }.deskCard()
     }
 }

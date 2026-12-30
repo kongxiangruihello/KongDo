@@ -32,7 +32,7 @@ struct Planner:View {
     private func color(_ t:Todo)->Color{
         if t.termID != nil {return .indigo}
         if let g=store.data.groups.first(where:{$0.id==t.list}) {return tones[g.tone]}
-        return .teal
+        return .accentColor
     }
     private func drop(_ values:[String],_ date:Date,_ offset:Int?=nil)->Bool {
         guard let raw=values.first,let i=store.data.items.firstIndex(where:{$0.id.uuidString==raw}) else{return false}
@@ -74,7 +74,7 @@ struct Planner:View {
                     Text("月").tag(2)
                 }.labelsHidden().pickerStyle(.segmented).frame(width:180)
                 Button("新建任务",systemImage:"plus"){create(day)}.buttonStyle(.borderedProminent)
-            }.padding(16)
+            }.padding(16).background(Color(nsColor:.controlBackgroundColor).opacity(0.55))
             Divider()
             if mode != 2 {
                 PlanSummary(days:visible,tasks:entries,terms:store.data.school.terms,lessonsOnly:$lessonsOnly,snap:$snap)
@@ -91,6 +91,10 @@ struct Planner:View {
         }.frame(minWidth:900,minHeight:610)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onChange(of:mode){if mode==2 {lessonsOnly=false}}
+        .onChange(of:store.breakTarget,initial:true){
+            guard let start=store.breakTarget else{return}
+            store.breakTarget=nil;focus=start;mode=2;lessonsOnly=false
+        }
         .onChange(of:store.teachingTarget,initial:true){
             guard let id=store.teachingTarget else{return}
             store.teachingTarget=nil
@@ -112,10 +116,11 @@ struct Planner:View {
     }
     private func header(_ date:Date)->some View {
         let today=c.isDateInToday(date)
+        let recess=store.data.school.vacation(date)
         return VStack(spacing:3){
-            Text(date.formatted(.dateTime.weekday().day().month(.twoDigits))).font(.headline)
-                .foregroundStyle(today ? Color.teal:Color.primary)
-            Text(Civil.label(date)).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(date.formatted(.dateTime.weekday().day().month(.twoDigits))).font(.folio(15))
+                .foregroundStyle(today ? Color.accentColor:Color.primary)
+            Text((recess.map{$0.season.rawValue+" · "} ?? "")+Civil.label(date)).font(.caption).foregroundStyle(recess?.season.color ?? .secondary).lineLimit(1).minimumScaleFactor(0.7)
         }.frame(maxWidth:.infinity).padding(.vertical,6).contentShape(Rectangle())
             .onTapGesture{focus=date;mode=0}
     }
@@ -146,18 +151,21 @@ struct Planner:View {
         }
     }
     private func monthCell(_ date:Date,_ list:[Todo])->some View {
-        VStack(alignment:.leading,spacing:2){
+        let recess=store.data.school.vacation(date)
+        return VStack(alignment:.leading,spacing:2){
             HStack {
                 Text("\(c.component(.day,from:date))").font(.headline)
                     .foregroundStyle(c.isDateInToday(date) ? Color.white:Color.primary)
-                    .frame(width:23,height:23).background(c.isDateInToday(date) ? Color.teal:.clear,in:Circle())
+                    .frame(width:23,height:23).background(c.isDateInToday(date) ? Color.accentColor:.clear,in:Circle())
+                if let recess {Text(recess.season.rawValue).font(.caption.bold()).foregroundStyle(recess.season.color)}
                 Text(Civil.label(date)).lineLimit(1).minimumScaleFactor(0.65).font(.caption2).foregroundStyle(.secondary)
             }.onTapGesture{focus=date;mode=0}
             ForEach(Array(list.prefix(2))){t in chip(t)}
-            if list.count>2 {Button("另有 \(list.count-2) 项"){focus=date;mode=0}.buttonStyle(.plain).font(.caption).foregroundStyle(.teal)}
+            if list.count>2 {Button("另有 \(list.count-2) 项"){focus=date;mode=0}.buttonStyle(.plain).font(.caption).foregroundStyle(Color.accentColor)}
             Spacer(minLength:0)
         }.padding(5).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
-        .background(Color(nsColor:.controlBackgroundColor).onTapGesture(count:2){create(date)})
+        .background(Color(nsColor:.controlBackgroundColor).overlay((recess?.season.color ?? .clear).opacity(0.10)).onTapGesture(count:2){create(date)})
+        .overlay(RoundedRectangle(cornerRadius:5).stroke(c.isDateInToday(date) ? Color.accentColor:Color.clear,lineWidth:1.5).allowsHitTesting(false))
         .opacity(c.isDate(date,equalTo:month,toGranularity:.month) ? 1:0.62)
         .dropDestination(for:String.self){values,_ in drop(values,date)}
     }
@@ -173,7 +181,7 @@ struct Planner:View {
                                 ForEach(entries.filter{!$0.timed && $0.occurs(date)}){t in chip(t)}
                             }
                         }.frame(height:46)
-                        .background(Color.teal.opacity(0.035).onTapGesture(count:2){create(date)})
+                        .background(Color.accentColor.opacity(0.035).onTapGesture(count:2){create(date)})
                     }.padding(.horizontal,2).frame(maxWidth:.infinity)
                     .dropDestination(for:String.self){values,_ in drop(values,date)}
                 }
@@ -202,7 +210,7 @@ struct Planner:View {
         let slots=DaySlot.layout(list,day:date)
         return GeometryReader{geo in
             ZStack(alignment:.topLeading){
-                Rectangle().fill(c.isDateInToday(date) ? Color.teal.opacity(0.05):Color.primary.opacity(0.001))
+                Rectangle().fill(c.isDateInToday(date) ? Color.accentColor.opacity(0.05):Color.primary.opacity(0.001))
                     .contentShape(Rectangle())
                     .onTapGesture(count:2,coordinateSpace:.local){p in create(date,Int(p.y/CGFloat(max(1,snap)))*max(1,snap))}
                 ForEach(0..<Int(height/60),id:\.self){h in

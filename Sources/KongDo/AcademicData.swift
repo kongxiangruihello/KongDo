@@ -49,8 +49,9 @@ struct Academy:Codable,Equatable {
     var terms:[Term]=[]
     var books:[Manuscript]=[]
     var templates:[Todo]=[]
+    var recesses:[Recess]?
     var valid:Bool {
-        Set(terms.map(\.id)).count==terms.count && Set(books.map(\.id)).count==books.count &&
+        validBreaks && Set(terms.map(\.id)).count==terms.count && Set(books.map(\.id)).count==books.count &&
         Set(templates.map(\.id)).count==templates.count && books.allSatisfy{$0.valid} &&
         terms.allSatisfy{(1...52).contains($0.weeks)}
     }
