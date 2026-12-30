@@ -35,18 +35,24 @@ extension Archive {
         var extra=[Todo]()
         for i in items.indices where ids.contains(items[i].id) && !items[i].trashed && (items[i].completed == nil) == done {
             let t=items[i]
-            if done,let due=t.due,let next=t.nextDue(due,now:now) {
+            if done,let due=t.due,let next=t.nextSlot(due,now:now) {
                 var copy=t
                 copy.id=UUID();copy.todayPin=nil;copy.later=nil
                 copy.stage=nil
                 copy.changes=nil;copy.related=nil;copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
                 copy.manualQuadrant=nil
-                copy.due=next
+                copy.due=next.date
+                copy.occurrencesLeft=next.left
+                if let days=t.followingDays {
+                    let key=Habit.key(next.date)
+                    copy.followingDays=days.filter{$0>key}
+                }
                 copy.anchor=t.anchor ?? due
                 for k in copy.steps.indices {copy.steps[k].done=false;copy.steps[k].id=UUID()}
                 extra.append(copy)
                 items[i].cycle=nil
                 items[i].extraRule=nil
+                items[i].occurrencesLeft=nil;items[i].followingDays=nil
                 items[i].anchor=nil
             }
             if done {items[i].later=nil;if let pages=items[i].pages {items[i].readPages=pages}}
@@ -56,13 +62,15 @@ extension Archive {
     }
 }
 extension Todo {
-    func nextDue(_ due:Date,now:Date)->Date? {
+    func nextDue(_ due:Date,now:Date)->Date? {nextSlot(due,now:now)?.date}
+    func nextSlot(_ due:Date,now:Date)->(date:Date,left:Int?)? {
         var d=due
         let threshold=timed ? now:Civil.cal.startOfDay(for:now)
         var rule=self
         rule.anchor=anchor ?? due
         while let next=rule.subsequent(d),next>d {
-            if skipMissed != true || next>=threshold {return next}
+            if let n=rule.occurrencesLeft {rule.occurrencesLeft=n-1}
+            if skipMissed != true || next>=threshold {return (next,rule.occurrencesLeft)}
             d=next
         }
         return nil
@@ -76,9 +84,7 @@ extension Todo {
     var scheduleText:String {
         var parts=[String]()
         if let due {parts.append(due.formatted(date:.abbreviated,time:timed ? .shortened:.omitted))}
-        if let extraRule {parts.append(extraRule.rawValue)}
-        else if cycle == .monthly && lastWeekday==true {parts.append("每月最后一个工作日")}
-        else if let cycle {parts.append((interval ?? 1)>1 ? "间隔 \(interval ?? 1) · "+cycle.rawValue:cycle.rawValue)}
+        if repeatingSchedule {parts.append(repeatName)}
         if let lead {parts.append(remindAtStart==true && timed ? "开始时提醒":lead==0 ? "到时提醒":"提前 \(lead) 分钟")}
         return parts.joined(separator:" · ")
     }

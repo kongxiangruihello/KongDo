@@ -33,8 +33,13 @@ enum ExtraRule:String,Codable {
 }
 
 extension Todo {
-    var repeatingSchedule:Bool {cycle != nil || extraRule != nil}
+    var repeatingSchedule:Bool {cycle != nil || extraRule != nil || followingDays != nil}
     var repeatName:String {
+        if let days=followingDays {return "指定日期 · 剩余 \(days.count+1) 次"}
+        if let n=occurrencesLeft {return cycleName+" · 剩余 \(n) 次"}
+        return cycleName
+    }
+    var cycleName:String {
         if let extraRule {return extraRule.rawValue}
         if cycle == .monthly && lastWeekday==true {return "每月最后一个工作日"}
         guard let cycle else{return "不重复"}
@@ -47,11 +52,13 @@ extension Todo {
         return lead==1440 ? "提前一天":"提前 \(lead) 分钟"
     }
     mutating func clearSchedule(){
+        occurrencesLeft=nil;followingDays=nil
         due=nil;timed=false;duration=nil;anchor=nil;lead=nil;remindAtStart=nil
         cycle=nil;extraRule=nil;interval=nil;lastWeekday=nil;until=nil;skipMissed=nil
     }
     mutating func applySchedule(_ other:Todo){
         let previous=self
+        occurrencesLeft=other.occurrencesLeft;followingDays=other.followingDays
         due=other.due;timed=other.timed;duration=other.duration;lead=other.lead;remindAtStart=other.remindAtStart
         cycle=other.cycle;extraRule=other.extraRule;interval=other.interval;lastWeekday=other.lastWeekday
         until=other.until;skipMissed=other.skipMissed;anchor=other.anchor
@@ -100,6 +107,7 @@ struct ScheduleDraft {
         range=enabled;editingEnd=false
     }
     mutating func rule(_ cycle:Cycle?,extra:ExtraRule?=nil){
+        value.occurrencesLeft=nil;value.followingDays=nil
         value.cycle=cycle;value.extraRule=extra;value.lastWeekday=nil;value.interval=nil
         value.skipMissed=nil;value.until=nil;value.anchor=nil
     }
@@ -121,6 +129,7 @@ struct ScheduleDraft {
     }
     var minutes:Int {Int((end.timeIntervalSince(start)/60).rounded())}
     var problem:String? {
+        if let next=value.followingDays?.first,next<=Habit.key(end){return "请在指定日期中调整首日或后续日期。"}
         if range && minutes<1 {return "结束时间须晚于开始时间，可选择次日。"}
         if range && minutes>525600 {return "时间段不能超过 365 天。"}
         if let until=value.until,Habit.key(until)<Habit.key(end){return "重复结束日期早于首次截止日期。"}

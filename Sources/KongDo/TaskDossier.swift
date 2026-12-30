@@ -116,7 +116,7 @@ extension Todo {
                 fields.append("排期");description=(old.due?.formatted() ?? "无日期")+" → "+(due?.formatted() ?? "无日期")
             }
             if old.blocks != blocks || old.estimate != estimate {fields.append("时间块")}
-            if old.lead != lead || old.later != later || old.cycle != cycle || old.extraRule != extraRule || old.remindAtStart != remindAtStart || old.interval != interval || old.until != until {fields.append("提醒或重复")}
+            if old.occurrencesLeft != occurrencesLeft || old.followingDays != followingDays || old.lead != lead || old.later != later || old.cycle != cycle || old.extraRule != extraRule || old.remindAtStart != remindAtStart || old.interval != interval || old.until != until {fields.append("提醒或重复")}
             if fields.isEmpty {fields.append("其他属性")}
         } else if edits.isEmpty {fields.append("创建或导入")} else {return}
         let summary=fields.joined(separator:" · ")

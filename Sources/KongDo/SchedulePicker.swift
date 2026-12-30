@@ -51,6 +51,8 @@ struct SchedulePicker:View {
     @State private var draft:ScheduleDraft
     @State private var month:Date
     @State private var page=0
+    @State private var picked=Set<Int>()
+    @State private var beforeCount:ScheduleDraft?
     let save:(Todo)->Void
     init(task:Todo,save:@escaping (Todo)->Void){
         let d=ScheduleDraft(task)
@@ -64,15 +66,22 @@ struct SchedulePicker:View {
             if page==0 {main}
             else {
                 HStack{
-                    Button{page=0}label:{Image(systemName:"chevron.left");Text("返回")}
+                    Button{
+                        if page==4,let old=beforeCount {draft=old}
+                        page=page>2 ? 2:0
+                    }label:{Image(systemName:"chevron.left");Text("返回")}
                     Spacer()
-                    Text(page==1 ? "提醒":"重复").font(.headline)
+                    Text(["日期","提醒","重复","指定日期","按次数重复"][page]).font(.headline)
                 }.padding()
                 Divider()
                 ScrollView{
                     VStack(alignment:.leading,spacing:10){
-                        if page==1 {reminders}
-                        else {rules}
+                        switch page {
+                        case 1: reminders
+                        case 3: dateChoices
+                        case 4: RepeatCountForm(draft:$draft)
+                        default: rules
+                        }
                     }.padding(15)
                 }
             }
@@ -83,8 +92,15 @@ struct SchedulePicker:View {
                 }.buttonStyle(.plain).foregroundStyle(.secondary)
                 Spacer()
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
-                Button("确定"){save(draft.result)}.keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent).disabled(draft.problem != nil)
+                if page>2 {
+                    Button("应用并返回"){
+                        if page==3 {draft.setDates(picked)}
+                        follow();page=0
+                    }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).disabled(page==3 && picked.isEmpty)
+                } else {
+                    Button("确定"){save(draft.result)}.keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent).disabled(draft.problem != nil)
+                }
             }.padding(12)
         }.frame(width:332,height:550).tint(.blue)
     }
@@ -133,7 +149,10 @@ struct SchedulePicker:View {
                 if editable {
                     line("alarm","提醒",draft.result.reminderName,1)
                     line("repeat","重复",draft.value.repeatName,2)
-                    if let date=draft.result.alertDate {
+                    if draft.value.followingDays != nil || draft.value.occurrencesLeft != nil {
+                        Text(draft.value.lead==nil ? "提醒已关闭，可点「提醒」开启。":"后续提醒独立安排，无需先完成本次。").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if let date=draft.result.nextDisplayedAlarm {
                         Text("提醒于 "+date.formatted(date:.abbreviated,time:.shortened)+(date<Date() ? "（已过）":"")).font(.caption).foregroundStyle(date<Date() ? Color.orange:.secondary)
                     }
                     if !alerts.issue.isEmpty {Text(alerts.issue).font(.caption).foregroundStyle(.orange)}
@@ -166,7 +185,16 @@ struct SchedulePicker:View {
     }
     private func line(_ symbol:String,_ title:String,_ value:String,_ destination:Int)->some View {
         HStack(spacing:6){
-            Button{page=destination}label:{
+            Button{
+                if destination==3 {
+                    picked=draft.value.followingDays != nil || draft.original.due != nil ? draft.selectedDays:[]
+                    month=ReviewPeriod.month.start(draft.end)
+                } else if destination==4 {
+                    beforeCount=draft
+                    draft.limit(draft.value.occurrencesLeft ?? 3)
+                }
+                page=destination
+            }label:{
                 HStack{
                     Label(title,systemImage:symbol)
                     Spacer()
@@ -204,13 +232,46 @@ struct SchedulePicker:View {
             Text("提前提醒以截止时间为基准。").font(.caption).foregroundStyle(.secondary)
         }
     }
+    private var dateChoices:some View {
+        VStack(alignment:.leading,spacing:12){
+            HStack{
+                Text("已选 \(picked.count) 天").font(.headline)
+                Spacer()
+                Button("清空"){picked.removeAll()}.disabled(picked.isEmpty)
+            }
+            ScheduleMonth(month:$month,selected:draft.end,first:nil,last:nil,marks:picked){date in
+                let k=Habit.key(date)
+                if !picked.insert(k).inserted {picked.remove(k)}
+                month=ReviewPeriod.month.start(date)
+            }
+            Text("可跨月多选，重复点击取消。按截止日期排序，首日作为当前任务。各次共用同一时间和提醒设置。")
+                .font(.caption).foregroundStyle(.secondary)
+            if !picked.isEmpty {
+                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6){
+                    ForEach(picked.sorted(),id:\.self){key in
+                        Button{picked.remove(key)}label:{
+                            HStack{
+                                Text(dayTitle(key)).monospacedDigit()
+                                Image(systemName:"xmark").font(.caption2)
+                            }.padding(6).frame(maxWidth:.infinity).background(.blue.opacity(0.09),in:Capsule())
+                        }.buttonStyle(.plain).foregroundStyle(.blue)
+                    }
+                }
+            }
+        }
+    }
     private var rules:some View {
         let d=draft.end
         let day=Civil.cal.component(.day,from:d)
         let m=Civil.cal.component(.month,from:d)
         let weekday=Habit.labels[Habit.weekday(d)-1]
         return Group{
-            choice("不重复",!draft.value.repeatingSchedule){draft.rule(nil);page=0}
+            VStack(spacing:6){
+                line("number.circle","按次数重复",draft.value.occurrencesLeft.map{"共 \($0) 次"} ?? "",4)
+                line("calendar.badge.plus","指定日期",draft.value.followingDays.map{"\($0.count+1) 天"} ?? "",3)
+                Divider()
+                choice("不重复",!draft.value.repeatingSchedule){draft.rule(nil);page=0}
+            }
             repeatChoice("每天",.daily)
             repeatChoice("每周（周\(weekday)）",.weekly)
             repeatChoice("每月（\(day) 日）",.monthly)
@@ -236,7 +297,7 @@ struct SchedulePicker:View {
         }
     }
     private func repeatChoice(_ title:String,_ rule:Cycle)->some View {
-        choice(title,draft.value.cycle==rule){draft.rule(rule);page=0}
+        choice(title,draft.value.cycle==rule && draft.value.occurrencesLeft==nil){draft.rule(rule);page=0}
     }
     private func festival(_ title:String,_ m:Int,_ d:Int,_ lunar:Bool)->some View {
         choice(title,false){draft.festival(m,d,lunar:lunar);follow();page=0}
@@ -254,11 +315,61 @@ struct SchedulePicker:View {
                     Toggle("每月最后一个工作日（周一至五）",isOn:Binding(get:{draft.value.lastWeekday==true},set:{draft.value.lastWeekday=$0}))
                 }
             }
-            if draft.value.repeatingSchedule {
+            if draft.value.repeatingSchedule && draft.value.followingDays==nil {
                 Toggle("跳过已错过的周期",isOn:Binding(get:{draft.value.skipMissed==true},set:{draft.value.skipMissed=$0}))
-                Toggle("设置重复结束日期",isOn:Binding(get:{draft.value.until != nil},set:{draft.value.until=$0 ? Civil.plus(draft.end,30):nil}))
+                Toggle("设置重复结束日期",isOn:Binding(get:{draft.value.until != nil},set:{if $0 {draft.value.occurrencesLeft=nil};draft.value.until=$0 ? Civil.plus(draft.end,30):nil}))
                 if let end=Binding($draft.value.until) {DatePicker("重复至",selection:end,in:draft.end...,displayedComponents:.date)}
                 Text("完成后按规则生成下一次。").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+private struct RepeatCountForm:View {
+    @Binding var draft:ScheduleDraft
+    private var count:Binding<Int> {
+        Binding(get:{draft.value.occurrencesLeft ?? 3},set:{draft.limit($0)})
+    }
+    private var rule:Binding<String>{
+        Binding(get:{draft.value.cycle?.rawValue ?? ExtraRule.lunar.rawValue},set:{name in
+            let total=count.wrappedValue
+            if let cycle=Cycle(rawValue:name){draft.rule(cycle)}
+            else {draft.rule(nil,extra:.lunar)}
+            draft.value.occurrencesLeft=total
+        })
+    }
+    var body:some View {
+        VStack(alignment:.leading,spacing:15){
+            Picker("重复周期",selection:rule){
+                ForEach(Cycle.allCases,id:\.self){cycle in Text(cycle.rawValue).tag(cycle.rawValue)}
+                Text("每年农历").tag(ExtraRule.lunar.rawValue)
+            }
+            if draft.value.cycle != nil {
+                Stepper("间隔 \(draft.value.interval ?? 1) 个周期",value:Binding(get:{draft.value.interval ?? 1},set:{draft.value.interval=$0}),in:1...99)
+            }
+            Divider()
+            HStack{
+                Text("总次数").font(.headline)
+                Spacer()
+                TextField("次数",value:count,format:.number).frame(width:58).multilineTextAlignment(.center)
+                Stepper("次数",value:count,in:1...999).labelsHidden()
+            }
+            HStack{
+                ForEach([3,5,7,10,12],id:\.self){n in
+                    Button("\(n)"){draft.limit(n)}.frame(maxWidth:.infinity)
+                }
+            }
+            Text("包含当前这一次，最多 999 次。选择次数后不再按结束日期截止。").font(.caption).foregroundStyle(.secondary)
+            Toggle("跳过已错过的周期",isOn:Binding(get:{draft.value.skipMissed==true},set:{draft.value.skipMissed=$0}))
+            if draft.value.skipMissed==true {Text("跳过的日期也会占用次数。").font(.caption).foregroundStyle(.secondary)}
+            Divider()
+            Text("近期排期").font(.headline)
+            ForEach(Array(draft.result.previewSlots().enumerated()),id:\.offset){i,date in
+                HStack{
+                    Text("第 \(i+1) 次").foregroundStyle(.secondary)
+                    Spacer()
+                    Text(date.formatted(date:.abbreviated,time:draft.result.timed ? .shortened:.omitted))
+                }
             }
         }
     }

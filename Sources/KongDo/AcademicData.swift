@@ -80,6 +80,12 @@ extension Todo {
         Todo(title:title,priority:priority,notes:notes,labels:labels,steps:steps.map{$0.fresh},richNote:richNote)
     }
     func subsequent(_ date:Date)->Date? {
+        if let n=occurrencesLeft,n<=1 {return nil}
+        if let days=followingDays {
+            let k=Habit.key(date)
+            guard let next=days.first(where:{$0>k}),let day=Recess.date(next) else{return nil}
+            return timed ? ScheduleDraft.combine(day,anchor ?? date):day
+        }
         if let extraRule {
             guard let next=extraRule.next(date,anchor:anchor ?? date) else{return nil}
             if let until,Civil.cal.startOfDay(for:next)>Civil.cal.startOfDay(for:until){return nil}

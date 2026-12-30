@@ -13,37 +13,35 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
     private let center=UNUserNotificationCenter.current()
     private var work:Task<Void,Never>?
     @Published var issue=""
-    private var lastPlan=[String:String]()
+    private var lastPlan:[String:String]?
     func refresh(_ items:[Todo],force:Bool=false){
         let quiet=UserDefaults.standard.bool(forKey:"quietTitles")
-        var events=[(String,Todo,Date)]()
-        for t in items {
-            if let d=t.alertDate {events.append((t.id.uuidString,t,d))}
-            if let d=t.laterDate,t.alertDate.map({abs($0.timeIntervalSince(d))>=1}) ?? true {events.append(("later."+t.id.uuidString,t,d))}
-        }
-        let plan=Dictionary(uniqueKeysWithValues:events.map{($0.0,String($0.2.timeIntervalSince1970)+"|"+(quiet ? "":$0.1.title))})
-        if !force && plan==lastPlan && work != nil && issue.isEmpty {return}
-        lastPlan=plan
         center.delegate=delegate
         work?.cancel()
         work=Task {
             do {
                 try await Task.sleep(for:.milliseconds(280))
+                let job=Task.detached(priority:.utility){TaskAlarm.events(items,quiet:quiet)}
+                let events=await withTaskCancellationHandler(operation:{await job.value},onCancel:{job.cancel()})
+                try Task.checkCancellation()
+                let plan=Dictionary(uniqueKeysWithValues:events.map{($0.id,String($0.date.timeIntervalSince1970)+"|"+$0.title)})
+                if !force && plan==lastPlan && issue.isEmpty {return}
+                lastPlan=nil
                 let pending=await center.pendingNotificationRequests()
                 try Task.checkCancellation()
-                let future=events.filter{$0.2>Date()}.sorted{$0.2<$1.2}
+                let future=events.filter{$0.date>Date()}.sorted{$0.date<$1.date}
                 let existing=Dictionary(pending.map{($0.identifier,$0)},uniquingKeysWith:{a,_ in a})
-                let wanted=Set(future.map{$0.0})
+                let wanted=Set(future.map{$0.id})
                 let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && !$0.hasPrefix("habit.") && !wanted.contains($0)}
                 if !obsolete.isEmpty {center.removePendingNotificationRequests(withIdentifiers:obsolete)}
                 issue=""
-                guard !future.isEmpty else{return}
+                guard !future.isEmpty else{lastPlan=plan;return}
                 let granted=try await center.requestAuthorization(options:[.alert,.sound])
                 try Task.checkCancellation()
                 guard granted else {issue="提醒未启用，请在系统设置的通知中允许 KongDo。";return}
-                for (id,item,date) in future {
+                for event in future {
                     try Task.checkCancellation()
-                    let body=quiet ? "有一项任务提醒":item.title
+                    let id=event.id,date=event.date,body=event.title
                     if let previous=existing[id],
                         previous.content.body==body,
                         let old=(previous.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate(),
@@ -56,6 +54,14 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                     let trigger=UNCalendarNotificationTrigger(dateMatching:comps,repeats:false)
                     try await center.add(UNNotificationRequest(identifier:id,content:content,trigger:trigger))
                 }
+                let queued=Set(await center.pendingNotificationRequests().map{$0.identifier})
+                try Task.checkCancellation()
+                let missing=future.filter{$0.date.timeIntervalSinceNow>2 && !queued.contains($0.id)}
+                if !missing.isEmpty {
+                    issue="有 \(missing.count) 条提醒未排入系统，请在设置中重新检查提醒。"
+                    return
+                }
+                lastPlan=plan
             } catch is CancellationError {} catch {issue="无法安排提醒 · "+error.localizedDescription}
         }
     }

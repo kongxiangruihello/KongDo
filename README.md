@@ -1,4 +1,10 @@
-# KongDo 3.1.0
+# KongDo 3.1.1
+
+## 3.1.1 按次数重复与指定日期提醒
+
+- 打开任务日期，进入「重复 → 按次数重复」。次数包含当前一次，支持 1 至 999 次，可按天、周、月、年、工作日或农历年设置。启用跳过错过的周期时，跳过的日期也计入总次数。
+- 「重复 → 指定日期」可跨月多选，再点取消。按截止日期排序，所有日期共用同一时间和提醒方式。选好后点击「应用并返回」，核对时间与提醒，再点击「确定」。
+- 新设这两种规则时，未设提醒则默认开启到期提醒，全天任务使用设置中的默认提醒时间。可以改为提前提醒或关闭。任务在完成后生成下一项，后续日期的提醒会提前独立排入 macOS 通知。请允许系统通知，并将同步设备升级至 3.1.1，避免旧版遗漏次数或具体日期。
 
 ## 3.1 日程选择器与侧栏布局
 
@@ -160,7 +166,7 @@
 
 ## 安装和更新
 
-下载 [KongDo-3.1.0.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v3.1.0/KongDo-3.1.0.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
+下载 [KongDo-3.1.1.dmg](https://github.com/kongxiangruihello/KongDo/releases/download/v3.1.1/KongDo-3.1.1.dmg)，打开磁盘映像，将 KongDo 拖入“应用程序”。推出磁盘映像，从“应用程序”启动。此版本使用临时签名，未经 Apple 公证，首次启动可能被系统拦截。可对照发布页 SHA256SUMS 核验下载文件。
 
 从 KongDo 菜单选择“检查更新…”。发现新版后可在应用内下载，核验 SHA-256 和应用标识，再选择“安装并重新打开”。更新需要当前账户能写入安装位置。更新组件保留上一版程序，启动失败时尝试回滚。
 
@@ -174,7 +180,7 @@
 
 ## 构建
 
-在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 3.0.4 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
+在装有 Xcode 的 Mac 上使用 swift build 调试。bash build.sh 在干净目录中生成通用 DMG，并以已发布的 3.1.0 包验证替换、回滚、重新打开与旧版保留。更新组件改编自 [KongSheets](https://github.com/kongxiangruihello/KongSheets/tree/dc7d21ec1a840fd35cdc9bb11f5cb05defa61e3c)。
 
 ## 日历与时间块
 

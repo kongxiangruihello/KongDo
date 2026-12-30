@@ -5,6 +5,7 @@ struct ScheduleMonth:View {
     let selected:Date
     let first:Date?
     let last:Date?
+    var marks:Set<Int>?=nil
     let choose:(Date)->Void
     var body:some View {
         let c=Civil.cal
@@ -27,7 +28,7 @@ struct ScheduleMonth:View {
     private func cell(_ date:Date)->some View {
         let k=Habit.key(date)
         let a=first.map(Habit.key),b=last.map(Habit.key)
-        let picked=k==Habit.key(selected)
+        let picked=marks?.contains(k) ?? (k==Habit.key(selected))
         let today=k==Habit.key(Date())
         let middle=k>=(a ?? Int.max) && k<=(b ?? Int.min)
         let label=Civil.label(date)
