@@ -144,6 +144,13 @@ func checkFocus() throws {
     precondition(book.daily()[midnight]==60 && book.history.first?.seconds==120 && book.next == .short)
     for _ in 0..<3 {book.active=run;book.finish(midnight.addingTimeInterval(900))}
     precondition(book.next == .long && book.history.count==4)
+    var partial=FocusBook(active:FocusRun(kind:.tomato,title:"测试",limit:3600,since:midnight))
+    let tick=midnight.addingTimeInterval(180)
+    let live=FocusToday(partial,tick)
+    precondition(live.label(partial.active,tick)=="今日专注：0 个番茄 · 3分钟")
+    partial.finish(tick)
+    let early=FocusToday(partial,tick)
+    precondition(early.count==0 && early.seconds==180)
     let totals=FocusToday(book,midnight.addingTimeInterval(1000))
     precondition(totals.count==4 && totals.seconds==240 && minuteDial(3600)=="60:00" && minuteDial(3599)=="59:59")
     book.active=FocusRun(kind:.long,title:"休息",limit:60,since:midnight)

@@ -159,6 +159,10 @@ struct DeskLayoutEditor:View {
     autoreleasepool {
         let view=VStack(spacing:12){
             MountainScroll(tint:Palette.jade.tint).frame(height:160)
+            HStack(spacing:44){
+                PomodoroDial(remaining:3600,ratio:0,size:300,color:.blue,paused:false)
+                PomodoroDial(remaining:1800,ratio:0.5,size:300,color:.blue,paused:true)
+            }.padding()
             HStack(alignment:.top,spacing:16){
                 CompletionMap(items:[sample],now:today,open:{_ in})
                 TimeBalance(archive:Archive(items:[sample]),now:today)

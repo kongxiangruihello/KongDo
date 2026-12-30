@@ -114,8 +114,8 @@ struct FocusRoom:View {
                         Section("习惯"){ForEach(habitLinks){h in Button(h.name){store.focusLink=h.id}}}
                     }
                     Section("任务"){ForEach(tasks){t in Button(t.title){store.focusLink=t.id}}}
-                }label:{HStack(spacing:5){Text(title).lineLimit(1);Image(systemName:"chevron.right").font(.body)}}
-                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal:false,vertical:true)
+                }label:{HStack(spacing:5){Text(String(title.prefix(18))).lineLimit(1);Image(systemName:"chevron.right").font(.body)}}
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal:true,vertical:true)
             }
         }.font(.system(size:19,weight:.medium)).lineLimit(1).frame(maxWidth:410)
     }
@@ -141,7 +141,7 @@ struct FocusRoom:View {
     var timerPanel:some View {
         let totals=FocusToday(store.book,day)
         return GeometryReader{geo in
-            let size=min(geo.size.height-320,geo.size.width-100,immersive ? 430:390)
+            let size:CGFloat=max(220,min(geo.size.height-320,geo.size.width-100,immersive ? 430:390))
             VStack(spacing:0){
                 if !immersive {header}
                 else {Text("静  观").font(.folio(17)).tracking(6).foregroundStyle(color).padding(.top,18)}
@@ -185,11 +185,22 @@ struct FocusRoom:View {
         let limit=run?.limit ?? (current == .up ? 0:min(720,max(1,length.wrappedValue))*60)
         let ratio=limit>0 ? elapsed/Double(limit):elapsed.truncatingRemainder(dividingBy:3600)/3600
         let remaining=limit==0 ? Int(elapsed):Int(ceil(max(0,Double(limit)-elapsed)))
-        return ZStack{
+        return PomodoroDial(remaining:remaining,ratio:ratio,size:size,color:color,paused:run != nil && run?.since==nil)
+    }
+}
+
+struct PomodoroDial:View {
+    let remaining:Int
+    let ratio:Double
+    let size:CGFloat
+    let color:Color
+    let paused:Bool
+    var body:some View {
+        ZStack{
             Circle().stroke(Color.primary.opacity(0.065),lineWidth:6)
             Circle().trim(from:0,to:CGFloat(ratio)).stroke(color,style:StrokeStyle(lineWidth:6,lineCap:.round)).rotationEffect(.degrees(-90))
             Text(minuteDial(remaining)).font(.system(size:size*0.208,weight:.regular)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55).frame(width:size*0.85)
-            if let run,run.since==nil {Text("已暂停").foregroundStyle(.secondary).offset(y:size*0.19)}
+            if paused {Text("已暂停").foregroundStyle(.secondary).offset(y:size*0.19)}
         }.frame(width:size,height:size).contentShape(Circle())
     }
 }

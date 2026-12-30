@@ -89,6 +89,10 @@ struct VersionShelf:View {
                                 catch {status=error.localizedDescription}
                             }
                         }
+                        Button("合并缺失项…"){
+                            do {if let db=store.database {try store.recoverMissing(db.checkpoint(r.id));reload()}}
+                            catch {status=error.localizedDescription}
+                        }
                         Button("预览与恢复…"){
                             do{
                                 if let db=store.database {store.confirmRestore(try db.checkpoint(r.id));reload()}
@@ -153,4 +157,23 @@ func revisionChecks()throws {
     let count=many.filter{filter.includes($0,"week")}.count
     precondition(count==7000)
     print("Revision checks passed: repair, missing snapshot, 12 versions, corrupt backup fallback, schedule shift, search, 10000-row filter \(Date().timeIntervalSince(started)) s")
+}
+
+@MainActor extension Store {
+    func recoverMissing(_ saved:Archive)throws {
+        guard let database else{throw Failure("无法打开本地数据库。")}
+        let original=data
+        var merge=ArchiveMerge()
+        let result=try merge.combine(Archive(),original,saved)
+        guard merge.changes>0 else{feedback("没有需要补回的记录");return}
+        let dialog=NSAlert()
+        dialog.messageText="从历史版本补回 \(merge.changes) 条记录？"
+        dialog.informativeText="仅补回当前缺少的条目，包含曾删除的条目。保留本机已修改的 \(merge.conflicts.count) 条记录和当前计时。合并前自动备份。"
+        dialog.addButton(withTitle:"备份并合并")
+        dialog.addButton(withTitle:"取消")
+        guard dialog.runModal() == .alertFirstButtonReturn else{return}
+        guard original==data else{throw Failure("本机数据已变化，请重新预览。")}
+        try database.backup(original,auto:false)
+        if commit(result,history:EditHistory()){feedback("已补回 \(merge.changes) 条记录")}
+    }
 }
