@@ -13,6 +13,7 @@ let navigation = [
 struct Home:View {
     @ObservedObject var store:Store
     @State private var counts=[String:Int]()
+    @State private var tagNames=[String]()
     @State var checked=Set<UUID>()
     @State var batch=false
     @State var ruleEdit:Smart?
@@ -33,9 +34,15 @@ struct Home:View {
     @AppStorage("prioritySort") private var sort=false
     var filtered:[Todo] {
         let selected=smart
+        let dates=FilterDays(now)
+        let query=search.split(whereSeparator:{$0.isWhitespace}).map(String.init)
         let rows=store.data.items.filter{task in
+            if !query.isEmpty {
+                guard task.trashed==(filter=="trash") else{return false}
+                return task.containsAll(query)
+            }
             if let selected,search.isEmpty {return selected.accepts(task,now:now)}
-            return task.matches(filter,search,now:now)
+            return dates.includes(task,filter)
         }
         return sort ? rows.sorted{$0.priority<$1.priority}:rows
     }
@@ -63,7 +70,12 @@ struct Home:View {
                 DispatchQueue.main.async{adding=true}
             } else {DispatchQueue.main.async{searching=true}}
         }
-        .onChange(of:store.data,initial:true){counts=store.data.badges(now)}
+        .onChange(of:store.data.items,initial:true){
+            counts=store.data.badges(now)
+            tagNames=Set(store.data.items.lazy.filter{!$0.trashed}.flatMap(\.tags)).sorted()
+            if !checked.isEmpty {checked.formIntersection(filtered.map(\.id))}
+        }
+        .onChange(of:store.data.smart){counts=store.data.badges(now)}
         .onChange(of:Civil.cal.startOfDay(for:now)){counts=store.data.badges(now)}
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .onChange(of:filter){selection=nil;search="";batch=false;checked=[]}
@@ -149,7 +161,7 @@ struct Home:View {
                     }
                 }
                 Section("标签"){
-                    ForEach(Set(store.data.items.filter{!$0.trashed}.flatMap(\.tags)).sorted(),id:\.self){tag in
+                    ForEach(tagNames,id:\.self){tag in
                         link("#"+tag,tag,"number",.secondary)
                     }
                 }
@@ -183,7 +195,7 @@ struct Home:View {
                     Text("\(visible.count)").font(.title3).foregroundStyle(.secondary)
                     Spacer()
                     Button{sort.toggle()}label:{Image(systemName:sort ? "flag.fill":"arrow.up.arrow.down")}.help(sort ? "按优先级排序，点击恢复拖动排序":"点击按优先级排序")
-                    Button(batch ? "结束":"多选"){batch.toggle()}.buttonStyle(.borderless)
+                    Button(batch ? "结束":"多选"){batch.toggle()}.keyboardShortcut("m",modifiers:[.command,.shift]).buttonStyle(.borderless)
                 }
                 if batch {batchBar}
                 else if smart==nil && search.isEmpty && !["done","trash","late"].contains(filter){

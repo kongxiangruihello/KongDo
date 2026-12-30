@@ -86,7 +86,7 @@ struct ProjectChart:View {
         let span=max(1,days(start,end)+1)
         return DisclosureGroup(isExpanded:$expanded){
             VStack(alignment:.leading,spacing:10){
-                Text("点任务设置起止日期和前置任务。橙色表示前置未完成或排期冲突，日期不会自动顺延。").font(.caption).foregroundStyle(.secondary)
+                Text("点标题编辑排期，左右拖动未完成的非课程任务条改期。橙色表示前置未完成或排期冲突，日期不会自动顺延。").font(.caption).foregroundStyle(.secondary)
                 HStack{
                     Text(start.formatted(date:.abbreviated,time:.omitted))
                     Spacer()
@@ -108,24 +108,17 @@ struct ProjectChart:View {
         let clash=(previous?.finalDay ?? .distantPast)>(t.plannedDay ?? .distantFuture)
         let waiting=t.predecessor != nil && previous?.completed==nil
         let tone:Color=t.completed != nil ? .green:waiting || clash ? .orange:.accentColor
-        return Button{editing=t}label:{
-            HStack(spacing:10){
+        return HStack(spacing:10){
+                Button{editing=t}label:{
                 VStack(alignment:.leading,spacing:2){
                     Text(t.title).lineLimit(1).strikethrough(t.completed != nil)
                     if t.predecessor != nil {Text("前置 · "+(previous?.title ?? "已移出项目")).lineLimit(1).font(.caption).foregroundStyle(.secondary)}
                 }.frame(width:180,alignment:.leading)
+                }.buttonStyle(.plain)
                 if let a=t.plannedDay,let b=t.finalDay,a<=b {
-                    GeometryReader{geo in
-                        let unit=geo.size.width/CGFloat(span)
-                        let x=unit*CGFloat(max(0,days(origin,a)))
-                        ZStack(alignment:.leading){
-                            Capsule().fill(Color.secondary.opacity(0.09))
-                            Capsule().fill(tone).frame(width:min(geo.size.width,max(4,unit*CGFloat(days(a,b)+1)))).offset(x:min(x,max(0,geo.size.width-4)))
-                        }
-                    }.frame(height:10).help(a.formatted(date:.abbreviated,time:.omitted)+" — "+b.formatted(date:.abbreviated,time:.omitted))
-                } else {Text("设置排期").foregroundStyle(.secondary);Spacer()}
-            }.contentShape(Rectangle())
-        }.buttonStyle(.plain)
+                    ShiftBar(store:store,task:t,origin:origin,span:span,tone:tone,open:{editing=t})
+                } else {Button("设置排期"){editing=t};Spacer()}
+        }
     }
 }
 

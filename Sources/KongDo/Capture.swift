@@ -61,7 +61,7 @@ struct LaterActions:View {
         Menu("延期"){
             ForEach([1,3,7],id:\.self){n in
                 Button("顺延 \(n) 天"){store.adjustTask(item.id){t in
-                    t.due=Civil.plus(t.due ?? Date(),n);t.anchor=nil
+                    if t.due==nil {t.moveDay(n)} else {t.shiftPlan(n)}
                 }}
             }
         }

@@ -17,7 +17,8 @@ struct DataCenter:View {
                 Picker("页面",selection:$page){
                     Text("导入与导出").tag(0)
                     Text("本地备份").tag(1)
-                }.pickerStyle(.segmented).labelsHidden().frame(width:260)
+                    Text("历史版本").tag(2)
+                }.pickerStyle(.segmented).labelsHidden().frame(width:360)
             }.padding(20)
             Divider()
             if page==0 {
@@ -51,7 +52,7 @@ struct DataCenter:View {
                         Text("使用 kongdo://add?title=任务名称&notes=备注 打开新增预览，参数需进行 URL 编码。").textSelection(.enabled)
                     }
                 }.formStyle(.grouped)
-            } else {
+            } else if page==2 {VersionShelf(store:store)} else {
                 HStack{
                     Button("立即备份"){store.backup();refresh()}
                     Button("打开备份文件夹"){store.reveal()}

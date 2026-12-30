@@ -48,7 +48,7 @@ struct Preferences:View {
                     Toggle("关闭导航动效",isOn:$reduce)
                 }
                 Section("快捷键"){
-                    Text("⌥⌘K 快速添加　⇧⌘F 全局搜索　⌘0–9 切换模块")
+                    Text("⇧⌘M 清单多选　⌥⌘K 快速添加　⇧⌘F 全局搜索　⌘0–9 切换模块")
                     Text("⌥⌘Z 撤销数据操作　⇧⌥⌘Z 重做　⌘Z 撤销文本编辑")
                 }
             }.tabItem{Label("通用",systemImage:"gearshape")}
@@ -80,7 +80,7 @@ struct Preferences:View {
                     Button("恢复上一份快照…"){store.loadPrevious()}
                     Text("数据撤销保留本次运行内最近的修改，最多 40 步。专注计时与历史不参与撤销。恢复备份前将保存当前库。").font(.caption)
                 }
-                Section("KongDo 2.0.0"){
+                Section("KongDo "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "")){
                     Button("检查更新…"){AppUpdateWindow.shared.show()}
                 }
             }.tabItem{Label("数据与更新",systemImage:"externaldrive")}

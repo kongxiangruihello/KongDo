@@ -51,12 +51,13 @@ extension Storage {
         return sqlite3_column_int64(stmt,0)
     }
     func version()throws->Int64 {try number("PRAGMA data_version")}
-    func write(_ archive:Archive)throws {
+    func write(_ archive:Archive,now:Date=Date())throws {
         let payload=try JSONEncoder().encode(archive)
         guard payload.count<Int(Int32.max) else{throw Failure("数据量超过本地存储限制。")}
         try sql("BEGIN IMMEDIATE")
         do {
             guard try version()==observed else {throw Failure("其他窗口或进程已更改任务库。为避免覆盖，请重新启动 KongDo。")}
+            try retainCheckpoint(now)
             try sql("INSERT OR REPLACE INTO snapshot SELECT 2,payload FROM snapshot WHERE id=1")
             try persist(payload)
             try sql("UPDATE localRevision SET revision=revision+1,updated=strftime('%s','now') WHERE id=1")
@@ -85,7 +86,7 @@ extension Storage {
     @discardableResult func commit(_ next:Archive,history replacement:EditHistory?=nil)->Bool {
         guard let database else{return false}
         let old=snapshot
-        if old==next {return true}
+        if old==next {if let replacement {history=replacement};return true}
         do {
             if old != Archive(){try database.backup(old,auto:true)}
             try database.write(next)
@@ -105,7 +106,7 @@ extension Storage {
     func stepHistory(_ redo:Bool){
         var edited=history
         guard let value=edited.step(snapshot,redo:redo) else{return}
-        if commit(value,history:edited) {listSelection=nil}
+        if commit(value,history:edited) {listSelection=nil;feedback(redo ? "已重做":"已撤销")}
     }
     func checkStorage(){
         do {message=try database?.integrity()} catch {message=error.localizedDescription}
@@ -120,7 +121,7 @@ extension Storage {
             alert.addButton(withTitle:"恢复");alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else{return}
             try db.backup(snapshot,auto:false)
-            commit(previous,history:EditHistory())
+            if commit(previous,history:EditHistory()){listSelection=nil;feedback("已恢复上一份快照")}
         } catch {message=error.localizedDescription}
     }
 }

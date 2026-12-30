@@ -48,6 +48,7 @@ import SwiftUI
         weekPlanChecks()
         try captureChecks()
         try researchChecks()
+        try revisionChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}
         let db=try Storage(temp)

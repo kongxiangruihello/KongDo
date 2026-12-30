@@ -56,6 +56,13 @@ struct Workspace:View {
             }
             content.frame(maxWidth:.infinity,maxHeight:.infinity).background(StudyPaper())
         }.frame(minWidth:compact ? 1070:1094,minHeight:680)
+        .overlay(alignment:.bottom){
+            if let note=store.toast {
+                Label(note,systemImage:"checkmark.circle.fill").font(.callout.weight(.medium))
+                    .padding(.horizontal,18).padding(.vertical,10).background(.regularMaterial,in:Capsule())
+                    .shadow(color:.black.opacity(0.12),radius:6,y:3).padding(.bottom,22).allowsHitTesting(false)
+            }
+        }
         .tint(palette.tint)
         .preferredColorScheme(store.immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
         .navigationTitle("KongDo · "+store.module.rawValue)

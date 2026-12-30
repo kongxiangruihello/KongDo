@@ -85,6 +85,7 @@ struct Archive: Codable, Equatable {
         let folders = Set(groups.filter(\.isFolder).map(\.id))
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
         let habitsList=habits ?? []
+        let allIDs=items.map(\.id)+school.terms.flatMap{$0.suspended.map(\.id)}
         guard school.valid,validGoals,
               items.allSatisfy({$0.validReading}),
               Set((smart ?? []).map(\.id)).count==(smart ?? []).count,
@@ -92,7 +93,7 @@ struct Archive: Codable, Equatable {
                Set(habitsList.map(\.id)).count==habitsList.count, habitsList.allSatisfy({$0.valid}),
               version == 1, Set(groups.map(\.id)).count == groups.count,
               Set(lanes).count==lanes.count,
-              Set(items.map(\.id)).count == items.count,
+              Set(allIDs).count == allIDs.count,
               groups.allSatisfy({ tones.indices.contains($0.tone) && ($0.folder == nil || (!$0.isFolder && folders.contains($0.folder!))) }),
               items.allSatisfy({ (1...4).contains($0.priority) && ($0.list == nil || lists.contains($0.list!)) && Set($0.steps.map(\.id)).count == $0.steps.count })
         else { throw Failure("备份格式或数据无效") }
@@ -125,6 +126,7 @@ final class Storage {
         sqlite3_busy_timeout(db,1200)
         try sql("CREATE TABLE IF NOT EXISTS localRevision(id INTEGER PRIMARY KEY,library TEXT NOT NULL,revision INTEGER NOT NULL,updated INTEGER NOT NULL)")
         try sql("INSERT OR IGNORE INTO localRevision VALUES(1,hex(randomblob(16)),0,0)")
+        try sql("CREATE TABLE IF NOT EXISTS checkpoints(rev INTEGER PRIMARY KEY,created INTEGER NOT NULL,payload BLOB NOT NULL)")
         observed=try version()
     }
     deinit { sqlite3_close(db) }
@@ -133,7 +135,9 @@ final class Storage {
         defer { sqlite3_finalize(s) }
         guard sqlite3_prepare_v2(db,previous ? "SELECT payload FROM snapshot WHERE id=2":"SELECT payload FROM snapshot WHERE id=1",-1,&s,nil) == SQLITE_OK else {throw Failure("读取失败")}
         switch sqlite3_step(s) {
-        case SQLITE_DONE:return Archive()
+        case SQLITE_DONE:
+            guard !previous,try number("SELECT revision+(SELECT count(*) FROM snapshot)+(SELECT count(*) FROM checkpoints) FROM localRevision WHERE id=1")==0 else{throw Failure("缺少数据库快照，原库已保留。")}
+            return Archive()
         case SQLITE_ROW:
             guard let bytes = sqlite3_column_blob(s,0) else {throw Failure("任务库损坏")}
             return try JSONDecoder().decode(Archive.self,from:Data(bytes:bytes,count:Int(sqlite3_column_bytes(s,0)))).validated()
@@ -155,8 +159,14 @@ final class Storage {
         let fmt = DateFormatter()
         fmt.dateFormat = auto ? "yyyy-MM-dd" : "yyyy-MM-dd-HHmmss-SSS"
         let path = dir.appending(path:"KongDo-"+fmt.string(from:Date())+(auto ? "":"-"+String(UUID().uuidString.prefix(6)))+".json")
-        if auto && FileManager.default.fileExists(atPath:path.path){backedUpDay=today;return}
-        try JSONEncoder().encode(archive).write(to:path,options:.atomic)
+        if auto && FileManager.default.fileExists(atPath:path.path){
+            if (try? JSONDecoder().decode(Archive.self,from:Data(contentsOf:path)).validated())==nil {try backup(archive,auto:false)}
+            backedUpDay=today;return
+        }
+        let bytes=try JSONEncoder().encode(archive)
+        try bytes.write(to:path,options:.atomic)
+        guard try Data(contentsOf:path)==bytes else{throw Failure("备份写入校验未通过。")}
+        _=try JSONDecoder().decode(Archive.self,from:bytes).validated()
         if auto {backedUpDay=today}
     }
 }
@@ -179,23 +189,37 @@ final class Storage {
     @Published var snapshot=Archive()
     @Published var history=EditHistory()
     @Published var message:String?
+    @Published var toast:String?
+    var toastTask:Task<Void,Never>?
+    func feedback(_ value:String){
+        toastTask?.cancel()
+        toast=value
+        toastTask=Task{[weak self] in
+            try? await Task.sleep(for:.seconds(3))
+            if !Task.isCancelled {self?.toast=nil}
+        }
+    }
     var database:Storage?
     init(folder:URL = Storage.root) {
         do {
             let db = try Storage(folder)
             do {snapshot = try db.read()} catch {
-                guard try db.number("SELECT COUNT(*) FROM snapshot WHERE id=2")==1 else{throw error}
-                let prior=try db.read(previous:true)
+                var candidate=try? db.read(previous:true)
+                let fromHistory=candidate==nil
+                if fromHistory {
+                    for row in try db.checkpoints(){
+                        if let good=try? db.checkpoint(row.id){candidate=good;break}
+                    }
+                }
+                guard let prior=candidate else{throw error}
                 let dialog=NSAlert()
                 dialog.messageText="当前任务库无法读取"
-                dialog.informativeText="上一份快照有 \(prior.items.count) 项任务。恢复前会保存当前原始数据。"
-                dialog.addButton(withTitle:"恢复上一份快照")
+                dialog.informativeText=(fromHistory ? "最近可读的历史版本有":"上一份快照有")+" \(prior.items.count) 项任务。恢复前会保存当前原始数据。"
+                dialog.addButton(withTitle:"恢复此版本")
                 dialog.addButton(withTitle:"取消")
                 guard dialog.runModal() == .alertFirstButtonReturn else{throw error}
                 try db.backup(prior,auto:false)
-                try db.sql("CREATE TABLE IF NOT EXISTS recovery AS SELECT * FROM snapshot WHERE 0")
-                try db.sql("INSERT INTO recovery SELECT * FROM snapshot WHERE id=1")
-                try db.write(prior)
+                try db.repair(prior)
                 snapshot=prior
             }
             if let raw=UserDefaults.standard.string(forKey:"landing"),let value=Module(rawValue:raw){module=value}
@@ -220,6 +244,11 @@ final class Storage {
     func previewRestore(_ file:URL){
         do {
             let next = try JSONDecoder().decode(Archive.self,from:Data(contentsOf:file)).validated()
+            confirmRestore(next)
+        } catch {message=error.localizedDescription}
+    }
+    func confirmRestore(_ next:Archive){
+        do{
             let alert = NSAlert()
             alert.messageText = "恢复 \(next.items.count) 条任务？"
             alert.informativeText = "将先备份现有数据，再替换任务、学期课表、写作记录、模板、长期目标、习惯打卡、计时状态和专注历史。"
@@ -229,7 +258,7 @@ final class Storage {
             alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else {return}
             try database?.backup(data,auto:false)
-            commit(next,history:EditHistory())
+            if commit(next,history:EditHistory()){listSelection=nil;listFilter="today";listSearch="";feedback("已恢复备份")}
         } catch {message = error.localizedDescription}
     }
 }

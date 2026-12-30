@@ -19,16 +19,18 @@ struct SearchEntry:Identifiable {
         let names=Dictionary(uniqueKeysWithValues:data.groups.map{($0.id,$0.name)})
         for g in data.objectives {add(g.id,g.name,"目标",.goals,g.note+" "+g.phases.map(\.title).joined(separator:" "))}
         for h in data.habits ?? [] {add(h.id,h.name,"习惯",.habits,h.rhythm.rawValue)}
-        for b in data.school.books {add(b.id,b.name,"写作",.academic,"\(b.total) 字")}
+        for b in data.school.books {add(b.id,b.name,"写作",.academic,"\(b.total) 字 "+(b.chapters ?? []).map(\.name).joined(separator:" "))}
         for t in data.school.terms {add(t.id,t.name,"学期",.academic,"\(t.weeks) 周")}
         for t in data.items where !t.trashed {
-            let kind=t.completed != nil ? "已完成":t.termID==nil ? "待办":"课程"
+            if Task.isCancelled {return []}
+            let kind=t.completed != nil ? "已完成":t.pages != nil ? "文献":t.termID==nil ? "待办":"课程"
             let detail=[t.list.flatMap{names[$0]} ?? "收集箱",t.labels,t.notes,t.steps.map(\.title).joined(separator:" ")].joined(separator:" ")
-            add(t.id,t.title,kind,.tasks,detail)
+            add(t.id,t.title,kind,.tasks,detail+" "+(t.outputKind ?? ""))
         }
         return hits
     }
 }
+private struct SearchRequest:Equatable {let query:String;let archive:Archive}
 struct GlobalSearch:View {
     @ObservedObject var store:Store
     @State private var text=""
@@ -66,11 +68,12 @@ struct GlobalSearch:View {
             Text("共 \(results.count) 项 · 多个关键词用空格分隔").font(.caption)
         }.frame(width:680,height:480).padding(20)
         .onAppear{input=true}
-        .task(id:text){
+        .task(id:SearchRequest(query:text,archive:store.data)){
             try? await Task.sleep(for:.milliseconds(160))
             guard !Task.isCancelled else{return}
             let data=store.data,q=text
-            let matches=await Task.detached(priority:.userInitiated){SearchEntry.find(q,in:data)}.value
+            let job=Task.detached(priority:.userInitiated){SearchEntry.find(q,in:data)}
+            let matches=await withTaskCancellationHandler(operation:{await job.value},onCancel:{job.cancel()})
             if !Task.isCancelled {results=matches}
         }
         .sheet(item:$item){t in TaskSheet(store:store,original:t)}
@@ -99,5 +102,34 @@ extension Archive {
             for rule in smart ?? [] where rule.accepts(task,now:now){result[rule.id.uuidString,default:0]+=1}
         }
         return result
+    }
+}
+
+struct FilterDays {
+    let today:Date
+    let tomorrow:Date
+    let after:Date
+    let week:Date
+    init(_ now:Date){
+        let day=Civil.cal.startOfDay(for:now)
+        today=day;tomorrow=Civil.plus(day,1);after=Civil.plus(day,2);week=Civil.plus(day,7)
+    }
+    func includes(_ t:Todo,_ key:String)->Bool{
+        if t.trashed || t.completed != nil {return t.trashed ? key=="trash":key=="done"}
+        switch key {
+        case "today":return t.due.map{$0>=today && $0<tomorrow} ?? false
+        case "tomorrow":return t.due.map{$0>=tomorrow && $0<after} ?? false
+        case "late":return t.due.map{$0<today} ?? false
+        case "week":return t.due.map{$0>=today && $0<week} ?? false
+        default:return t.matches(key,"",now:today)
+        }
+    }
+}
+extension Todo {
+    func containsAll(_ terms:[String])->Bool{
+        terms.allSatisfy{token in
+            title.localizedStandardContains(token) || labels.localizedStandardContains(token) ||
+            notes.localizedStandardContains(token) || steps.contains{$0.title.localizedStandardContains(token)}
+        }
     }
 }

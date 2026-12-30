@@ -40,7 +40,12 @@ struct Planner:View {
         let t=archive.items[i]
         guard !t.trashed,t.completed==nil else{return false}
         archive.items[i]=t.movedTo(date,offset:offset)
-        return store.commit(archive)
+        archive.items[i].alignPlan(from:t)
+        let moved=archive.items[i]
+        let conflict=archive.items.contains{!$0.trashed && $0.completed==nil && moved.overlaps($0)}
+        guard store.commit(archive) else{return false}
+        store.feedback((conflict ? "已改期，有时间冲突":"已改期")+"  ·  ⌥⌘Z 撤销")
+        return true
     }
     private var pending:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil && $0.due==nil}}
     private var shelf:some View {
@@ -200,7 +205,6 @@ struct Planner:View {
                 Rectangle().fill(c.isDateInToday(date) ? Color.teal.opacity(0.05):Color.primary.opacity(0.001))
                     .contentShape(Rectangle())
                     .onTapGesture(count:2,coordinateSpace:.local){p in create(date,Int(p.y/CGFloat(max(1,snap)))*max(1,snap))}
-                    .dropDestination(for:String.self){values,p in drop(values,date,Int(p.y/CGFloat(max(1,snap)))*max(1,snap))}
                 ForEach(0..<Int(height/60),id:\.self){h in
                     Divider().offset(y:CGFloat(h*60)).allowsHitTesting(false)
                 }
@@ -208,7 +212,8 @@ struct Planner:View {
                     block(slot,date,end,geo.size.width)
                 }
                 if c.isDateInToday(date){NowRule(date:date)}
-            }
+            }.contentShape(Rectangle())
+            .dropDestination(for:String.self){values,p in drop(values,date,Int(p.y/CGFloat(max(1,snap)))*max(1,snap))}
         }.frame(height:height).overlay(alignment:.leading){Divider()}
     }
     private func block(_ slot:DaySlot,_ date:Date,_ end:Date,_ width:CGFloat)->some View {
