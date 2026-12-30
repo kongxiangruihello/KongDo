@@ -148,3 +148,22 @@ struct Inspector:View {
             }.padding()
     }
 }
+
+struct TaskSheet:View {
+    @ObservedObject var store:Store
+    let original:Todo
+    @Environment(\.dismiss) var dismiss
+    var current:Todo? {store.data.items.first{$0.id==original.id}}
+    var body:some View {
+        VStack {
+            HStack {
+                StudyHeading("任务详情","TASK")
+                Spacer()
+                Button("完成编辑"){dismiss()}.keyboardShortcut(.cancelAction)
+            }.padding()
+            Inspector(item:Binding(get:{current ?? original},set:{v in
+                if let i=store.data.items.firstIndex(where:{$0.id==v.id}) {store.data.items[i]=v}
+            }),store:store,erase:{dismiss()})
+        }.frame(width:460,height:620).onChange(of:current?.trashed){dismiss()}
+    }
+}
