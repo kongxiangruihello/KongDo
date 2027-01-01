@@ -79,6 +79,7 @@ struct ReplanRequest:Identifiable {
     let ids:Set<UUID>
     var remove=false
     var overdue=false
+    var wrapUp=false
 }
 enum ReplanChoice:Equatable {
     case date(Date),shift(Int),clear
@@ -144,6 +145,7 @@ struct ReplanSheet:View {
     init(store:Store,request:ReplanRequest,finished:@escaping ()->Void){
         self.store=store;self.request=request;self.finished=finished
         _selected=State(initialValue:request.ids)
+        _date=State(initialValue:request.wrapUp ? Civil.plus(Date(),1):Date())
         _mode=State(initialValue:request.remove ? 2:0)
     }
     private func stamp(_ t:Todo)->String {
@@ -155,7 +157,7 @@ struct ReplanSheet:View {
         let changes=preview.edits.filter{selected.contains($0.id)}
         VStack(alignment:.leading,spacing:14){
             HStack{
-                StudyHeading(request.overdue ? "整理逾期":"调整日期","SCHEDULE")
+                StudyHeading(request.wrapUp ? "今日收尾":request.overdue ? "整理逾期":"调整日期","SCHEDULE")
                 Spacer()
                 Picker("操作",selection:$mode){
                     Text("指定日期").tag(0);Text("顺延").tag(1);Text("取消日期").tag(2)

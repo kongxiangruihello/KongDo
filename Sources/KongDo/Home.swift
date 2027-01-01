@@ -222,6 +222,7 @@ struct Home:View {
                     Button{sort.toggle()}label:{Image(systemName:sort ? "flag.fill":"arrow.up.arrow.down")}.help(sort ? "按优先级排序，点击恢复拖动排序":"点击按优先级排序")
                     Button(batch ? "结束":"多选"){batch.toggle()}.keyboardShortcut("m",modifiers:[.command,.shift]).buttonStyle(.borderless)
                 }
+                if todayView && !batch {TodayDesk(store:store,now:now,request:$replanning)}
                 if batch {batchBar}
                 else if smart==nil && search.isEmpty && !["done","trash","late"].contains(filter){
                     HStack{
