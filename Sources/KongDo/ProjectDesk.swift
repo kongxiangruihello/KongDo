@@ -89,7 +89,7 @@ struct GoalCenter:View {
                         }
                     }
                 }label:{Label("新建项目",systemImage:"plus")}.fixedSize()
-            }.padding(18)
+            }.studyHeader()
             Divider()
             if review {ReportPage(store:store)}
             else if let g=active {

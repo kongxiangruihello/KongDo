@@ -142,3 +142,10 @@ struct TaskMasthead:View {
         }.padding(16).background(Color.accentColor.opacity(0.06))
     }
 }
+
+extension View {
+    func studyHeader()->some View {
+        self.padding(.horizontal,16).padding(.vertical,14)
+            .background(LinearGradient(colors:[Color.accentColor.opacity(0.09),Color(nsColor:.controlBackgroundColor).opacity(0.42)],startPoint:.leading,endPoint:.trailing))
+    }
+}

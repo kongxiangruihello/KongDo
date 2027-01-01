@@ -25,6 +25,8 @@ struct Home:View {
     @Binding var selection:UUID?
     @State var now = Date()
     @State var pending:UUID?
+    @State private var rename:TitleTarget?
+    @State private var dropRow:UUID?
     @State private var draftSchedule:Todo?
     @State private var pickingDate=false
     @FocusState var adding:Bool
@@ -137,7 +139,7 @@ struct Home:View {
                     Button("新建智能清单"){ruleEdit=Smart()}
                     Button("新建文件夹"){editing=Grouping(name:"",isFolder:true)}
                 } label:{Image(systemName:"plus.circle")}.menuStyle(.borderlessButton).fixedSize()
-            }.padding(.horizontal,14)
+            }.studyHeader()
             TextField("搜索任务、标签和备注",text:$search).textFieldStyle(.roundedBorder).focused($searching)
                 .overlay(alignment:.trailing){if !search.isEmpty {Button{search=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).padding(.trailing,5)}}
                 .padding(.horizontal,12)
@@ -237,6 +239,7 @@ struct Home:View {
                 ScrollViewReader{proxy in
                 List(visible,selection:batch ? Binding<UUID?>.constant(nil):$selection){item in
                     row(item).id(item.id).tag(item.id).draggable(item.id.uuidString)
+                    .overlay(alignment:.bottom){if dropRow==item.id {Rectangle().fill(Color.accentColor).frame(height:2)}}
                     .dropDestination(for:String.self){values,_ in
                         guard let raw=values.first,let from=store.data.items.firstIndex(where:{$0.id.uuidString==raw}),let to=store.data.items.firstIndex(where:{$0.id==item.id}) else{return false}
                         guard from != to else{return false}
@@ -244,7 +247,7 @@ struct Home:View {
                         sort=false
                         store.data.items.move(fromOffsets:IndexSet(integer:from),toOffset:from<to ? to+1:to)
                         return true
-                    }
+                    } isTargeted:{active in if active {dropRow=item.id}else if dropRow==item.id {dropRow=nil}}
                 }.listStyle(.inset)
                 .onAppear{if let id=selection {DispatchQueue.main.async{proxy.scrollTo(id,anchor:.center)}}}
                 }
@@ -262,7 +265,9 @@ struct Home:View {
             }.buttonStyle(.plain).disabled(item.trashed).help("切换完成状态")
             }
             VStack(alignment:.leading,spacing:5){
-                Text(item.title).strikethrough(item.completed != nil).font(.body.weight(.medium)).lineLimit(2)
+                InlineTitle(store:store,target:.task(item.id),value:item.title,enabled:!item.trashed && !batch,editing:$rename){
+                    Text(item.title).strikethrough(item.completed != nil).font(.body.weight(.medium)).lineLimit(2)
+                }
                 HStack(spacing:9){
                     if let due=item.due {
                         Text(due.formatted(date:.abbreviated,time:item.timed ? .shortened:.omitted))
@@ -284,6 +289,7 @@ struct Home:View {
             }
         }.padding(.vertical,dense ? 2:8).contentShape(Rectangle())
         .contextMenu{
+            if !item.trashed && !batch {Button("行内改名"){rename = .task(item.id)}}
             if todayView {
                 let pinned=item.isPinned(now)
                 Button(pinned ? "取消置顶":"置顶",systemImage:pinned ? "pin.slash":"pin"){binding(item).wrappedValue.todayPin=pinned ? nil:Habit.key(now)}

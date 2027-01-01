@@ -17,7 +17,7 @@ struct Academic:View {
                     Text("成果档案").tag(7)
                     Text("工作回顾").tag(5)
                 }.labelsHidden().pickerStyle(.segmented).frame(width:650)
-            }.padding(20)
+            }.studyHeader()
             Divider()
             if tab==0 {SemesterPage(store:store)}
             else if tab==6 {RecessPage(store:store)}

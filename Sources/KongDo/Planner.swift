@@ -102,7 +102,7 @@ struct Planner:View {
                     Text("月").tag(2)
                 }.labelsHidden().pickerStyle(.segmented).frame(width:180)
                 Button("新建任务",systemImage:"plus"){create(day)}.buttonStyle(.borderedProminent)
-            }.padding(16).background(Color(nsColor:.controlBackgroundColor).opacity(0.55))
+            }.studyHeader()
             Divider()
             if mode != 2 {
                 PlanSummary(days:visible,tasks:entries,terms:store.data.school.terms,lessonsOnly:$lessonsOnly,snap:$snap)

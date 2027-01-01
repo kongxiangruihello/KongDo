@@ -34,7 +34,10 @@ struct Dashboard:View {
         case .late:return $overdue
         }
     }
-    @ViewBuilder private func card(_ block:DeskBlock,_ plan:TodayPlan)->some View {
+    private func card(_ block:DeskBlock,_ plan:TodayPlan)->some View {
+        MovableCard(block:block,order:$order){blockContent(block,plan)}
+    }
+    @ViewBuilder private func blockContent(_ block:DeskBlock,_ plan:TodayPlan)->some View {
         switch block {
         case .today:tasksPanel(plan)
         case .focus:focusPanel(plan)
@@ -53,11 +56,22 @@ struct Dashboard:View {
             VStack(spacing:18){
                 if let d=store.data.pinned {DayRibbon(entry:d,compact:false){dayManager=true}}
                 banner(plan)
-                HStack(spacing:12){
+                HStack(spacing:0){
                     summary("待办",String(plan.due.count-plan.complete),"checklist",palette.tint){list("today")}
+                    Divider().frame(height:26)
                     summary("已逾期",String(plan.overdue.count),"clock.badge.exclamationmark",.orange){list("late")}
+                    Divider().frame(height:26)
                     summary("专注",clockText(plan.focus),"timer",.indigo){store.module = .focus}
+                    Divider().frame(height:26)
                     summary("习惯达标","\(plan.habits.filter{$0.done($0.today)}.count) / \(plan.habits.count)","leaf",.green){store.module = .habits}
+                }.background(Color(nsColor:.controlBackgroundColor).opacity(0.86),in:RoundedRectangle(cornerRadius:14))
+                if today,let next=plan.due.first(where:{$0.completed==nil}){
+                    HStack(spacing:16){
+                        Label(next.isPinned(now) ? "今日置顶":"下一项",systemImage:next.isPinned(now) ? "pin.fill":"arrow.right.circle")
+                            .font(.folio(18)).foregroundStyle(palette.tint)
+                        Divider().frame(height:24)
+                        taskRow(next)
+                    }.padding(16).background(palette.tint.opacity(0.09),in:RoundedRectangle(cornerRadius:14))
                 }
                 if blocks.isEmpty {Button("恢复首页内容"){reset()}}
                 else if blocks.count==1 {card(blocks[0],plan)}
@@ -65,7 +79,7 @@ struct Dashboard:View {
                     HStack(alignment:.top,spacing:18){
                         ForEach(0..<2,id:\.self){side in
                             VStack(spacing:16){
-                                ForEach(blocks.indices.filter{$0%2==side},id:\.self){i in card(blocks[i],plan)}
+                                ForEach(blocks.indices.filter{$0%2==side}.map{blocks[$0]}){block in card(block,plan)}
                             }.frame(minWidth:0,maxWidth:.infinity)
                         }
                     }
@@ -84,7 +98,7 @@ struct Dashboard:View {
                 Text(label).foregroundStyle(.secondary)
                 Spacer()
                 Text(value).font(.system(size:19,weight:.semibold,design:.serif)).monospacedDigit()
-            }.padding(15).background(Color(nsColor:.controlBackgroundColor).opacity(0.8),in:RoundedRectangle(cornerRadius:8)).contentShape(Rectangle())
+            }.padding(15).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
     private func reset(){order="";yearVisible=true;hoursVisible=true;showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
@@ -225,5 +239,36 @@ struct Dashboard:View {
                 }
             }
         }
+    }
+}
+
+extension DeskBlock {
+    static func swapping(_ a:Self,_ b:Self,in orderText:String)->String {
+        var list=order(orderText)
+        if let i=list.firstIndex(of:a),let j=list.firstIndex(of:b){list.swapAt(i,j)}
+        return encode(list)
+    }
+}
+private struct MovableCard<Content:View>:View {
+    let block:DeskBlock
+    @Binding var order:String
+    @ViewBuilder let content:()->Content
+    @State private var hover=false
+    @State private var target=false
+    var body:some View {
+        content()
+            .overlay(alignment:.top){
+                Image(systemName:"line.3.horizontal").font(.caption).foregroundStyle(.secondary)
+                    .frame(width:46,height:16).contentShape(Rectangle()).opacity(hover ? 1:0.25)
+                    .draggable("desk:"+block.rawValue){Label(block.rawValue,systemImage:block.symbol).padding(10)}
+                    .help("拖到另一张卡片上交换位置")
+            }
+            .overlay(RoundedRectangle(cornerRadius:15).stroke(Color.accentColor.opacity(target ? 1:hover ? 0.35:0),lineWidth:target ? 2:1).allowsHitTesting(false))
+            .onHover{hover=$0}
+            .dropDestination(for:String.self){values,_ in
+                guard let raw=values.first,raw.hasPrefix("desk:"),let source=DeskBlock(rawValue:String(raw.dropFirst(5))),source != block else{return false}
+                order=DeskBlock.swapping(source,block,in:order)
+                return true
+            } isTargeted:{target=$0}
     }
 }

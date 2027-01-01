@@ -1,0 +1,67 @@
+import SwiftUI
+
+struct NavigationRail:View {
+    let current:Module
+    @Binding var compact:Bool
+    let palette:Palette
+    let reduce:Bool
+    let navigate:(Module)->Void
+    let commands:()->Void
+    @State private var hover:Module?
+    var body:some View {
+        VStack(spacing:7){
+            HStack(spacing:8){
+                Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:compact ? 34:38,height:compact ? 34:38)
+                if !compact {Text("KongDo").font(.system(size:18,weight:.semibold,design:.serif))}
+            }.frame(height:52)
+            Button(action:commands){
+                HStack(spacing:8){
+                    Image(systemName:"command")
+                    if !compact {Text("快速命令");Spacer();Text("⌘K").font(.caption).opacity(0.72)}
+                }.padding(.horizontal,10).frame(maxWidth:.infinity).frame(height:32)
+                    .background(.white.opacity(0.10),in:RoundedRectangle(cornerRadius:9))
+            }.keyboardShortcut("k",modifiers:.command).help("快速命令 · ⌘K")
+            VStack(spacing:2){
+                ForEach(Module.allCases){m in
+                    if m == .focus || m == .goals || m == .transfer {
+                        Rectangle().fill(.white.opacity(0.13)).frame(height:1).padding(.vertical,4).padding(.horizontal,8)
+                    }
+                    railItem(m)
+                }
+            }.frame(maxHeight:.infinity).padding(.vertical,3)
+            Divider().overlay(.white.opacity(0.12))
+            HStack{
+                SettingsLink{
+                    HStack{Image(systemName:"gearshape");if !compact {Text("设置")}}
+                }.help("设置")
+                if !compact {Spacer();collapse}
+            }.padding(.horizontal,8).frame(height:31)
+            if compact {collapse.frame(height:30)}
+        }.padding(.horizontal,compact ? 7:11).padding(.vertical,10).frame(width:compact ? 58:154)
+            .foregroundStyle(.white).buttonStyle(.plain)
+            .background(LinearGradient(colors:[Color(red:0.09,green:0.23,blue:0.23),Color(red:0.05,green:0.12,blue:0.16)],startPoint:.topLeading,endPoint:.bottomTrailing))
+    }
+    private var collapse:some View {
+        Button{compact.toggle()}label:{Image(systemName:compact ? "chevron.right.2":"chevron.left.2").frame(width:24,height:24)}
+            .help(compact ? "展开导航":"精简导航")
+    }
+    private func railItem(_ m:Module)->some View {
+        let active=current==m
+        return Button{navigate(m)}label:{
+            HStack(spacing:9){
+                Image(systemName:m.symbol).font(.system(size:16,weight:active ? .semibold:.regular)).frame(width:20)
+                if !compact {
+                    Text(m.rawValue).font(.system(size:14,weight:active ? .semibold:.regular)).lineLimit(1)
+                    Spacer(minLength:0)
+                    Text("⌘"+String(m.shortcut).uppercased()).font(.system(size:10)).opacity(hover==m ? 0.95:0.52)
+                }
+            }.padding(.horizontal,compact ? 0:10).frame(maxWidth:.infinity).frame(height:39)
+                .foregroundStyle(.white.opacity(active ? 1:0.84))
+                .background(active ? palette.tint:hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
+                .overlay(alignment:.leading){if active {Capsule().fill(Color(red:0.98,green:0.79,blue:0.48)).frame(width:3,height:18)}}
+                .frame(maxHeight:.infinity).contentShape(Rectangle())
+        }.help(m.rawValue+" · ⌘"+String(m.shortcut).uppercased()).accessibilityLabel(m.rawValue)
+            .onHover{hover=$0 ? m:nil}
+            .animation(reduce ? nil:.easeOut(duration:0.14),value:active)
+    }
+}

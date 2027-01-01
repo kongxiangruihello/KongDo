@@ -50,6 +50,7 @@ struct GoalEditor:View {
 }
 
 struct GoalDetail:View {
+    @State private var rename:TitleTarget?
     @ObservedObject var store:Store
     let goal:LongGoal
     @Binding var viewMode:Int
@@ -75,7 +76,9 @@ struct GoalDetail:View {
         return VStack(alignment:.leading,spacing:12){
                 HStack{
                     ProjectMark(goal:goal)
-                    Text(goal.name).font(.folio(25)).lineLimit(2)
+                    InlineTitle(store:store,target:.project(goal.id),value:goal.name,enabled:!goal.archived,editing:$rename){
+                        Text(goal.name).font(.folio(25)).lineLimit(2)
+                    }
                     Spacer()
                     Text(summary.status).font(.callout.bold()).foregroundStyle(goal.projectColor)
                         .padding(.horizontal,12).padding(.vertical,5).background(goal.projectColor.opacity(0.1),in:Capsule())
@@ -253,7 +256,9 @@ struct GoalDetail:View {
                 Button{
                     if folded.contains(p.id){folded.remove(p.id)}else{folded.insert(p.id)}
                 }label:{Image(systemName:folded.contains(p.id) ? "chevron.right":"chevron.down")}.buttonStyle(.plain)
-                Text(p.outlineName).font(.folio(18)).lineLimit(2).help(goal.phaseName(p))
+                InlineTitle(store:store,target:.phase(goal.id,p.id),value:p.title,enabled:!goal.archived,editing:$rename){
+                    Text(p.outlineName).font(.folio(18)).lineLimit(2).help(goal.phaseName(p))
+                }
                 Text("\(aggregate.filter{$0.completed != nil}.count) / \(aggregate.count)").foregroundStyle(.secondary)
                 Spacer()
                 if !goal.archived {
@@ -280,7 +285,9 @@ struct GoalDetail:View {
                     if let parent {Image(systemName:"arrow.turn.down.right").help(parent.title).padding(.leading,20)}
                     if t.milestone==true {Image(systemName:"diamond.fill").foregroundStyle(.orange)}
                     Button{store.data.setCompleted([t.id],t.completed==nil)}label:{Image(systemName:t.completed==nil ? "circle":"checkmark.circle.fill").foregroundStyle(.teal)}
-                    Button{item=t}label:{Text(t.title).strikethrough(t.completed != nil).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())}.help(t.title)
+                    InlineTitle(store:store,target:.task(t.id),value:t.title,enabled:!goal.archived,editing:$rename){
+                        Button{item=t}label:{Text(t.title).strikethrough(t.completed != nil).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())}.help(t.title)
+                    }
                     Spacer()
                     if let due=t.due {Text(due.formatted(date:.abbreviated,time:.omitted)).foregroundStyle(TaskScope.late.includes(t,Date()) ? Color.red:Color.secondary)}
                     ProjectTaskActions(store:store,row:t)

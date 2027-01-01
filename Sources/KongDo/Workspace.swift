@@ -37,39 +37,19 @@ struct Workspace:View {
     @AppStorage("compactRail") var compact=false
     @AppStorage("palette") var palette=Palette.jade
     @AppStorage("reduceMotion") var reduce=false
-    @State private var globalSearch=false
-    @State private var hover:Module?
+    @State var globalSearch=false
+    @State private var commandOpen=false
+    @State private var pendingCommand:DeskRoute?
+    @State var taskJump=0
     var body:some View {
         HStack(spacing:0){
             if !store.immersive {
-                VStack(spacing:2){
-                    Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:48,height:48)
-                    if !compact {Text("KongDo").font(.system(size:14,weight:.semibold,design:.serif)).tracking(0.6).padding(.bottom,6)}
-                    VStack(spacing:0){
-                        ForEach(Module.allCases){m in
-                            let selected=store.module==m
-                            Button{store.module=m}label:{
-                                VStack(spacing:5){
-                                    Image(systemName:m.symbol).font(.system(size:19,weight:selected ? .semibold:.regular))
-                                    if !compact {Text(m.rawValue).font(.system(size:12,weight:selected ? .semibold:.regular))}
-                                }.frame(width:compact ? 42:62,height:compact ? 42:48)
-                                .foregroundStyle(selected ? Color.white:Color.white.opacity(0.78))
-                                .background(selected ? palette.tint:hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
-                                .frame(maxHeight:.infinity)
-                                .contentShape(Rectangle())
-                            }.buttonStyle(.plain).help(m.rawValue).accessibilityLabel(m.rawValue)
-                            .animation(reduce ? nil:.easeOut(duration:0.16),value:selected)
-                            .onHover{inside in hover=inside ? m:nil}
-                        }
-                    }.frame(maxHeight:.infinity).padding(.vertical,6)
-                    Button{compact.toggle()}label:{Image(systemName:compact ? "chevron.right":"chevron.left")}.help("切换精简导航")
-                    SettingsLink{Image(systemName:"gearshape").font(.title3)}.help("设置").padding(.vertical,10)
-                }.buttonStyle(.plain).foregroundStyle(.white).padding(.vertical,9).frame(width:compact ? 58:82)
-                .background(LinearGradient(colors:[Color(red:0.07,green:0.19,blue:0.20),Color(red:0.055,green:0.115,blue:0.15)],startPoint:.top,endPoint:.bottom))
+                NavigationRail(current:store.module,compact:$compact,palette:palette,reduce:reduce,
+                               navigate:{store.module=$0},commands:{commandOpen=true})
                 Divider()
             }
             content.frame(maxWidth:.infinity,maxHeight:.infinity).background(StudyPaper())
-        }.frame(minWidth:compact ? 1070:1094,minHeight:680)
+        }.frame(minWidth:compact ? 1070:1104,minHeight:680)
         .overlay(alignment:.bottom){
             if let note=store.toast {
                 Label(note,systemImage:"checkmark.circle.fill").font(.callout.weight(.medium))
@@ -96,6 +76,9 @@ struct Workspace:View {
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for:NSWorkspace.didWakeNotification)){_ in store.refreshNotifications()}
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)){_ in store.refreshNotifications()}
         .onReceive(NotificationCenter.default.publisher(for:.NSSystemTimeZoneDidChange)){_ in store.refreshNotifications()}
+        .sheet(isPresented:$commandOpen,onDismiss:{
+            if let route=pendingCommand {pendingCommand=nil;performDeskRoute(route)}
+        }){CommandDesk(store:store){pendingCommand=$0}}
         .sheet(isPresented:$globalSearch){GlobalSearch(store:store)}
         .sheet(item:$store.incoming){batch in ImportPreview(store:store,batch:batch)}
         .onOpenURL{url in
@@ -110,7 +93,7 @@ struct Workspace:View {
     @ViewBuilder var content:some View {
         switch store.module {
         case .overview:Dashboard(store:store)
-        case .tasks:Home(store:store,filter:$store.listFilter,search:$store.listSearch,draft:$store.listDraft,selection:$store.listSelection)
+        case .tasks:Home(store:store,filter:$store.listFilter,search:$store.listSearch,draft:$store.listDraft,selection:$store.listSelection).id(taskJump)
         case .calendar:Planner(store:store)
         case .focus:FocusRoom(store:store,immersive:$store.immersive)
         case .habits:Habits(store:store)
@@ -135,6 +118,7 @@ struct TodayPlan {
         let live=data.items.filter{!$0.trashed}
         due=live.filter{$0.due.map{c.isDate($0,inSameDayAs:now)} ?? false}.sorted{a,b in
             if (a.completed==nil) != (b.completed==nil) {return a.completed==nil}
+            if a.isPinned(now) != b.isPinned(now) {return a.isPinned(now)}
             if a.priority != b.priority {return a.priority<b.priority}
             return (a.due ?? now)<(b.due ?? now)
         }
