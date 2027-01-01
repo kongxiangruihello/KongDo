@@ -128,7 +128,7 @@ struct TemplatesPage:View {
 }
 extension Dashboard {
     var academicPanel:some View {
-        let goals=store.data.objectives.filter{!$0.archived}
+        let goals=store.data.orderedProjects.filter{!$0.archived}
         let books=store.data.school.books.filter{!$0.archived}
         return VStack(alignment:.leading,spacing:12){
             HStack{

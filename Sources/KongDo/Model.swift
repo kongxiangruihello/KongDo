@@ -100,6 +100,7 @@ struct Archive: Codable, Equatable {
     var focus:FocusBook?
     var habits:[Habit]?
     var goals:[LongGoal]?
+    var projectFolders:[ProjectFolder]?
     var academy:Academy?
     var journals:[Int:DayLog]?
     var portfolio:Portfolio?
