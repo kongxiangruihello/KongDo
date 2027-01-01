@@ -2,7 +2,9 @@ import SwiftUI
 
 struct NavigationRail:View {
     let current:Module
-    @Binding var compact:Bool
+    @Binding var preference:Bool
+    let automatic:Bool
+    private var compact:Bool {preference || automatic}
     let palette:Palette
     let reduce:Bool
     let navigate:(Module)->Void
@@ -36,13 +38,20 @@ struct NavigationRail:View {
                 }.help("设置")
                 if !compact {Spacer();collapse}
             }.padding(.horizontal,8).frame(height:31)
-            if compact {collapse.frame(height:30)}
+            if automatic {
+                Menu{
+                    ForEach(Module.allCases){m in Button(m.rawValue,systemImage:m.symbol){navigate(m)}}
+                    Divider()
+                    Button("始终使用精简导航"){preference=true}
+                }label:{Image(systemName:"list.bullet").frame(width:30,height:30)}
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).help("窗口较窄，已自动精简导航。放宽窗口即可恢复。")
+            } else if compact {collapse.frame(height:30)}
         }.padding(.horizontal,compact ? 7:11).padding(.vertical,10).frame(width:compact ? 58:168)
             .foregroundStyle(.white).buttonStyle(.plain)
             .background(LinearGradient(colors:[Color(red:0.09,green:0.23,blue:0.23),Color(red:0.05,green:0.12,blue:0.16)],startPoint:.topLeading,endPoint:.bottomTrailing))
     }
     private var collapse:some View {
-        Button{compact.toggle()}label:{Image(systemName:compact ? "chevron.right.2":"chevron.left.2").frame(width:24,height:24)}
+        Button{preference.toggle()}label:{Image(systemName:compact ? "chevron.right.2":"chevron.left.2").frame(width:24,height:24)}
             .help(compact ? "展开导航":"精简导航")
     }
     private func railItem(_ m:Module)->some View {

@@ -47,14 +47,17 @@ struct Workspace:View {
     @State private var pendingCommand:DeskRoute?
     @State var taskJump=0
     var body:some View {
-        HStack(spacing:0){
+        GeometryReader{geometry in
+            let layout=DeskWidth(geometry.size.width,compact:compact,immersive:store.immersive || store.projectRoom)
+            HStack(spacing:0){
             if !store.immersive && !store.projectRoom {
-                NavigationRail(current:store.module,compact:$compact,palette:palette,reduce:reduce,
+                NavigationRail(current:store.module,preference:$compact,automatic:layout.automatic,palette:palette,reduce:reduce,
                                navigate:{store.module=$0},commands:{commandOpen=true})
                 Divider()
             }
             content.frame(maxWidth:.infinity,maxHeight:.infinity).background(StudyPaper())
-        }.frame(minWidth:compact ? 1070:1118,minHeight:680)
+            }.environment(\.narrowDesk,layout.narrow)
+        }.frame(minWidth:1024,minHeight:680)
         .overlay(alignment:.bottom){
             if let note=store.toast {
                 Label(note,systemImage:"checkmark.circle.fill").font(.callout.weight(.medium))
@@ -122,15 +125,16 @@ struct TodayPlan {
         let c=Civil.cal
         let day=c.startOfDay(for:now)
         let live=data.items.filter{!$0.trashed}
-        due=live.filter{$0.due.map{c.isDate($0,inSameDayAs:now)} ?? false}.sorted{a,b in
+        let tomorrow=Civil.plus(day,1),key=Habit.key(day)
+        due=live.filter{$0.due.map{$0>=day && $0<tomorrow} ?? false}.sorted{a,b in
             if (a.completed==nil) != (b.completed==nil) {return a.completed==nil}
-            if a.isPinned(now) != b.isPinned(now) {return a.isPinned(now)}
+            if (a.todayPin==key) != (b.todayPin==key) {return a.todayPin==key}
             if a.priority != b.priority {return a.priority<b.priority}
             return (a.due ?? now)<(b.due ?? now)
         }
         complete=due.filter{$0.completed != nil}.count
         overdue=live.filter{$0.completed==nil && ($0.due ?? now)<day}.sorted{($0.due ?? now)<($1.due ?? now)}
-        timeline=data.calendarRows.filter{$0.timed && $0.occurs(day)}.sorted{($0.blockStart ?? now)<($1.blockStart ?? now)}
+        timeline=VisibleSchedule(data,days:[day]).rows.filter(\.timed)
         let book=data.focus ?? FocusBook()
         focus=Int(book.daily()[day] ?? 0)
         habits=(data.habits ?? []).filter{!$0.archived && $0.scheduled(day)}.map{HabitStats($0,book.history,now:now)}

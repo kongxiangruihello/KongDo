@@ -2,10 +2,7 @@ import SwiftUI
 
 extension View {
     func deskCard()->some View {
-        self.padding(18).frame(maxWidth:.infinity,alignment:.leading)
-            .background(Color(nsColor:.controlBackgroundColor).opacity(0.88),in:RoundedRectangle(cornerRadius:13))
-            .overlay(RoundedRectangle(cornerRadius:13).stroke(.secondary.opacity(0.14)))
-            .shadow(color:.black.opacity(0.035),radius:5,y:2)
+        self.studyPanel()
     }
 }
 struct CompletionMap:View {
@@ -164,6 +161,25 @@ struct DeskLayoutEditor:View {
                                 weekday:4,range:1...1,pattern:.every,slots:0...1,time:today,minutes:90)
         let grid=CourseGrid(term:term,grid:WeekSchedule(term,1,rows),edit:{_ in},change:{_ in},suspend:{_ in},
                             complete:{_ in},place:{_ in},add:{_,_ in})
+        for window:CGFloat in [1024,1220,1440] {
+            let layout=DeskWidth(window,compact:false)
+            let available=window-(layout.automatic ? 59:169)-40
+            let strip=VStack(spacing:10){
+                HStack{
+                    StudyHeading("教学与成果","TEACHING & OUTPUTS")
+                    Spacer()
+                    Label("排课",systemImage:"plus").labelStyle(DeskActionLabel(short:layout.narrow))
+                }.studyHeader()
+                grid.line(480)
+                ProjectTile(row:summary,folder:"科研",compact:true,open:{_ in},pin:{})
+            }.environment(\.colorScheme,scheme).environment(\.narrowDesk,layout.narrow)
+            let probe=ImageRenderer(content:strip)
+            probe.proposedSize=ProposedViewSize(width:available,height:nil)
+            var measured=CGSize.zero
+            probe.render{size,_ in measured=size}
+            precondition(measured.width<=available+1 && measured.height>100 && measured.height<500)
+            print("Layout check \(scheme) at \(window): \(measured)")
+        }
         let view=VStack(spacing:12){
             grid.line(480)
             grid.line(535)

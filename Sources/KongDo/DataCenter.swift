@@ -21,7 +21,7 @@ struct DataCenter:View {
                     Text("附件中心").tag(3)
                     Text("云盘同步").tag(4)
                 }.pickerStyle(.segmented).labelsHidden().frame(width:590)
-            }.padding(20)
+            }.studyHeader()
             Divider()
             if page==0 {
                 Form {

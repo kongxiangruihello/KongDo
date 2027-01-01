@@ -52,7 +52,7 @@ struct FocusRoom:View {
         VStack(spacing:0){
             if compact {smallClock}
             else if page==1 {
-                HStack{Button("返回计时"){page=0};Spacer();StudyHeading("历史与统计","FOCUS")}.padding()
+                HStack{Button("返回计时"){page=0};Spacer();StudyHeading("历史与统计","FOCUS")}.studyHeader()
                 FocusReview(store:store)
             }
             else {timerPanel}
@@ -89,7 +89,7 @@ struct FocusRoom:View {
                 }
             }label:{
                 HStack(spacing:10){
-                    Text(current == .tomato ? "番茄计时":current.rawValue).font(.system(size:compact ? 18:25,weight:.semibold))
+                    Text(current == .tomato ? "番茄计时":current.rawValue).font(compact ? .headline:.folio(25))
                     Image(systemName:"chevron.down").foregroundStyle(.secondary)
                 }
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(run != nil)

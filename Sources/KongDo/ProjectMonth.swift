@@ -24,20 +24,25 @@ struct ProjectMonth {
         if let deadline=goal.deadline {
             agenda[cal.startOfDay(for:deadline),default:[]].append(Entry(id:goal.id,title:"项目截止",task:nil,symbol:"flag.fill",done:false))
         }
+        let limit=Civil.plus(monday,count)
         for t in tasks {
-            if let end=t.finalDay ?? t.plannedDay {
+            if let end=t.finalDay ?? t.plannedDay,end>=monday {
                 let start=t.milestone==true ? end:min(t.plannedDay ?? end,end)
-                for day in days where day>=start && day<=end {
+                var day=max(start,monday)
+                while day<=end && day<limit {
                     let icon=t.milestone==true ? "diamond.fill":day==end && t.due != nil ? "calendar":"minus"
                     let label=day==end && t.due != nil ? "截止":day==start ? "开始":"进行中"
                     let time=t.timed && day==end ? t.due.map{BellPeriod.clock(BellPeriod.minute($0))+" "} ?? "":""
                     agenda[day,default:[]].append(Entry(id:t.id,title:time+label+" · "+t.title,task:t,symbol:icon,done:t.completed != nil))
+                    day=cal.date(byAdding:.day,value:1,to:day) ?? limit
                 }
             }
-            for block in t.work {
-                for date in days where block.start<Civil.plus(date,1) && block.end>date {
+            for block in t.work where block.start<limit && block.end>monday {
+                var date=max(monday,cal.startOfDay(for:block.start))
+                while date<block.end && date<limit {
                     let time=BellPeriod.clock(BellPeriod.minute(block.start))+"–"+BellPeriod.clock(BellPeriod.minute(block.end))
                     agenda[date,default:[]].append(Entry(id:block.id,title:time+" · "+t.title,task:t,symbol:"clock",done:block.done))
+                    date=cal.date(byAdding:.day,value:1,to:date) ?? limit
                 }
             }
         }

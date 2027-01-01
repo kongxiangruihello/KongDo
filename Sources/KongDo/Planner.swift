@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct Planner:View {
+    @Environment(\.narrowDesk) private var narrow
     @ObservedObject var store:Store
     @State private var focus=Date()
     @AppStorage("plannerMode") private var mode=1
@@ -22,7 +23,7 @@ struct Planner:View {
         let start=first
         return (0..<(mode==0 ? 1:mode==1 ? 7:42)).map{Civil.plus(start,$0)}
     }
-    private var tasks:[Todo]{store.data.calendarRows.sorted{($0.blockStart ?? day)<($1.blockStart ?? day)}}
+    private var tasks:[Todo]{store.data.calendarRows}
     private func step(_ n:Int){
         if mode==2 {focus=c.date(byAdding:.month,value:n,to:month) ?? day}
         else {focus=Civil.plus(day,mode==0 ? n:7*n)}
@@ -84,7 +85,7 @@ struct Planner:View {
     }
     var body:some View {
         let visible=days
-        let entries=tasks.filter{(!lessonsOnly || $0.termID != nil) && (selectedList==nil || $0.list==selectedList)}
+        let entries=VisibleSchedule(store.data,days:visible,lessonsOnly:lessonsOnly,list:selectedList)
         return VStack(spacing:0){
             HStack(spacing:10){
                 Button{navigator.toggle()}label:{Image(systemName:"sidebar.left")}.help("显示或隐藏导航")
@@ -94,18 +95,18 @@ struct Planner:View {
                 Button{step(1)}label:{Image(systemName:"chevron.right")}
                 DatePicker("跳转",selection:$focus,displayedComponents:.date).labelsHidden()
                 Spacer()
-                Button("智能排程",systemImage:"wand.and.stars"){autoPlan=true}
+                Button("智能排程",systemImage:"wand.and.stars"){autoPlan=true}.labelStyle(DeskActionLabel(short:narrow)).help("智能排程")
                 Button{tray.toggle()}label:{Image(systemName:"sidebar.right")}.help("显示或隐藏排程助手")
                 Picker("视图",selection:$mode){
                     Text("日").tag(0)
                     Text("周").tag(1)
                     Text("月").tag(2)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:180)
-                Button("新建任务",systemImage:"plus"){create(day)}.buttonStyle(.borderedProminent)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:narrow ? 134:180)
+                Button("新建任务",systemImage:"plus"){create(day)}.labelStyle(DeskActionLabel(short:narrow)).buttonStyle(.borderedProminent).help("新建任务")
             }.studyHeader()
             Divider()
             if mode != 2 {
-                PlanSummary(days:visible,tasks:entries,terms:store.data.school.terms,lessonsOnly:$lessonsOnly,snap:$snap)
+                PlanSummary(days:visible,tasks:entries.rows,terms:store.data.school.terms,lessonsOnly:$lessonsOnly,snap:$snap)
             }
             HSplitView {
                 if navigator {CalendarNavigator(store:store,focus:$focus,list:$selectedList,onlyLessons:$lessonsOnly).frame(minWidth:200,idealWidth:222,maxWidth:290)}
@@ -119,7 +120,7 @@ struct Planner:View {
             }
             Divider()
             HStack {
-                Label("框选新建 · 拖动改期 · 拖底边调时长 · ⌥ 拖动复制时间块",systemImage:"cursorarrow")
+                Label(narrow ? "框选新建 · 拖动改期 · ⌥ 拖动复制":"框选新建 · 拖动改期 · 拖底边调时长 · ⌥ 拖动复制时间块",systemImage:"cursorarrow")
                 Spacer()
                 Label("时间冲突",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
                 Text("仅显示未完成任务")
@@ -171,7 +172,7 @@ struct Planner:View {
         }.padding(4).background(color(t).opacity(0.13),in:RoundedRectangle(cornerRadius:5))
             .onTapGesture{open(t)}.draggable(t.id.uuidString).help(t.title)
     }
-    private func monthGrid(_ visible:[Date],_ entries:[Todo])->some View {
+    private func monthGrid(_ visible:[Date],_ entries:VisibleSchedule)->some View {
         VStack(spacing:1){
             HStack(spacing:1){
                 ForEach(["一","二","三","四","五","六","日"],id:\.self){n in
@@ -182,7 +183,7 @@ struct Planner:View {
                 ScrollView {
                     LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:1),count:7),spacing:1){
                         ForEach(visible,id:\.self){date in
-                            monthCell(date,entries.filter{$0.occurs(date)}).frame(height:max(107,(geo.size.height-6)/6))
+                            monthCell(date,entries.byDay[date] ?? []).frame(height:max(107,(geo.size.height-6)/6))
                         }
                     }.background(Color.secondary.opacity(0.14))
                 }
@@ -208,7 +209,7 @@ struct Planner:View {
         .opacity(c.isDate(date,equalTo:month,toGranularity:.month) ? 1:0.62)
         .dropDestination(for:String.self){values,_ in drop(values,date)}
     }
-    private func timeline(_ visible:[Date],_ entries:[Todo])->some View {
+    private func timeline(_ visible:[Date],_ entries:VisibleSchedule)->some View {
         VStack(spacing:0) {
             HStack(spacing:0){
                 Text("全天").font(.caption).foregroundStyle(.secondary).frame(width:54)
@@ -217,7 +218,7 @@ struct Planner:View {
                         header(date)
                         ScrollView{
                             VStack(spacing:2){
-                                ForEach(entries.filter{!$0.timed && $0.occurs(date)}){t in chip(t)}
+                                ForEach((entries.byDay[date] ?? []).filter{!$0.timed}){t in chip(t)}
                             }
                         }.frame(height:46)
                         .background(Color.accentColor.opacity(0.035).onTapGesture(count:2){create(date)})
@@ -236,7 +237,7 @@ struct Planner:View {
                             }
                         }
                         ForEach(visible,id:\.self){date in
-                            column(date,entries.filter{$0.timed && $0.occurs(date)})
+                            column(date,(entries.byDay[date] ?? []).filter{$0.timed})
                         }
                     }
                 }.onAppear{proxy.scrollTo(7,anchor:.top)}

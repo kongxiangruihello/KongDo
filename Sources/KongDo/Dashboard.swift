@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct Dashboard:View {
+    @Environment(\.narrowDesk) private var narrow
     @ObservedObject var store:Store
     @AppStorage("palette") private var palette=Palette.jade
     @State var now=Date()
@@ -65,7 +66,7 @@ struct Dashboard:View {
                     summary("专注",clockText(plan.focus),"timer",.indigo){store.module = .focus}
                     Divider().frame(height:26)
                     summary("习惯达标","\(plan.habits.filter{$0.done($0.today)}.count) / \(plan.habits.count)","leaf",.green){store.module = .habits}
-                }.background(Color(nsColor:.controlBackgroundColor).opacity(0.86),in:RoundedRectangle(cornerRadius:14))
+                }.studySurface()
                 if today,let next=plan.due.first(where:{$0.completed==nil}){
                     HStack(spacing:16){
                         Label(next.isPinned(now) ? "今日置顶":"下一项",systemImage:next.isPinned(now) ? "pin.fill":"arrow.right.circle")
@@ -85,7 +86,7 @@ struct Dashboard:View {
                         }
                     }
                 }
-            }.padding(24).frame(maxWidth:1320).frame(maxWidth:.infinity)
+            }.padding(narrow ? 16:24).frame(maxWidth:1320).frame(maxWidth:.infinity)
         }.background(StudyPaper())
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .sheet(isPresented:$dayManager){DayManager(store:store){dayManager=false}.frame(width:380,height:480)}
@@ -138,7 +139,7 @@ struct Dashboard:View {
                     DeskEntry(store:store,text:$entryText,selected:$entryProject,phase:$entryPhase).foregroundStyle(.primary)
                 }
             }
-        }.padding(.horizontal,30).padding(.vertical,29).foregroundStyle(.white)
+        }.padding(.horizontal,narrow ? 20:30).padding(.vertical,narrow ? 19:29).foregroundStyle(.white)
         .background(MountainScroll(tint:palette.tint)).clipShape(RoundedRectangle(cornerRadius:12))
     }
     private func panel<Content:View>(_ name:String,_ icon:String,_ color:Color,_ action:@escaping ()->Void,@ViewBuilder rows:()->Content)->some View {

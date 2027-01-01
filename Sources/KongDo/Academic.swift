@@ -26,6 +26,7 @@ struct Academic:View {
 }
 
 struct SemesterPage:View {
+    @Environment(\.narrowDesk) private var narrow
     @ObservedObject var store:Store
     @State private var selected:UUID?
     @State private var newTerm=false
@@ -91,7 +92,7 @@ struct SemesterPage:View {
                 Picker("学期",selection:Binding(get:{active?.id},set:{selected=$0;week=0})){
                     if terms.isEmpty {Text("暂无学期").tag(nil as UUID?)}
                     ForEach(terms){t in Text(t.name).tag(Optional(t.id))}
-                }.frame(width:310)
+                }.frame(width:narrow ? 250:310)
                 Button("新建学期"){newTerm=true}
                 Spacer()
                 if let t=active {
@@ -104,7 +105,7 @@ struct SemesterPage:View {
             }
             if let t=active {
                 let all=store.data.items.filter{$0.termID==t.id && !$0.trashed}
-                let rows=all.filter{item in
+                let rows:[Todo]=useGrid ? []:all.filter{item in
                     let n=item.blockStart.map{t.number($0)} ?? -1
                     return week==0 || (week == -1 ? !(1...t.weeks).contains(n):week==n)
                 }.sorted{($0.blockStart ?? .distantFuture)<($1.blockStart ?? .distantFuture)}
@@ -136,7 +137,7 @@ struct SemesterPage:View {
                 }.listStyle(.inset)
                 }
             } else {ContentUnavailableView("建立学期课表",systemImage:"calendar",description:Text("先选定第一周的周一，再按起止教学周批量排课。"))}
-        }.padding(20)
+        }.padding(narrow ? 14:20)
         .onChange(of:store.searchTarget,initial:true){
             if let t=terms.first(where:{$0.id==store.searchTarget}){selected=t.id;week=0;store.searchTarget=nil}
         }
@@ -174,9 +175,9 @@ struct SemesterPage:View {
                 Button("恢复"){store.data.resumeLesson(task.id,term:term.id);week=0}
                 Button("补课"){move=task}
             } else {
-                Button(task.completed==nil ? "标记已授课":"撤销已授课"){
+                Button(task.completed==nil ? "标记已授课":"撤销已授课",systemImage:task.completed==nil ? "circle":"checkmark.circle.fill"){
                     store.data.setCompleted([task.id],task.completed==nil)
-                }
+                }.labelStyle(DeskActionLabel(short:narrow)).help(task.completed==nil ? "标记已授课":"撤销已授课")
                 if task.steps.isEmpty {
                     Button("建立备课清单"){
                         if let i=store.data.items.firstIndex(where:{$0.id==task.id}){store.data.items[i].steps=Todo.prep.map{StepItem(title:$0)}}
@@ -185,7 +186,7 @@ struct SemesterPage:View {
                 Button{place=task}label:{Image(systemName:"paintpalette").foregroundStyle(task.classColor)}.help("校区、教室与颜色")
                 Button("课程档案"){archiveLesson=task}
                 if task.completed==nil {
-                    if task.due != nil {Button("查看周历"){store.teachingTarget=task.id;store.module = .calendar}}
+                    if task.due != nil {Button("查看周历",systemImage:"calendar"){store.teachingTarget=task.id;store.module = .calendar}.labelStyle(DeskActionLabel(short:narrow)).help("查看周历")}
                     Button("调课"){move=task}
                     Button("停课"){store.data.suspendLesson(task.id)}
                 }

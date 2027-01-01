@@ -127,16 +127,23 @@ struct WeekSchedule {
         let first=Civil.plus(term.first,(week-1)*7)
         let dates=(0..<7).map{Civil.plus(first,$0)}
         days=dates
+        let limit=Civil.plus(first,7)
         let active=lessons.filter{t in
             guard !t.trashed,t.termID==term.id,let start=t.blockStart else{return false}
-            return term.number(start)==week
+            return start>=first && start<limit
         }
         let grouped=Dictionary(grouping:active,by:{Habit.key($0.blockStart!)})
         columns=dates.map{grouped[Habit.key($0)] ?? []}
         times=Set(term.bells.map(\.start)+active.compactMap{$0.blockStart.map(BellPeriod.minute)}).sorted()
         var clashes=Set<UUID>()
         for day in columns {
-            for t in day where day.contains(where:{t.overlaps($0)}) {clashes.insert(t.id)}
+            var furthest:Todo?
+            for t in day.filter(\.timed).sorted(by:{ $0.blockStart! < $1.blockStart! }) {
+                if let prior=furthest,prior.overlaps(t) {
+                    clashes.insert(prior.id);clashes.insert(t.id)
+                }
+                if (t.due ?? .distantPast)>(furthest?.due ?? .distantPast) {furthest=t}
+            }
         }
         conflicts=clashes
     }

@@ -44,6 +44,7 @@ enum ProjectTool:String,CaseIterable {
     case desk="项目总览",writing="写作进度",reading="文献阅读",templates="任务模板",review="工作回顾"
 }
 struct GoalCenter:View {
+    @Environment(\.narrowDesk) private var narrow
     @ObservedObject var store:Store
     @AppStorage("projectListMode") private var compact=false
     @State private var pattern:ProjectPattern?
@@ -67,7 +68,7 @@ struct GoalCenter:View {
             HStack(spacing:18){
                 StudyHeading("项目","PROJECTS")
                 Spacer()
-                Button("项目总览"){store.projectTool = .desk;selected=nil}
+                if store.projectTool != .desk {Button("项目总览",systemImage:"chevron.left"){store.projectTool = .desk;selected=nil}}
                 Picker("项目工具",selection:$store.projectTool){
                     ForEach(ProjectTool.allCases,id:\.self){tool in
                         Text(tool == .desk ? "项目工具":tool.rawValue).tag(tool)
@@ -109,10 +110,11 @@ struct GoalCenter:View {
                         Spacer()
                     } else {
                     Button("返回总览",systemImage:"chevron.left"){selected=nil}.keyboardShortcut("[",modifiers:.command)
-                    Text(folderName(g)).foregroundStyle(.secondary)
+                    Text(folderName(g)).lineLimit(1).foregroundStyle(.secondary).help(folderName(g))
                     Spacer()
                     Button("沉浸",systemImage:"arrow.up.left.and.arrow.down.right"){store.projectRoom=true}
                         .keyboardShortcut("i",modifiers:[.command,.shift])
+                    Menu("更多",systemImage:"ellipsis.circle"){
                     Button("复制项目",systemImage:"doc.on.doc"){
                         var value=ProjectPattern(g,store.data.items)
                         value.name+=" · 副本";savingPattern=false;pattern=value
@@ -120,6 +122,7 @@ struct GoalCenter:View {
                     Button("保存为模板",systemImage:"square.on.square"){
                         savingPattern=true;pattern=ProjectPattern(g,store.data.items)
                     }
+                    }.fixedSize().help("复制项目或保存为模板")
                     if g.archived {Text("已归档")}
                     if g.featured==true {Image(systemName:"pin.fill").foregroundStyle(.orange)}
                     }
@@ -297,7 +300,7 @@ struct GoalCenter:View {
                     }
                 }
             }.padding(16)
-        }.frame(width:190).background(.regularMaterial)
+        }.frame(width:narrow ? 166:190).background(.regularMaterial)
     }
     private func folderButton(_ name:String,_ key:String)->some View {
         Button{folder=key}label:{
@@ -321,8 +324,9 @@ struct GoalCenter:View {
             }
         }
         if sort=="手动排序" {
-            tile.draggable("kongdo-project-"+g.id.uuidString)
-                .dropDestination(for:String.self){values,_ in
+            tile
+                .draggable("kongdo-project-"+g.id.uuidString){Label(g.name,systemImage:g.projectSymbol).padding(10)}
+                .deskDrop(.accentColor){values,_ in
                     let prefix="kongdo-project-"
                     guard let key=values.first,key.hasPrefix(prefix),let id=UUID(uuidString:String(key.dropFirst(prefix.count))) else{return false}
                     return store.data.reorderProject(id,g.id,visible:ids)
@@ -359,7 +363,19 @@ struct ProjectTile:View {
                 Button(action:pin){Image(systemName:g.featured==true ? "pin.fill":"pin")
                         .foregroundStyle(g.featured==true ? Color.orange:Color.secondary).frame(width:22,height:24)}
                     .help(g.featured==true ? "取消置顶":"置顶项目")
-                if compact {shortcuts}
+                if compact {
+                    ViewThatFits(in:.horizontal){
+                        shortcuts.fixedSize()
+                        Menu{
+                            Button("导航树"){open(5)}
+                            Button("任务列表"){open(1)}
+                            Button("项目日历"){open(6)}
+                            Button("时间线"){open(2)}
+                            Button("资料库"){open(3)}
+                            Button("统计与复盘"){open(4)}
+                        }label:{Image(systemName:"ellipsis.circle")}.menuStyle(.borderlessButton).fixedSize()
+                    }
+                }
             }
             if !compact {
                 Button{open(0)}label:{
@@ -373,7 +389,7 @@ struct ProjectTile:View {
                 HStack{deadline;Spacer();shortcuts}
             }
         }.buttonStyle(.plain).padding(compact ? 10:15)
-        .background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:13))
+        .studySurface()
         .overlay(RoundedRectangle(cornerRadius:13).stroke(hovering ? g.projectColor.opacity(0.65):Color.secondary.opacity(0.12)))
         .onHover{hovering=$0}
     }

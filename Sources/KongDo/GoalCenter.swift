@@ -50,6 +50,7 @@ struct GoalEditor:View {
 }
 
 struct GoalDetail:View {
+    @Environment(\.narrowDesk) private var narrow
     @State private var scheduling:Todo?
     @State private var rename:TitleTarget?
     @ObservedObject var store:Store
@@ -71,13 +72,13 @@ struct GoalDetail:View {
     @State private var query=""
     var body:some View {
         let tasks=goal.tasks(store.data.items)
-        let totals=goal.totalsByPhase(tasks)
+        let totals=(viewMode==0 || viewMode==1) ? goal.totalsByPhase(tasks):[:]
         let summary=ProjectSummary(goal,tasks,Civil.cal.startOfDay(for:Date()))
         return VStack(alignment:.leading,spacing:12){
                 HStack{
                     ProjectMark(goal:goal)
                     InlineTitle(store:store,target:.project(goal.id),value:goal.name,enabled:!goal.archived,editing:$rename){
-                        Text(goal.name).font(.folio(25)).lineLimit(2)
+                        Text(goal.name).font(.folio(25)).lineLimit(2).help(goal.name)
                     }
                     Spacer()
                     Text(summary.status).font(.callout.bold()).foregroundStyle(goal.projectColor)
@@ -209,7 +210,7 @@ struct GoalDetail:View {
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-        }.padding(18).background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:14))
+        }.studyPanel()
     }
     private func regroup(_ id:UUID,_ parent:UUID?)->Bool {
         var db=store.data
@@ -262,7 +263,7 @@ struct GoalDetail:View {
                 ForEach(result.visible){p in
                     section(p,result.rows[p.id] ?? [],totals[p.id] ?? [],parents)
                         .padding(.leading,p.parentID==nil ? 0:24)
-                        .dropDestination(for:String.self){values,_ in
+                        .deskDrop(goal.projectColor){values,_ in
                             if let key=values.first,key.hasPrefix("project-task:"),let id=UUID(uuidString:String(key.dropFirst(13))){
                                 guard store.moveProjectTask(id,goal,p) else{return false}
                                 folded.remove(p.id)
@@ -297,10 +298,10 @@ struct GoalDetail:View {
                 Text("\(aggregate.filter{$0.completed != nil}.count) / \(aggregate.count)").foregroundStyle(.secondary)
                 Spacer()
                 if !goal.archived {
-                    if p.parentID==nil {Button("添加子阶段"){newChild=p}}
+                    if p.parentID==nil {Button("添加子阶段",systemImage:"arrow.turn.down.right"){newChild=p}.labelStyle(DeskActionLabel(short:narrow)).help("添加子阶段")}
                     Button("添加任务",systemImage:"plus"){
                         scope = .all;taskQuery="";folded.remove(p.id);writing=p.id
-                    }.buttonStyle(.borderedProminent)
+                    }.labelStyle(DeskActionLabel(short:narrow)).buttonStyle(.borderedProminent).help("添加任务")
                     Menu{
                         if p.parentID != nil {Button("升为主阶段"){_=regroup(p.id,nil)}}
                         if !goal.phases.contains(where:{$0.parentID==p.id}) {
@@ -322,6 +323,7 @@ struct GoalDetail:View {
                 PhaseEntry(store:store,phase:p,text:Binding(get:{inputs[p.id] ?? ""},set:{inputs[p.id]=$0}),close:{writing=nil})
             }
             if tasks.isEmpty && writing != p.id && scope == .all && taskQuery.isEmpty {Text(aggregate.isEmpty ? "尚未关联任务":"任务见下方子阶段").foregroundStyle(.secondary)}
+            LazyVStack(spacing:8){
             ForEach(Todo.projectRows(tasks)){t in
                 let parent=t.projectParent.flatMap{parents[$0]}.flatMap{$0.phase==p.id ? $0:nil}
                 HStack{
@@ -348,6 +350,7 @@ struct GoalDetail:View {
                 }.buttonStyle(.plain)
             }
             }
-        }.padding(16).background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:14))
+            }
+        }.studyPanel()
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct JournalDesk:View {
+    @Environment(\.narrowDesk) private var narrow
     @ObservedObject var store:Store
     @State private var date=Date()
     @State private var reports=false
@@ -15,12 +16,12 @@ struct JournalDesk:View {
                     Text("每日一页").tag(false)
                     Text("工作回顾").tag(true)
                 }.labelsHidden().pickerStyle(.segmented).frame(width:200)
-            }.padding()
+            }.studyHeader()
             Divider()
             if reports {ReportPage(store:store,anchor:date)}
             else {
                 HStack(spacing:0){
-                    library.frame(width:255).padding(14)
+                    library.frame(width:narrow ? 224:255).padding(narrow ? 10:14)
                     Divider()
                     JournalLeaf(store:store,date:date).id(Habit.key(date))
                 }

@@ -132,9 +132,15 @@ struct LessonAgenda {
     let today:[Todo]
     let next:Todo?
     init(_ data:Archive,_ now:Date){
-        let courses=data.items.filter{!$0.trashed && $0.termID != nil && $0.blockStart != nil}
-        today=courses.filter{Civil.cal.isDate($0.blockStart!,inSameDayAs:now)}.sorted{$0.blockStart!<$1.blockStart!}
-        next=courses.filter{$0.completed==nil && $0.blockStart!>now}.min{$0.blockStart!<$1.blockStart!}
+        let day=Civil.cal.startOfDay(for:now),limit=Civil.plus(day,1)
+        var upcoming:Todo?,earliest=Date.distantFuture,rows=[Todo]()
+        for t in data.items where !t.trashed && t.termID != nil {
+            guard let date=t.blockStart,date>=day else{continue}
+            if date<limit {rows.append(t)}
+            if date>now && date<earliest && t.completed==nil {upcoming=t;earliest=date}
+        }
+        today=rows.sorted{$0.blockStart!<$1.blockStart!}
+        next=upcoming
     }
     static func countdown(_ t:Todo,_ now:Date)->String {
         guard let a=t.blockStart else{return ""}

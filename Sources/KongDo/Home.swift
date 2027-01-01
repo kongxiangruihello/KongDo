@@ -54,7 +54,7 @@ struct Home:View {
     }
     var body:some View {
         HSplitView {
-            sidebar.frame(minWidth:185,idealWidth:215,maxWidth:340).padding(.top,12).background(.regularMaterial)
+            sidebar.frame(minWidth:195,idealWidth:215,maxWidth:340).background(.regularMaterial)
             center.frame(minWidth:310,idealWidth:460,maxWidth:.infinity)
             Group {
                 if let id = selection,let item = store.data.items.first(where:{$0.id == id}) {
@@ -131,7 +131,6 @@ struct Home:View {
     var sidebar:some View {
         VStack(spacing:6) {
             HStack {
-                Image(systemName:"checklist").foregroundStyle(.teal)
                 StudyHeading("任务清单","TASKS")
                 Spacer()
                 Menu {
@@ -206,7 +205,7 @@ struct Home:View {
                 Text(now.formatted(.dateTime.year().month().day().weekday()))
                     .font(.callout).foregroundStyle(.secondary)
                 HStack(alignment:.firstTextBaseline){
-                    Text(title).font(.folio(29)).lineLimit(1)
+                    Text(title).font(.folio(27)).lineLimit(1).help(title)
                     Text("\(visible.count)").font(.title3).foregroundStyle(.secondary)
                     Spacer()
                     Button{sort.toggle()}label:{Image(systemName:sort ? "flag.fill":"arrow.up.arrow.down")}.help(sort ? "按优先级排序，点击恢复拖动排序":"点击按优先级排序")

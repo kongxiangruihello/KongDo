@@ -16,13 +16,13 @@ struct Habits:View {
                     StudyHeading("习惯","RITUALS")
                     Spacer()
                     Button{edit=Habit()}label:{Image(systemName:"plus.circle.fill").font(.title2)}.buttonStyle(.plain).help("新建习惯")
-                }.padding(.horizontal,14)
+                }.studyHeader()
                 Picker("状态",selection:$archived){
                     Text("进行中").tag(false)
                     Text("已归档").tag(true)
                 }.labelsHidden().pickerStyle(.segmented).padding(.horizontal,12)
                 ScrollView{
-                    VStack(spacing:7){
+                    LazyVStack(spacing:7){
                         ForEach(list){h in
                             Button{selection=h.id}label:{
                                 HStack{
@@ -39,7 +39,7 @@ struct Habits:View {
                     }.padding(.horizontal,9)
                 }
                 if !notices.message.isEmpty {Text(notices.message).foregroundStyle(.orange).padding()}
-            }.frame(width:218).padding(.vertical,18).background(.regularMaterial)
+            }.frame(width:218).padding(.bottom,14).background(.regularMaterial)
             Divider()
             if let h=list.first(where:{$0.id==selection}) ?? list.first {
                 HabitPage(store:store,stats:HabitStats(h,store.book.history,now:now),edit:{edit=h}).id(h.id)
@@ -53,7 +53,7 @@ struct Habits:View {
                     }
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }
-        }.frame(minWidth:1010,minHeight:680)
+        }.frame(minWidth:940,minHeight:680)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){v in if !Civil.cal.isDate(v,inSameDayAs:now){now=v}}
         .onChange(of:store.searchTarget,initial:true){

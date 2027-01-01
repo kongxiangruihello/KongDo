@@ -71,9 +71,10 @@ struct StudyHeading:View {
             RoundedRectangle(cornerRadius:1).fill(Color(red:0.72,green:0.26,blue:0.18)).frame(width:3,height:31)
             VStack(alignment:.leading,spacing:1){
                 Text(subtitle).font(.system(size:9,weight:.medium,design:.serif)).tracking(2).foregroundStyle(.secondary)
-                Text(title).font(.folio(23)).lineLimit(1)
+                Text(title).font(.folio(23)).lineLimit(1).minimumScaleFactor(0.83)
             }
-        }.fixedSize()
+        }.fixedSize(horizontal:false,vertical:true).layoutPriority(1)
+            .accessibilityElement(children:.ignore).accessibilityLabel(title).help(title)
     }
 }
 
@@ -145,7 +146,59 @@ struct TaskMasthead:View {
 
 extension View {
     func studyHeader()->some View {
-        self.padding(.horizontal,16).padding(.vertical,14)
-            .background(LinearGradient(colors:[Color.accentColor.opacity(0.09),Color(nsColor:.controlBackgroundColor).opacity(0.42)],startPoint:.leading,endPoint:.trailing))
+        self.padding(.horizontal,18).padding(.vertical,13)
+            .background(LinearGradient(colors:[Color.accentColor.opacity(0.075),Color(nsColor:.controlBackgroundColor).opacity(0.34)],startPoint:.leading,endPoint:.trailing))
+    }
+}
+
+struct DeskWidth:Equatable {
+    let automatic:Bool
+    let narrow:Bool
+    init(_ width:CGFloat,compact:Bool,immersive:Bool=false){
+        automatic=width<1180 && !compact && !immersive
+        let rail:CGFloat=immersive ? 0:(automatic || compact ? 59:169)
+        narrow=width-rail<1030
+    }
+}
+private struct NarrowDeskKey:EnvironmentKey {static let defaultValue=false}
+extension EnvironmentValues {
+    var narrowDesk:Bool {
+        get{self[NarrowDeskKey.self]}
+        set{self[NarrowDeskKey.self]=newValue}
+    }
+}
+extension View {
+    func studySurface()->some View {
+        self.background(Color(nsColor:.controlBackgroundColor).opacity(0.86),in:RoundedRectangle(cornerRadius:14,style:.continuous))
+            .overlay(RoundedRectangle(cornerRadius:14,style:.continuous).stroke(.secondary.opacity(0.13)).allowsHitTesting(false))
+    }
+    func studyPanel()->some View {
+        self.padding(16).frame(maxWidth:.infinity,alignment:.leading).studySurface()
+    }
+}
+struct DeskActionLabel:LabelStyle {
+    let short:Bool
+    func makeBody(configuration:Configuration)->some View {
+        if short {configuration.icon.frame(width:20,height:18)}
+        else {HStack(spacing:6){configuration.icon;configuration.title}}
+    }
+}
+
+private struct DeskDrop:ViewModifier {
+    let tint:Color
+    let receive:([String],CGPoint)->Bool
+    @State private var targeted=false
+    func body(content:Content)->some View {
+        content.overlay{
+            if targeted {
+                RoundedRectangle(cornerRadius:14,style:.continuous)
+                    .stroke(tint,lineWidth:2).allowsHitTesting(false)
+            }
+        }.dropDestination(for:String.self,action:receive,isTargeted:{targeted=$0})
+    }
+}
+extension View {
+    func deskDrop(_ tint:Color,_ receive:@escaping ([String],CGPoint)->Bool)->some View{
+        modifier(DeskDrop(tint:tint,receive:receive))
     }
 }
