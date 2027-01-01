@@ -61,6 +61,7 @@ import SwiftUI
         try exchangeChecks()
         try stabilityTests()
         weekPlanChecks()
+        calendarLookChecks()
         try captureChecks()
         dayPlanningChecks()
         try todayDeskChecks()

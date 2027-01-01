@@ -183,6 +183,13 @@ struct DeskLayoutEditor:View {
         let view=VStack(spacing:12){
             grid.line(480)
             grid.line(535)
+            if let lesson=rows.first,let start=lesson.blockStart {
+                HStack(spacing:8){
+                    ForEach([48,60,84,108],id:\.self){h in
+                        TimeTile(item:lesson,date:Civil.cal.startOfDay(for:start),scale:CalendarScale(h,15),details:true,tint:lesson.classColor,conflict:h==60,canResize:true,length:70,width:CGFloat(h+45),open:{},quick:{},resize:{_ in})
+                    }
+                }
+            }
             ProjectTile(row:summary,folder:"科研",compact:true,open:{_ in},pin:{}).frame(width:745)
             ProjectTile(row:summary,folder:"科研",compact:false,open:{_ in},pin:{}).frame(width:330)
             DeskMasthead(date:today,season:"春季学期",completed:3,total:7,tint:Palette.jade.tint)

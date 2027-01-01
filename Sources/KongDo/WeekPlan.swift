@@ -6,6 +6,7 @@ struct DaySlot:Identifiable {
     let lane:Int
     var count=1
     var conflict=false
+    var span=1
 
     static func layout(_ items:[Todo],day:Date)->[DaySlot] {
         let ordered=items.filter{$0.timed && $0.occurs(day)}.sorted {
@@ -18,6 +19,20 @@ struct DaySlot:Identifiable {
             for i in first..<output.count {
                 output[i].count=ends.count
                 output[i].conflict=ends.count>1
+            }
+            // Expand into consecutive free lanes without covering a later event.
+            if ends.count>1 && ends.count<=32 {
+                let lanes=Dictionary(grouping:first..<output.count,by:{output[$0].lane})
+                var cursor=Array(repeating:0,count:ends.count)
+                for i in first..<output.count {
+                    let start=output[i].task.blockStart!,end=output[i].task.due!
+                    for j in (output[i].lane+1)..<ends.count {
+                        guard let indices=lanes[j] else{break}
+                        while cursor[j]<indices.count && output[indices[cursor[j]]].task.due!<=start {cursor[j]+=1}
+                        if cursor[j]<indices.count && output[indices[cursor[j]]].task.blockStart!<end {break}
+                        output[i].span+=1
+                    }
+                }
             }
             first=output.count
             ends.removeAll(keepingCapacity:true)
@@ -88,13 +103,14 @@ struct PlanSummary:View {
 }
 
 struct NowRule:View {
+    let scale:CalendarScale
     let date:Date
     var body:some View {
         TimelineView(.everyMinute){context in
             if Civil.cal.isDate(date,inSameDayAs:context.date) {
                 Rectangle().fill(Color.red).frame(height:1.5)
                     .overlay(alignment:.leading){Circle().fill(.red).frame(width:7,height:7)}
-                    .offset(y:CGFloat(context.date.timeIntervalSince(date)/60))
+                    .offset(y:CGFloat(context.date.timeIntervalSince(date)/60)*scale.unit)
             }
         }.allowsHitTesting(false)
     }

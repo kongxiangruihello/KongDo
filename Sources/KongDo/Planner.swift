@@ -16,6 +16,15 @@ struct Planner:View {
     @State private var manager:TrayEntry?
     @State private var autoPlan=false
     @AppStorage("planSnap") private var snap=15
+    @AppStorage("calendarHeight") private var rowHeight=60
+    @AppStorage("calendarFrom") private var firstHour=7
+    @AppStorage("calendarDetails") private var details=true
+    @AppStorage("calendarHalf") private var half=true
+    @AppStorage("calendarWeekend") private var weekend=true
+    @AppStorage("calendarLunar") private var lunar=true
+    @AppStorage("calendarKinds") private var kinds=true
+    @State private var look=false
+    private var scale:CalendarScale {CalendarScale(rowHeight,snap)}
     private var c:Calendar {Civil.cal}
     private var day:Date {c.startOfDay(for:focus)}
     private var month:Date {c.dateInterval(of:.month,for:day)!.start}
@@ -36,6 +45,14 @@ struct Planner:View {
     }
     private func index(_ t:Todo)->Int? {store.data.items.firstIndex{$0.id==t.id}}
     private func color(_ t:Todo)->Color{
+        if kinds {
+            switch t.calendarKind {
+            case .lesson:return t.classColor
+            case .meeting:return .indigo
+            case .block:return .orange
+            case .task:return .accentColor
+            }
+        }
         if t.termID != nil {return WorkArea.teaching.tone}
         if let name=t.workArea,let area=WorkArea(rawValue:name){return area.tone}
         if t.pages != nil {return WorkArea.reading.tone}
@@ -77,13 +94,13 @@ struct Planner:View {
         archive.items[i]=t.movedTo(date,offset:offset)
         archive.items[i].alignPlan(from:t)
         let moved=archive.items[i]
-        let conflict=archive.calendarRows.contains{!$0.trashed && $0.completed==nil && moved.overlaps($0)}
+        let conflict=archive.calendarClash(moved)
         guard store.commit(archive) else{return false}
         store.feedback((conflict ? "已改期，有时间冲突":"已改期")+"  ·  ⌥⌘Z 撤销")
         return true
     }
     private func saveBlock(_ next:Archive,_ row:Todo)->Bool {
-        let clash=next.calendarRows.contains{row.overlaps($0)}
+        let clash=next.calendarClash(row)
         guard store.commit(next) else{return false}
         store.feedback(clash ? "时间块与已有安排重叠":"已更新时间块 · ⌥⌘Z 撤销")
         return true
@@ -129,6 +146,9 @@ struct Planner:View {
                 Spacer()
                 Label("时间冲突",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
                 Text("仅显示未完成任务")
+                Divider().frame(height:14)
+                Button("显示设置",systemImage:"slider.horizontal.3"){look=true}
+                    .buttonStyle(.borderless).popover(isPresented:$look){CalendarLook()}
             }.font(.caption).foregroundStyle(.secondary).padding(10)
         }.frame(minWidth:900,minHeight:610)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
@@ -164,19 +184,26 @@ struct Planner:View {
         let today=c.isDateInToday(date)
         let recess=store.data.school.vacation(date)
         return VStack(spacing:3){
-            Text(date.formatted(.dateTime.weekday().day().month(.twoDigits))).font(.folio(15))
-                .foregroundStyle(today ? Color.accentColor:Color.primary)
-            Text((recess.map{$0.season.rawValue+" · "} ?? "")+Civil.label(date)).font(.caption).foregroundStyle(recess?.season.color ?? .secondary).lineLimit(1).minimumScaleFactor(0.7)
-        }.frame(maxWidth:.infinity).padding(.vertical,6).contentShape(Rectangle())
+            HStack(spacing:3){
+                Text(date.formatted(.dateTime.weekday())).font(.caption)
+                Text(String(c.component(.day,from:date))).font(.system(size:14,weight:.semibold,design:.rounded))
+                    .foregroundStyle(today ? Color.white:Color.primary)
+                    .frame(width:24,height:24).background(today ? Color.accentColor:Color.clear,in:Circle())
+            }.lineLimit(1).minimumScaleFactor(0.7)
+            if lunar || recess != nil {
+                Text([recess?.season.rawValue,lunar ? Civil.label(date):nil].compactMap{$0}.joined(separator:" · "))
+                    .font(.caption).foregroundStyle(recess?.season.color ?? .secondary).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }.frame(maxWidth:.infinity).padding(.vertical,4).contentShape(Rectangle())
             .onTapGesture{focus=date;mode=0}
     }
-    private func chip(_ t:Todo)->some View {
+    private func chip(_ t:Todo,_ date:Date)->some View {
         HStack(spacing:4){
-            Circle().fill(color(t)).frame(width:6,height:6)
-            Text(t.title).font(.caption).lineLimit(1)
+            Image(systemName:t.calendarKind.icon).font(.caption2).foregroundStyle(color(t))
+            Text((t.timed && (t.blockStart ?? date)<date ? "↳ ":"")+t.calendarTitle+(t.timed && (t.due ?? date)>Civil.plus(date,1) ? " →":"")).font(.caption).lineLimit(1)
             Spacer(minLength:0)
         }.padding(4).background(color(t).opacity(0.13),in:RoundedRectangle(cornerRadius:5))
-            .gesture(TapGesture(count:2).onEnded{_ in quick(t)}.exclusively(before:TapGesture().onEnded{_ in open(t)})).draggable(t.id.uuidString).help(t.title+" · 双击编辑")
+            .gesture(TapGesture(count:2).onEnded{_ in quick(t)}.exclusively(before:TapGesture().onEnded{_ in open(t)})).draggable(t.id.uuidString).help(t.cardHelp(date)+" · 双击编辑")
     }
     private func monthGrid(_ visible:[Date],_ entries:VisibleSchedule)->some View {
         VStack(spacing:1){
@@ -204,13 +231,13 @@ struct Planner:View {
                     .foregroundStyle(c.isDateInToday(date) ? Color.white:Color.primary)
                     .frame(width:23,height:23).background(c.isDateInToday(date) ? Color.accentColor:.clear,in:Circle())
                 if let recess {Text(recess.season.rawValue).font(.caption.bold()).foregroundStyle(recess.season.color)}
-                Text(Civil.label(date)).lineLimit(1).minimumScaleFactor(0.65).font(.caption2).foregroundStyle(.secondary)
+                if lunar {Text(Civil.label(date)).lineLimit(1).minimumScaleFactor(0.65).font(.caption2).foregroundStyle(.secondary)}
             }.onTapGesture{focus=date;mode=0}
-            ForEach(Array(list.prefix(2))){t in chip(t)}
+            ForEach(Array(list.prefix(2))){t in chip(t,date)}
             if list.count>2 {Button("另有 \(list.count-2) 项"){focus=date;mode=0}.buttonStyle(.plain).font(.caption).foregroundStyle(Color.accentColor)}
             Spacer(minLength:0)
         }.padding(5).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
-        .background(Color(nsColor:.controlBackgroundColor).overlay((recess?.season.color ?? .clear).opacity(0.10)).onTapGesture(count:2){create(date)})
+        .background(Color(nsColor:.controlBackgroundColor).overlay(weekend && c.isDateInWeekend(date) ? Color.secondary.opacity(0.08):Color.clear).overlay((recess?.season.color ?? .clear).opacity(0.10)).onTapGesture(count:2){create(date)})
         .overlay(RoundedRectangle(cornerRadius:5).stroke(c.isDateInToday(date) ? Color.accentColor:Color.clear,lineWidth:1.5).allowsHitTesting(false))
         .opacity(c.isDate(date,equalTo:month,toGranularity:.month) ? 1:0.62)
         .dropDestination(for:String.self){values,_ in drop(values,date)}
@@ -222,13 +249,15 @@ struct Planner:View {
                 ForEach(visible,id:\.self){date in
                     VStack(spacing:0){
                         header(date)
+                        CalendarDayMenu(date:date,rows:entries.byDay[date] ?? [],open:open)
                         ScrollView{
                             VStack(spacing:2){
-                                ForEach((entries.byDay[date] ?? []).filter{!$0.timed}){t in chip(t)}
+                                ForEach((entries.byDay[date] ?? []).filter{!$0.timed}){t in chip(t,date)}
                             }
                         }.frame(height:46)
                         .background(Color.accentColor.opacity(0.035).onTapGesture(count:2){create(date)})
                     }.padding(.horizontal,2).frame(maxWidth:.infinity)
+                    .background(c.isDateInToday(date) ? Color.accentColor.opacity(0.09):weekend && c.isDateInWeekend(date) ? Color.secondary.opacity(0.07):Color.clear)
                     .dropDestination(for:String.self){values,_ in drop(values,date)}
                 }
             }
@@ -239,33 +268,35 @@ struct Planner:View {
                         VStack(spacing:0){
                             ForEach(0..<24,id:\.self){h in
                                 Text(String(format:"%02d:00",h)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                    .frame(width:54,height:60,alignment:.top).id(h)
+                                    .frame(width:54,height:CGFloat(scale.hour),alignment:.top).id(h)
                             }
                         }
                         ForEach(visible,id:\.self){date in
                             column(date,(entries.byDay[date] ?? []).filter{$0.timed})
                         }
                     }
-                }.onAppear{proxy.scrollTo(7,anchor:.top)}
+                }.onAppear{proxy.scrollTo(firstHour,anchor:.top)}
+                .onChange(of:firstHour){proxy.scrollTo(firstHour,anchor:.top)}
             }
         }
     }
     private func column(_ date:Date,_ list:[Todo])->some View {
         let end=Civil.plus(date,1)
-        let height=CGFloat(end.timeIntervalSince(date)/60)
+        let limit=Int(end.timeIntervalSince(date)/60)
+        let grid=scale
+        let height=CGFloat(limit)*grid.unit
         let slots=DaySlot.layout(list,day:date)
         return GeometryReader{geo in
             ZStack(alignment:.topLeading){
-                RangeCanvas(date:date,snap:snap,height:height){offset,n in create(date,offset,n)}
-                ForEach(0..<Int(height/60),id:\.self){h in
-                    Divider().offset(y:CGFloat(h*60)).allowsHitTesting(false)
-                }
+                RangeCanvas(date:date,scale:grid,limit:limit){offset,n in create(date,offset,n)}
+                    .background(weekend && c.isDateInWeekend(date) ? Color.secondary.opacity(0.055):Color.clear)
+                CalendarLines(hour:grid.hour,half:half).allowsHitTesting(false)
                 ForEach(slots){slot in
                     block(slot,date,end,geo.size.width)
                 }
-                if c.isDateInToday(date){NowRule(date:date)}
+                if c.isDateInToday(date){NowRule(scale:grid,date:date)}
             }.contentShape(Rectangle())
-            .dropDestination(for:String.self){values,p in drop(values,date,Int(p.y/CGFloat(max(1,snap)))*max(1,snap))}
+            .dropDestination(for:String.self){values,p in drop(values,date,grid.minute(p.y,limit:limit))}
         }.frame(height:height).overlay(alignment:.leading){Divider()}
     }
     private func block(_ slot:DaySlot,_ date:Date,_ end:Date,_ width:CGFloat)->some View {
@@ -276,22 +307,30 @@ struct Planner:View {
         let length=CGFloat(min(finish,end).timeIntervalSince(max(start,date))/60)
         let w=width/CGFloat(slot.count)
         let lane=slot.lane
-        return TimeTile(item:t,date:date,snap:max(1,snap),tint:color(t),conflict:slot.conflict,canResize:finish<=end,length:length,width:w,open:{open(t)},quick:{quick(t)},resize:{n in
+        return TimeTile(item:t,date:date,scale:scale,details:details,tint:color(t),conflict:slot.conflict,canResize:finish<=end,length:length,width:w*CGFloat(slot.span),open:{open(t)},quick:{quick(t)},resize:{n in
             if let (i,j)=store.data.blockIndex(t.id){
                 var data=store.data
                 if data.moveBlock(t.id,to:start,minutes:n){_=saveBlock(data,data.items[i].work[j].display(data.items[i]))}
                 else {store.feedback("请先解锁或重开时间块")}
                 return
             }
-            if let i=index(t){store.data.items[i].schedule(start,minutes:n)}
-        }).offset(x:w*CGFloat(lane),y:top)
+            if let i=index(t){
+                var data=store.data
+                guard data.items[i]==t else{store.feedback("日程已变化，请重试");return}
+                data.items[i].schedule(start,minutes:n)
+                data.items[i].alignPlan(from:t)
+                let clash=data.calendarClash(data.items[i])
+                if store.commit(data){store.feedback(clash ? "时长已修改，有时间冲突":"已调整为 "+String(n)+" 分钟 · ⌥⌘Z 撤销")}
+            }
+        }).offset(x:w*CGFloat(lane),y:top*scale.unit)
     }
 }
 
 struct TimeTile:View {
     let item:Todo
     let date:Date
-    let snap:Int
+    let scale:CalendarScale
+    let details:Bool
     let tint:Color
     let conflict:Bool
     let canResize:Bool
@@ -300,33 +339,56 @@ struct TimeTile:View {
     let open:()->Void
     let quick:()->Void
     let resize:(Int)->Void
-    @GestureState var delta:CGFloat=0
+    @GestureState private var adjustment:Int?=nil
+    @State private var hovering=false
+    private var minutes:Int {min(item.calendarKind == .block ? 1440:525600,max(1,item.minutes+(adjustment ?? 0)))}
     var body:some View {
-        let h=max(5,length+delta)
-        let range=item.calendarRange(on:date)
+        let h=max(4,(length+CGFloat(minutes-item.minutes))*scale.unit-1)
+        let w=max(1,width-2)
         let prefix=(item.blockStart ?? date)<date ? "↳ " : ""
         let suffix=(item.due ?? date)>Civil.plus(date,1) ? " →" : ""
-        return VStack(alignment:.leading,spacing:0){
-            HStack(spacing:2){
-                if conflict {Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)}
-                if item.termID != nil {Image(systemName:"graduationcap.fill")}
-                Text(prefix+item.title+suffix).fontWeight(.semibold).lineLimit(1)
+        let title=prefix+item.calendarTitle+suffix
+        return VStack(alignment:.leading,spacing:2){
+            if h>=13 {
+                HStack(spacing:3){
+                    if w>72 {Image(systemName:item.calendarKind.icon).foregroundStyle(tint)}
+                    Text(title).fontWeight(.semibold).lineLimit(1)
+                    if conflict && w>86 {Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)}
+                }
+                if adjustment != nil && h>32 {
+                    Text("\(minutes) 分").monospacedDigit().font(.caption)
+                } else if details && h>37 {
+                    Text(item.segment(date)).font(.caption2.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.76)
+                    if h>54 && item.termID != nil {
+                        Text(item.classPlace).lineLimit(1)
+                        if h>73 && !item.subject.isEmpty {Text(item.subject).lineLimit(2)}
+                    }
+                }
             }
-            if h>56,item.termID != nil,!item.notes.isEmpty {Text(item.notes).lineLimit(1)}
-            if h>38 {Text(range).lineLimit(1).font(.caption2)}
-        }.font(.caption).padding(.horizontal,4).frame(width:max(8,width-3),height:h,alignment:.topLeading)
-        .clipped().background(tint.opacity(0.23),in:RoundedRectangle(cornerRadius:5))
-        .overlay(alignment:.leading){Rectangle().fill(tint).frame(width:3)}
-        .contentShape(Rectangle()).gesture(TapGesture(count:2).onEnded{_ in quick()}.exclusively(before:TapGesture().onEnded{_ in open()})).draggable(item.id.uuidString)
+        }.font(.caption).padding(.leading,6).padding(.trailing,2).padding(.top,h>22 ? 3:0)
+        .frame(width:w,height:h,alignment:.topLeading).clipped()
+        .background(tint.opacity(hovering ? 0.26:0.15),in:RoundedRectangle(cornerRadius:6))
+        .overlay(alignment:.leading){Capsule().fill(tint).frame(width:min(w,3))}
+        .overlay(RoundedRectangle(cornerRadius:6).stroke(conflict ? Color.orange.opacity(0.9):tint.opacity(hovering ? 0.75:0.16)))
+        .contentShape(Rectangle()).gesture(TapGesture(count:2).onEnded{_ in quick()}.exclusively(before:TapGesture().onEnded{_ in open()}))
+        .draggable(item.id.uuidString){
+            Label(item.calendarTitle,systemImage:item.calendarKind.icon).lineLimit(1).padding(8).background(.regularMaterial,in:RoundedRectangle(cornerRadius:7))
+        }
         .overlay(alignment:.bottom){
-            if canResize && length>=14 {
-                Capsule().fill(tint).frame(width:min(28,width/2),height:3).frame(height:8)
+            if canResize && length*scale.unit>=13 && width>=16 {
+                Capsule().fill(tint.opacity(hovering || adjustment != nil ? 1:0.45))
+                    .frame(width:min(32,width*0.65),height:3).frame(height:8)
                     .contentShape(Rectangle())
-                    .gesture(DragGesture(minimumDistance:2,coordinateSpace:.global)
-                        .updating($delta){v,d,_ in d=(v.translation.height/CGFloat(snap)).rounded()*CGFloat(snap)}
-                        .onEnded{v in resize(max(1,item.minutes+Int((v.translation.height/CGFloat(snap)).rounded())*snap))})
+                    .highPriorityGesture(DragGesture(minimumDistance:2,coordinateSpace:.global)
+                        .updating($adjustment){v,d,_ in d=scale.change(v.translation.height)}
+                        .onEnded{v in
+                            let n=min(item.calendarKind == .block ? 1440:525600,max(1,item.minutes+scale.change(v.translation.height)))
+                            if n != item.minutes {resize(n)}
+                        })
             }
-        }.help(item.title+" · "+item.notes+" · "+range+(conflict ? " · 时间冲突":""))
+        }.onHover{hovering=$0}
+        .help(item.cardHelp(date)+(conflict ? "\n时间冲突":""))
+        .accessibilityLabel(item.cardHelp(date))
     }
 }
 

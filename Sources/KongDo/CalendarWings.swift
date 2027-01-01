@@ -5,6 +5,7 @@ struct CalendarNavigator:View {
     @Binding var focus:Date
     @Binding var list:UUID?
     @Binding var onlyLessons:Bool
+    @AppStorage("calendarKinds") private var kinds=true
     var body:some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16){
@@ -23,9 +24,13 @@ struct CalendarNavigator:View {
                     ForEach(store.data.groups.filter{!$0.isFolder}){g in Text(g.name).tag(Optional(g.id))}
                 }.labelsHidden()
                 Divider()
-                ForEach(WorkArea.allCases){area in
+                if kinds {
+                    ForEach(CalendarKind.allCases,id:\.rawValue){kind in
+                        Label(kind.rawValue,systemImage:kind.icon).foregroundStyle(kind == .meeting ? Color.indigo:kind == .block ? Color.orange:Color.accentColor)
+                    }
+                } else {ForEach(WorkArea.allCases){area in
                     HStack{Circle().fill(area.tone).frame(width:9,height:9);Text(area.rawValue)}
-                }
+                }}
             }.padding(12)
         }.background(.regularMaterial)
     }
@@ -78,25 +83,22 @@ struct CalendarInbox:View {
 }
 struct RangeCanvas:View {
     let date:Date
-    let snap:Int
-    let height:CGFloat
+    let scale:CalendarScale
+    let limit:Int
     let create:(Int,Int)->Void
     @GestureState private var range:ClosedRange<Int>?
     func bounds(_ v:DragGesture.Value)->ClosedRange<Int>{
-        let step=max(1,snap)
-        let low=max(0,min(Int(height)-step,Int(min(v.startLocation.y,v.location.y))/step*step))
-        let high=min(Int(height),max(low+step,Int(ceil(max(v.startLocation.y,v.location.y)/CGFloat(step)))*step))
-        return low...high
+        scale.selection(v.startLocation.y,v.location.y,limit:limit)
     }
     var body:some View {
         Rectangle().fill(Civil.cal.isDateInToday(date) ? Color.accentColor.opacity(0.05):Color.primary.opacity(0.001))
             .overlay(alignment:.top){
                 if let r=range {
-                    RoundedRectangle(cornerRadius:6).fill(Color.accentColor.opacity(0.25)).frame(height:CGFloat(r.upperBound-r.lowerBound))
-                        .overlay(Text("\(r.upperBound-r.lowerBound) 分").font(.caption)).offset(y:CGFloat(r.lowerBound)).allowsHitTesting(false)
+                    RoundedRectangle(cornerRadius:6).fill(Color.accentColor.opacity(0.25)).frame(height:CGFloat(r.upperBound-r.lowerBound)*scale.unit)
+                        .overlay(Text("\(r.upperBound-r.lowerBound) 分").font(.caption)).offset(y:CGFloat(r.lowerBound)*scale.unit).allowsHitTesting(false)
                 }
             }.contentShape(Rectangle())
-            .onTapGesture(count:2,coordinateSpace:.local){p in create(Int(p.y/CGFloat(max(1,snap)))*max(1,snap),60)}
+            .onTapGesture(count:2,coordinateSpace:.local){p in create(scale.minute(p.y,limit:limit),60)}
             .gesture(DragGesture(minimumDistance:6).updating($range){v,r,_ in r=bounds(v)}.onEnded{v in
                 let r=bounds(v);create(r.lowerBound,r.upperBound-r.lowerBound)
             })
