@@ -116,6 +116,7 @@ struct Archive: Codable, Equatable {
     var anniversaries:[Anniversary]?
     var pinnedDay:UUID?
     var markdownNotes:[MarkdownNote]?
+    var noteDirectories:[String]?
     func validated() throws -> Self {
         let folders = Set(groups.filter(\.isFolder).map(\.id))
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))

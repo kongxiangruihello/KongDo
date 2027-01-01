@@ -84,7 +84,7 @@ struct MarkdownPreview:View {
     let visit:(UUID)->Void
     private func inline(_ text:String)->Text {
         let options=AttributedString.MarkdownParsingOptions(interpretedSyntax:.inlineOnlyPreservingWhitespace)
-        let linked=text.replacingOccurrences(of:"\\[\\[([A-Fa-f0-9-]{36})\\|([^\\]]+)\\]\\]",with:"[$2](kongnote://$1)",options:.regularExpression)
+        let linked=NoteWriting.plain(text.replacingOccurrences(of:"\\[\\[([A-Fa-f0-9-]{36})\\|([^\\]]+)\\]\\]",with:"[$2](kongnote://$1)",options:.regularExpression))
         return Text((try? AttributedString(markdown:linked,options:options)) ?? AttributedString(text))
     }
     @ViewBuilder private func render(_ block:MarkdownBlock)->some View {
@@ -186,7 +186,7 @@ struct MarkdownDesk:View {
         HSplitView{
             if !store.noteRoom {
             if tree {
-                NoteShelves(notes:store.data.activeNotes,folder:$folder,stars:$stars,tag:$tag,trash:{bin=true})
+                NoteShelves(store:store,folder:$folder,stars:$stars,tag:$tag,trash:{bin=true})
             }
             VStack(alignment:.leading,spacing:12){
                 HStack{
@@ -213,7 +213,7 @@ struct MarkdownDesk:View {
                         Text(String(note.source.prefix(90)).replacingOccurrences(of:"!\\[[^\\]]*\\]\\(kongdo-image:[^)]+\\)",with:"〔图片〕",options:.regularExpression)).lineLimit(2).foregroundStyle(.secondary)
                         if !note.path.isEmpty {Text(note.path).font(.caption).lineLimit(1)}
                         Text(note.modified.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary)
-                    }.padding(.vertical,9).tag(note.id)
+                    }.padding(.vertical,9).tag(note.id).draggable("KongDoNote:"+note.id.uuidString)
                     .contextMenu{
                         Button(note.pinned ? "取消置顶":"置顶"){
                             var copy=note;copy.pinned.toggle();store.data.putNote(copy)
@@ -264,6 +264,7 @@ struct MarkdownLeaf:View {
     @State private var finding=false
     @State private var versionSheet=false
     @State private var settings=false
+    @State private var citing=false
     @AppStorage("notes.family") private var family="系统字体"
     @AppStorage("notes.size") private var size=16.0
     @AppStorage("notes.line") private var spacing=6.0
@@ -280,11 +281,12 @@ struct MarkdownLeaf:View {
         var db=store.data
         guard var row=db.notesList.first(where:{$0.id==draft.id}) else{return}
         var expected=base
+        if expected.folder != row.folder && draft.folder==expected.folder {expected.folder=row.folder}
         expected.pinned=row.pinned;expected.deletedAt=row.deletedAt
         if row != expected {
             row=draft;row.id=UUID();row.title=draft.name+" · 本地副本"
             store.message="笔记已在其他位置更新，编辑内容另存为本地副本。"
-        } else {row=draft;row.pinned=expected.pinned;row.deletedAt=expected.deletedAt}
+        } else {row=draft;if draft.folder==base.folder {row.folder=expected.folder};row.pinned=expected.pinned;row.deletedAt=expected.deletedAt}
         row.recordChange(from:expected)
         db.putNote(row)
         if store.commit(db){failed=false;base=row.id==note.id ? row:note;draft=base}
@@ -308,7 +310,7 @@ struct MarkdownLeaf:View {
         guard let change=block.edit(in:draft.source,markdown) else{
             store.message="表格位置已改变，请重新打开表格。";return
         }
-        if mode==1,let view=cursor.view,view.string==draft.source {
+        if mode != 2,let view=cursor.view,view.string==draft.source {
             view.insertText(markdown,replacementRange:change.range)
         } else {draft.source=change.source}
     }
@@ -316,7 +318,11 @@ struct MarkdownLeaf:View {
         let panel=NSOpenPanel()
         panel.allowedContentTypes=[.png,.jpeg,.heic]
         guard panel.runModal() == .OK,let url=panel.url else{return}
-        guard let image=NSImage(contentsOf:url),let raw=image.tiffRepresentation,
+        guard let image=NSImage(contentsOf:url) else{store.message="无法读取图片";return}
+        accept(image)
+    }
+    private func accept(_ image:NSImage){
+        guard let raw=image.tiffRepresentation,
               let bitmap=NSBitmapImageRep(data:raw),let bytes=bitmap.representation(using:.png,properties:[:]) else{
             store.message="无法读取图片";return
         }
@@ -347,7 +353,7 @@ struct MarkdownLeaf:View {
                 }
             }.fixedSize()
             Button{photo()}label:{Image(systemName:"photo")}.help("插入图片")
-            Button{insert("\n"+MarkdownNote.table+"\n");mode=1}label:{Image(systemName:"tablecells")}.help("插入表格")
+            Button{insert("\n"+MarkdownNote.table+"\n");if mode==0 {mode=1}}label:{Image(systemName:"tablecells")}.help("插入表格")
             Spacer()
             Button("沉浸写作"){mode=3;store.noteRoom=true}
         }
@@ -370,6 +376,17 @@ struct MarkdownLeaf:View {
                 HStack{
                     if mode != 2 {NoteFormatBar(cursor:cursor)}
                     Spacer()
+                    Button{citing=true}label:{Image(systemName:"quote.opening")}.help("脚注、引文与参考文献").popover(isPresented:$citing){
+                        NoteCitations{value,kind in
+                            let end=NSRange(location:draft.source.utf16.count,length:0)
+                            let range=mode==2 ? end:(cursor.view?.selectedRange() ?? end)
+                            let updated=NoteWriting.annotation(draft.source,value,kind,range)
+                            if mode != 2,let view=cursor.view {
+                                view.insertText(updated,replacementRange:NSRange(location:0,length:view.string.utf16.count))
+                                cursor.jump(min(NSMaxRange(range),updated.utf16.count))
+                            }else{draft.source=updated}
+                        }
+                    }
                     Button{settings=true}label:{Image(systemName:"textformat.size")}.help("正文排版").popover(isPresented:$settings){NoteTypePicker()}
                     Button{save();if !failed {versionSheet=true}}label:{Image(systemName:"clock.arrow.circlepath")}.help("历史版本")
                     findButton
@@ -378,15 +395,16 @@ struct MarkdownLeaf:View {
             if finding && mode != 2 {NoteSearchBar(cursor:cursor,source:draft.source,showing:$finding)}
             HStack(spacing:0){
                 if mode != 2 {
-                    LiveMarkdownEditor(text:$draft.source,live:mode==3,cursor:cursor,typography:NoteType(family:family,size:size,spacing:spacing,gap:gap),images:draft.pictures ?? [:],scales:$draft.pictureWidths).frame(maxWidth:.infinity)
+                    LiveMarkdownEditor(text:$draft.source,live:mode==3,cursor:cursor,typography:NoteType(family:family,size:size,spacing:spacing,gap:gap),images:draft.pictures ?? [:],scales:$draft.pictureWidths,receive:accept,tableChange:replaceTable).frame(maxWidth:.infinity)
                 }
                 if mode==1 {Divider()}
                 if mode==1 || mode==2 {MarkdownPreview(source:draft.source,pictures:draft.pictures ?? [:],widths:$draft.pictureWidths,replaceTable:replaceTable,target:target,visit:visit)}
             }.studySurface()
             HStack{
-                Text("Markdown · \(draft.source.count) 字符")
+                let words=NoteWriting.count(draft.source)
+                Text("\(words) 字 · 约 \((words+299)/300) 分钟").help("中文按字、外文按词，按每分钟 300 字估算")
                 Spacer()
-                Text(failed ? "保存失败":dirty ? "待保存":"已保存")
+                Text(failed ? "保存失败":dirty ? "等待自动保存":"已保存 "+base.modified.formatted(date:.omitted,time:.standard))
                 Button("保存"){save()}.keyboardShortcut("s").disabled(!dirty)
             }.foregroundStyle(.secondary)
         }.padding(20).frame(minWidth:520,maxWidth:store.noteRoom ? 840:.infinity,maxHeight:.infinity)
@@ -434,5 +452,6 @@ func notebookChecks()throws{
     precondition(ClockKind.allCases.contains(.down))
     try noteArchiveChecks()
     try noteActionChecks()
+    try writingChecks()
     print("Notebook checks passed: Markdown, UTF-8, archive, search, merge, folders, tags, links, images, tables and anniversary routing")
 }

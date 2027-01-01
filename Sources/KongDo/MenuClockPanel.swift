@@ -162,6 +162,16 @@ struct MenuClockPanel:View {
     precondition(coordinator.plates.count==1 && canvas.string==imageText)
     let plate=coordinator.plates[0]
     precondition(plate.superview===canvas && abs(plate.frame.width*2-plate.maximum)<1)
+    let report=NotePrint(note:MarkdownNote(title:"导出测试",source:"# 史料\n**原文**\n"+imageText+"\n"+MarkdownNote.table,pictures:["test":png]))
+    try JournalFile.word([],report).write(to:URL(fileURLWithPath:"note-test.docx"))
+    let output=try report.pdf()
+    guard let provider=CGDataProvider(data:output as CFData),let pdf=CGPDFDocument(provider),pdf.numberOfPages>0 else{throw Failure("笔记 PDF 无法打开")}
+    let gridEditor=LiveMarkdownEditor(text:.constant(MarkdownNote.table),live:true,cursor:NoteCursor(),tableChange:{_,_ in})
+    let gridDelegate=gridEditor.makeCoordinator()
+    canvas.string=MarkdownNote.table
+    gridDelegate.paint(canvas)
+    precondition(gridDelegate.tables.count==1 && canvas.string==MarkdownNote.table)
+    print("Notebook PDF and inline table layout passed")
     print("Notebook inline image layout passed")
     print("Notebook live editor and layout checks passed")
     let picker=NSHostingView(rootView:SchedulePicker(task:Todo(title:"测试日期")){_ in})

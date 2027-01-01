@@ -1,5 +1,5 @@
 set -euo pipefail
-version=5.7.0
+version=5.8.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -45,7 +45,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>570</string>
+<key>CFBundleVersion</key><string>580</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>读取所选日期范围的日程供您预览并导入 KongDo。</string>
@@ -64,6 +64,13 @@ echo "::notice::Testing application"
 "$bin" --desk-render --night
 python3 - <<'CHECK'
 import zipfile,xml.etree.ElementTree as ET
+with zipfile.ZipFile("note-test.docx") as z:
+    for name in z.namelist():
+        if name.endswith((".xml",".rels")): ET.fromstring(z.read(name))
+    doc=z.read("word/document.xml").decode()
+    assert all(s in doc for s in ["<w:tbl>","<w:drawing","<w:b/>","史料","示例"])
+    assert any(name.endswith(".png") and z.read(name).startswith(bytes([137])+b"PNG") for name in z.namelist())
+print("Notebook DOCX image, table and bold runs verified")
 for ext,part in [("docx","word/document.xml"),("xlsx","xl/worksheets/sheet1.xml")]:
     with zipfile.ZipFile("portfolio-test."+ext) as z:
         for name in z.namelist():
@@ -109,8 +116,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v5.6.0/KongDo-5.6.0.dmg -o "$qa/previous.dmg"
-echo "27287bb6b4db2b02528877fb1ab9872f34959e6180bf4ce91448a241770c2300  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v5.7.0/KongDo-5.7.0.dmg -o "$qa/previous.dmg"
+echo "353fbd0f09de5ded37ca7df28c156d91e9a2e40afa17c10c39ed9143ff36630c  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -128,7 +135,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='5.6.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='5.7.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

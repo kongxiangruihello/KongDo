@@ -60,6 +60,7 @@ struct ArchiveMerge {
         out.pinnedDay=dates.contains{$0.id==pin} ? pin:nil
         let notes=try list(base.notesList,local.notesList,other.notesList){"笔记 · "+$0.name}
         out.markdownNotes=notes.isEmpty ? nil:notes
+        out.noteDirectories=one(base.noteDirectories,local.noteDirectories,other.noteDirectories,"笔记文件夹")
         var days=local.logs
         for k in Set(base.logs.keys).union(other.logs.keys).sorted(){
             days[k]=one(base.logs[k],local.logs[k],other.logs[k],"日志 · "+dayTitle(k))

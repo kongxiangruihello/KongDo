@@ -67,12 +67,26 @@ struct NoteTypePicker:View {
 }
 
 extension LiveMarkdownEditor.Delegate {
-    func place(_ view:NSTextView,_ storage:NSTextStorage,_ style:NSParagraphStyle)->[(NotePlate,Int)]{
+    func place(_ view:NSTextView,_ storage:NSTextStorage,_ style:NSParagraphStyle)->[(NSView,Int)]{
         plates.forEach{$0.removeFromSuperview()};plates=[]
-        guard parent.live,!parent.images.isEmpty,view.bounds.width>60 else{return []}
-        var placements=[(NotePlate,Int)]()
+        tables.forEach{$0.removeFromSuperview()};tables=[]
+        guard parent.live,view.bounds.width>60,(!parent.images.isEmpty || view.string.contains("|")) else{return []}
+        var placements=[(NSView,Int)]()
         let maximum=max(1,view.bounds.width-view.textContainerInset.width*2-12)
-        for block in MarkdownBlock.parse(view.string) where block.style=="image" {
+        for block in MarkdownBlock.parse(view.string) where block.style=="image" || block.style=="table" {
+            if block.style=="table",let change=parent.tableChange {
+                let height=CGFloat(NoteGrid(block.content).rows.count)*40+58
+                let grid=NoteTableView(block:block,replace:{change(block,$0)},inline:{Text(verbatim:$0)})
+                let host=NSHostingView(rootView:grid.frame(width:maximum,height:height,alignment:.topLeading))
+                host.frame=NSRect(x:0,y:0,width:maximum,height:height)
+                let compact=NSMutableParagraphStyle()
+                compact.maximumLineHeight=1;compact.minimumLineHeight=1
+                let first=compact.mutableCopy() as! NSMutableParagraphStyle
+                first.maximumLineHeight=height;first.minimumLineHeight=height
+                storage.addAttributes([.paragraphStyle:compact,.foregroundColor:NSColor.clear,.font:NSFont.systemFont(ofSize:0.1)],range:NSRange(location:block.offset,length:block.content.utf16.count))
+                storage.addAttribute(.paragraphStyle,value:first,range:(view.string as NSString).lineRange(for:NSRange(location:block.offset,length:0)))
+                tables.append(host);placements.append((host,block.offset));continue
+            }
             guard let key=MarkdownNote.imageKey(block.content),let data=parent.images[key],
                   let picture=NSImage(data:data) else{continue}
             let width=maximum*min(100,max(20,parent.widths?[key] ?? 100))/100
@@ -99,7 +113,7 @@ extension LiveMarkdownEditor.Delegate {
         }
         return placements
     }
-    func show(_ placements:[(NotePlate,Int)],in view:NSTextView){
+    func show(_ placements:[(NSView,Int)],in view:NSTextView){
         guard !placements.isEmpty,let layout=view.layoutManager,let container=view.textContainer else{return}
         layout.ensureLayout(for:container)
         for (plate,offset) in placements {

@@ -22,14 +22,25 @@ struct LiveMarkdownEditor:NSViewRepresentable {
     var typography=NoteType()
     var images:[String:Data]=[:]
     var scales:Binding<[String:Double]?> = .constant(nil)
+    var receive:((NSImage)->Void)?=nil
+    var tableChange:((MarkdownBlock,String)->Void)?=nil
     var widths:[String:Double]? {
         get {scales.wrappedValue}
         nonmutating set {scales.wrappedValue=newValue}
     }
     func makeCoordinator()->Delegate{Delegate(self)}
     func makeNSView(context:Context)->NSScrollView {
-        let scroll=NSTextView.scrollableTextView()
-        let view=scroll.documentView as! NSTextView
+        let scroll=NSScrollView()
+        scroll.hasVerticalScroller=true
+        let view=NoteInput(frame:NSRect(x:0,y:0,width:400,height:300))
+        view.isVerticallyResizable=true
+        view.isHorizontallyResizable=false
+        view.autoresizingMask=[.width]
+        view.textContainer?.widthTracksTextView=true
+        view.textContainer?.containerSize=NSSize(width:400,height:CGFloat.greatestFiniteMagnitude)
+        view.maxSize=NSSize(width:CGFloat.greatestFiniteMagnitude,height:CGFloat.greatestFiniteMagnitude)
+        scroll.documentView=view
+        view.receive=receive
         view.isRichText=false
         view.importsGraphics=false
         view.allowsUndo=true
@@ -40,6 +51,7 @@ struct LiveMarkdownEditor:NSViewRepresentable {
         scroll.drawsBackground=false
         view.drawsBackground=false
         view.delegate=context.coordinator
+        view.registerForDraggedTypes(view.registeredDraggedTypes+[.fileURL,.png,.tiff])
         cursor.view=view
         view.postsFrameChangedNotifications=true
         NotificationCenter.default.addObserver(context.coordinator,selector:#selector(Delegate.resized(_:)),name:NSView.frameDidChangeNotification,object:view)
@@ -49,6 +61,7 @@ struct LiveMarkdownEditor:NSViewRepresentable {
         guard let view=scroll.documentView as? NSTextView else{return}
         let delegate=context.coordinator
         if delegate.parent.typography != typography || delegate.parent.images != images || delegate.lastWidths != widths {delegate.line=nil}
+        (view as? NoteInput)?.receive=receive
         delegate.parent=self
         guard !view.hasMarkedText() else{return}
         if view.string != text {
@@ -63,6 +76,7 @@ struct LiveMarkdownEditor:NSViewRepresentable {
         var parent:LiveMarkdownEditor
         var line:NSRange?
         var plates=[NotePlate]()
+        var tables=[NSView]()
         var lastWidths:[String:Double]?
         var width:CGFloat=0
         @objc func resized(_ notice:Notification){

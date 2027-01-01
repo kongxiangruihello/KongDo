@@ -18,7 +18,14 @@ struct JournalExport:View {
         if let type=UTType(filenameExtension:ext){panel.allowedContentTypes=[type]}
         panel.nameFieldStringValue="KongDo-"+name+"."+ext
         guard panel.runModal() == .OK,let url=panel.url else{return}
-        do {try JournalFile.make(ext=="md" ? (markdown?.portable ?? text):text,ext).write(to:url,options:.atomic)}
+        do {
+            let data:Data
+            if let markdown,ext != "md" {
+                let printout=NotePrint(note:markdown)
+                data=try ext=="pdf" ? printout.pdf():JournalFile.word([],printout)
+            } else {data=try JournalFile.make(markdown?.portable ?? text,ext)}
+            try data.write(to:url,options:.atomic)
+        }
         catch {store.message=error.localizedDescription}
     }
 }
@@ -60,7 +67,7 @@ enum JournalFile {
         ctx.closePDF()
         return bytes as Data
     }
-    static func word(_ rows:[(String,Int)])throws->Data {
+    static func word(_ rows:[(String,Int)],_ printout:NotePrint?=nil)throws->Data {
         let fm=FileManager.default
         let dir=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer {try? fm.removeItem(at:dir)}
@@ -69,12 +76,12 @@ enum JournalFile {
             try xml.write(to:dir.appendingPathComponent(path),atomically:true,encoding:.utf8)
         }
         try write("[Content_Types].xml","""
-        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>
+        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="png" ContentType="image/png"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>
         """)
         try write("_rels/.rels","""
         <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>
         """)
-        let paragraphs=rows.map{line,size -> String in
+        var paragraphs=rows.map{line,size -> String in
             let safe=String(line.unicodeScalars.filter{$0.value==9 || ($0.value>=32 && $0.value != 65534 && $0.value != 65535)})
             let xml=safe.replacingOccurrences(of:"&",with:"&amp;").replacingOccurrences(of:"<",with:"&lt;").replacingOccurrences(of:">",with:"&gt;")
             let emphasis=size>12 ? "<w:b/><w:color w:val=\"10534F\"/>":""
@@ -82,6 +89,7 @@ enum JournalFile {
             <w:p><w:pPr><w:spacing w:after="80" w:line="340" w:lineRule="auto"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Georgia" w:eastAsia="Songti SC"/>\(emphasis)<w:sz w:val="\(size*2)"/></w:rPr><w:t xml:space="preserve">\(xml)</w:t></w:r></w:p>
             """
         }.joined()
+        if let printout {paragraphs=try printout.wordBody(dir)}
         try write("word/document.xml","""
         <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>\(paragraphs)<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr></w:body></w:document>
         """)

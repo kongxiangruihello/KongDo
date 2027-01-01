@@ -84,6 +84,7 @@ struct RevisionViewer:View {
     let note:MarkdownNote
     let restore:(NoteRevision)->Void
     @State private var selected:UUID?
+    @State private var compare=false
     @Environment(\.dismiss) private var dismiss
     var body:some View {
         let list=note.versions ?? []
@@ -100,9 +101,10 @@ struct RevisionViewer:View {
                         }.padding(.vertical,5).tag(item.id)
                     }.frame(width:194)
                     VStack(alignment:.leading){
+                        Toggle("与当前稿逐行对照",isOn:$compare)
                         Text(v.title).font(.folio(20)).lineLimit(2)
                         ScrollView{
-                            Text(verbatim:v.source).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading).padding(12)
+                            Text(verbatim:compare ? NoteWriting.difference(v.title+"\n"+v.source,note.title+"\n"+note.source):v.source).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading).padding(12)
                         }.studySurface()
                         Button("恢复此版本"){restore(v);dismiss()}.buttonStyle(.borderedProminent)
                     }
