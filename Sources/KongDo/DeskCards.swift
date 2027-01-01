@@ -157,7 +157,11 @@ struct DeskLayoutEditor:View {
     let today=Date()
     let sample=Todo(title:"备课",completed:today)
     autoreleasepool {
+        let project=LongGoal(name:"史料整理与研究计划 · 长标题显示测试")
+        let summary=ProjectSummary(project,[sample],Civil.cal.startOfDay(for:today))
         let view=VStack(spacing:12){
+            ProjectTile(row:summary,folder:"科研",compact:true,open:{_ in},pin:{}).frame(width:745)
+            ProjectTile(row:summary,folder:"科研",compact:false,open:{_ in},pin:{}).frame(width:330)
             MountainScroll(tint:Palette.jade.tint).frame(height:160)
             HStack(spacing:44){
                 PomodoroDial(remaining:3600,ratio:0,size:300,color:.blue,paused:false)

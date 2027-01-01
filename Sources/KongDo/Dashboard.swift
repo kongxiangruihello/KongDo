@@ -17,6 +17,10 @@ struct Dashboard:View {
     @AppStorage("deskYear") private var yearVisible=true
     @AppStorage("deskHours") private var hoursVisible=true
     @State private var arranging=false
+    @State private var quick=false
+    @State private var entryText=""
+    @State private var entryProject:UUID?
+    @State private var entryPhase:UUID?
     @State private var dayManager=false
     private func visibility(_ block:DeskBlock)->Binding<Bool>{
         switch block {
@@ -111,10 +115,12 @@ struct Dashboard:View {
                     Button{store.module = .journal}label:{Label("今日日志",systemImage:"book.pages")}
                     Button{arranging=true}label:{Label("自定义首页",systemImage:"slider.horizontal.3")}
                 }.buttonStyle(.plain)
-                Button{
-                    store.listFilter="today";store.listSearch="";store.listSelection=nil
-                    store.taskAction="new";store.module = .tasks
-                }label:{Label("添加今日任务",systemImage:"plus").padding(.horizontal,14).padding(.vertical,9).background(.white.opacity(0.15),in:Capsule())}.buttonStyle(.plain)
+                Button{quick=true}label:{
+                    Label("快速添加任务",systemImage:"plus").padding(.horizontal,14).padding(.vertical,9).background(.white.opacity(0.15),in:Capsule())
+                }.buttonStyle(.plain).keyboardShortcut("n",modifiers:[.command,.shift])
+                .popover(isPresented:$quick,arrowEdge:.bottom){
+                    DeskEntry(store:store,text:$entryText,selected:$entryProject,phase:$entryPhase).foregroundStyle(.primary)
+                }
             }
         }.padding(.horizontal,30).padding(.vertical,29).foregroundStyle(.white)
         .background(MountainScroll(tint:palette.tint)).clipShape(RoundedRectangle(cornerRadius:12))
@@ -144,6 +150,7 @@ struct Dashboard:View {
             Button{editing=t}label:{
                 Text(t.title).lineLimit(2).strikethrough(t.completed != nil).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
+            if t.completed==nil {ProjectRunButton(store:store,row:t)}
             if let due=t.due {
                 if due<Civil.cal.startOfDay(for:now) {Text(due.formatted(.dateTime.month().day())).font(.caption).foregroundStyle(.orange)}
                 else if t.timed {Text(due.formatted(date:.omitted,time:.shortened)).monospacedDigit().foregroundStyle(.secondary)}
@@ -153,7 +160,7 @@ struct Dashboard:View {
     private func tasksPanel(_ plan:TodayPlan)->some View {
         let tasks=plan.due.filter{showDone || $0.completed==nil}
         return panel("今日任务","checklist",.teal,{list("today")}){
-            if tasks.isEmpty {Text(plan.due.isEmpty ? "点击右上角添加第一项任务。":"今天到期的任务已全部完成。").foregroundStyle(.secondary)}
+            if tasks.isEmpty {Text(plan.due.isEmpty ? "点击「快速添加任务」或按 ⇧⌘N。":"今天到期的任务已全部完成。").foregroundStyle(.secondary)}
             ForEach(Array(tasks.prefix(6))){t in taskRow(t)}
             if tasks.count>6 {Button("查看其余 \(tasks.count-6) 项"){list("today")}.buttonStyle(.borderless)}
         }

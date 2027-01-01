@@ -52,9 +52,13 @@ struct GoalEditor:View {
 struct GoalDetail:View {
     @ObservedObject var store:Store
     let goal:LongGoal
-    @State private var viewMode=0
+    @Binding var viewMode:Int
     @State private var libraryPhase:UUID?
-    @State private var pendingOnly=false
+    @State private var scope=TaskScope.all
+    @State private var taskQuery=""
+    @State private var writing:UUID?
+    @State private var inputs=[UUID:String]()
+    @State private var batchError=""
     @State private var folded=Set<UUID>()
     @State private var draft:Todo?
     let edit:()->Void
@@ -65,12 +69,10 @@ struct GoalDetail:View {
     @State private var query=""
     var body:some View {
         let tasks=goal.tasks(store.data.items)
-        let grouped=Dictionary(grouping:tasks,by:{$0.phase})
         let totals=goal.totalsByPhase(tasks)
         let completed=tasks.filter{$0.completed != nil}.count
         let summary=ProjectSummary(goal,tasks,Civil.cal.startOfDay(for:Date()))
-        return ScrollView {
-            VStack(alignment:.leading,spacing:17){
+        return VStack(alignment:.leading,spacing:12){
                 HStack{
                     ProjectMark(goal:goal)
                     Text(goal.name).font(.folio(25)).lineLimit(2)
@@ -86,6 +88,8 @@ struct GoalDetail:View {
                     Text("资料库").tag(3)
                     Text("统计与复盘").tag(4)
                 }.pickerStyle(.segmented).labelsHidden()
+                ScrollView {
+                VStack(alignment:.leading,spacing:16){
                 if viewMode==0 {
                     Text("项目目标").font(.folio(18))
                     Text(goal.note.isEmpty ? "点击「编辑项目」填写预期成果与说明。" : goal.note).textSelection(.enabled)
@@ -103,18 +107,7 @@ struct GoalDetail:View {
                 }.padding(18).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:14))
                     overview(tasks,totals)
                 } else if viewMode==1 {
-                    Toggle("仅显示未完成任务",isOn:$pendingOnly).toggleStyle(.switch)
-                    ForEach(goal.visiblePhases(folded)){p in
-                        section(p,grouped[p.id] ?? [],totals[p.id] ?? [])
-                            .padding(.leading,p.parentID==nil ? 0:28)
-                            .dropDestination(for:String.self){values,_ in
-                                guard !goal.archived,let key=values.first,key.hasPrefix("phase:"),let source=UUID(uuidString:String(key.dropFirst(6))) else{return false}
-                                var g=goal
-                                guard g.movePhase(source,to:p.id) else{return false}
-                                store.data.updateGoal(g)
-                                return true
-                            }
-                    }
+                    taskList(tasks,totals)
                 } else if viewMode==4 {
                     ProjectReviewView(store:store,goal:goal)
                 } else if viewMode==3 {
@@ -124,8 +117,9 @@ struct GoalDetail:View {
                 } else {
                     ProjectChart(store:store,goal:goal,tasks:tasks)
                 }
-            }.padding(24)
-        }
+                }.padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
+                }.id(viewMode)
+        }.padding(.horizontal,24).padding(.top,14)
         .sheet(item:$newChild){parent in
             SubphaseForm(parent:parent){name in
                 var current=goal
@@ -140,15 +134,16 @@ struct GoalDetail:View {
             VStack(alignment:.leading,spacing:16){
                 Text(goal.phaseName(p)).font(.title2.bold())
                 HStack{
-                    TextField("新任务名称",text:$title)
+                    TextField("批量添加，每行一项",text:$title,axis:.vertical).lineLimit(2...6)
                     Button("创建并关联"){
-                        var task=Todo.parse(title)
-                        task.phase=p.id
-                        store.data.items.insert(task,at:0)
-                        phase=nil
+                        do {
+                            _=try store.captureLines(title,phase:p.id,today:false)
+                            phase=nil;title="";scope = .all;taskQuery="";folded.remove(p.id)
+                        } catch {batchError=error.localizedDescription}
                     }.disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }
                 Divider()
+                if !batchError.isEmpty {Text(batchError).foregroundStyle(.orange)}
                 TextField("搜索未关联项目的任务",text:$query)
                 List(store.data.items.filter{!$0.trashed && $0.phase==nil && (query.isEmpty || $0.title.localizedStandardContains(query))}){t in
                     HStack{
@@ -180,7 +175,7 @@ struct GoalDetail:View {
                     Text(p.outlineName).frame(maxWidth:.infinity,alignment:.leading)
                     ProgressView(value:Double(done),total:Double(max(1,rows.count))).frame(width:150)
                     Text("\(done) / \(rows.count)").monospacedDigit().frame(minWidth:60)
-                    if !goal.archived {Button("添加任务"){title="";query="";phase=p}}
+                    if !goal.archived {Button("添加任务"){title="";query="";batchError="";phase=p}}
                 }
             }
             Divider()
@@ -212,8 +207,43 @@ struct GoalDetail:View {
             }
         }.padding(18).background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:14))
     }
-    private func section(_ p:GoalPhase,_ tasks:[Todo],_ aggregate:[Todo])->some View {
+    private func taskList(_ tasks:[Todo],_ totals:[UUID:[Todo]])->some View {
+        let result=PhaseResults(goal:goal,tasks:tasks,scope:scope,query:taskQuery,folded:folded)
         let parents=Dictionary(uniqueKeysWithValues:tasks.map{($0.id,$0)})
+        return VStack(alignment:.leading,spacing:12){
+            HStack(spacing:12){
+                ProjectFindField(text:$taskQuery,prompt:"搜索阶段、任务、标签和备注")
+                Picker("筛选",selection:$scope){
+                    ForEach(TaskScope.allCases,id:\.self){Text($0.rawValue).tag($0)}
+                }.pickerStyle(.segmented).labelsHidden().frame(width:310)
+                Text("\(result.count) / \(tasks.count)").monospacedDigit().foregroundStyle(.secondary)
+                Button(folded.isEmpty ? "全部折叠":"全部展开"){
+                    folded=folded.isEmpty ? Set(goal.phases.map(\.id)):[]
+                }
+            }
+            if result.visible.isEmpty {
+                ContentUnavailableView{
+                    Label("未找到匹配的任务",systemImage:"magnifyingglass")
+                } description:{Text("试试其他关键词或任务状态。")} actions:{
+                    Button("清除筛选"){taskQuery="";scope = .all;folded=[]}
+                }
+            }
+            LazyVStack(alignment:.leading,spacing:10){
+                ForEach(result.visible){p in
+                    section(p,result.rows[p.id] ?? [],totals[p.id] ?? [],parents)
+                        .padding(.leading,p.parentID==nil ? 0:24)
+                        .dropDestination(for:String.self){values,_ in
+                            guard !goal.archived,let key=values.first,key.hasPrefix("phase:"),let source=UUID(uuidString:String(key.dropFirst(6))) else{return false}
+                            var g=goal
+                            guard g.movePhase(source,to:p.id) else{return false}
+                            store.data.updateGoal(g)
+                            return true
+                        }
+                }
+            }
+        }.onChange(of:taskQuery){folded=[]}.onChange(of:scope){folded=[]}
+    }
+    private func section(_ p:GoalPhase,_ tasks:[Todo],_ aggregate:[Todo],_ parents:[UUID:Todo])->some View {
         return VStack(alignment:.leading,spacing:12){
             HStack{
                 if !goal.archived {
@@ -223,31 +253,38 @@ struct GoalDetail:View {
                 Button{
                     if folded.contains(p.id){folded.remove(p.id)}else{folded.insert(p.id)}
                 }label:{Image(systemName:folded.contains(p.id) ? "chevron.right":"chevron.down")}.buttonStyle(.plain)
-                Text(p.outlineName).font(.title3.bold()).lineLimit(2)
+                Text(p.outlineName).font(.folio(18)).lineLimit(2).help(goal.phaseName(p))
                 Text("\(aggregate.filter{$0.completed != nil}.count) / \(aggregate.count)").foregroundStyle(.secondary)
                 Spacer()
                 if !goal.archived {
                     if p.parentID==nil {Button("添加子阶段"){newChild=p}}
-                    Button("资料",systemImage:"folder"){libraryPhase=p.id;viewMode=3}
-                    Button("里程碑",systemImage:"diamond"){draft=Todo(title:"",due:goal.deadline ?? Date(),phase:p.id,milestone:true)}
+                    Button("添加任务",systemImage:"plus"){
+                        scope = .all;taskQuery="";folded.remove(p.id);writing=p.id
+                    }.buttonStyle(.borderedProminent)
+                    Menu{
+                        Button("批量添加或关联已有任务"){title="";batchError="";query="";phase=p}
+                        Button("阶段资料"){libraryPhase=p.id;viewMode=3}
+                        Button("添加里程碑"){draft=Todo(title:"",due:goal.deadline ?? Date(),phase:p.id,milestone:true)}
+                    }label:{Image(systemName:"ellipsis.circle")}.menuStyle(.borderlessButton).fixedSize().help("批量添加、资料与里程碑")
                 }
-                if !goal.archived {Button("添加任务",systemImage:"plus"){title="";query="";phase=p}}
             }
             if !folded.contains(p.id) {
             Divider()
-            if tasks.isEmpty {Text(aggregate.isEmpty ? "尚未关联任务":"任务见下方子阶段").foregroundStyle(.secondary)}
-            if pendingOnly && !tasks.isEmpty && tasks.allSatisfy({$0.completed != nil}) {Text("直属任务已完成").foregroundStyle(.secondary)}
-            ForEach(Todo.projectRows(tasks).filter{!pendingOnly || $0.completed==nil}){t in
-                let parent=t.projectParent.flatMap{parents[$0]}
+            if writing==p.id && !goal.archived {
+                PhaseEntry(store:store,phase:p,text:Binding(get:{inputs[p.id] ?? ""},set:{inputs[p.id]=$0}),close:{writing=nil})
+            }
+            if tasks.isEmpty && writing != p.id && scope == .all && taskQuery.isEmpty {Text(aggregate.isEmpty ? "尚未关联任务":"任务见下方子阶段").foregroundStyle(.secondary)}
+            ForEach(Todo.projectRows(tasks)){t in
+                let parent=t.projectParent.flatMap{parents[$0]}.flatMap{$0.phase==p.id ? $0:nil}
                 HStack{
                     if let parent {Image(systemName:"arrow.turn.down.right").help(parent.title).padding(.leading,20)}
                     if t.milestone==true {Image(systemName:"diamond.fill").foregroundStyle(.orange)}
                     Button{store.data.setCompleted([t.id],t.completed==nil)}label:{Image(systemName:t.completed==nil ? "circle":"checkmark.circle.fill").foregroundStyle(.teal)}
-                    Button{item=t}label:{Text(t.title).strikethrough(t.completed != nil).lineLimit(2)}
+                    Button{item=t}label:{Text(t.title).strikethrough(t.completed != nil).lineLimit(2).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())}.help(t.title)
                     Spacer()
-                    if let due=t.due {Text(due.formatted(date:.abbreviated,time:.omitted)).foregroundStyle(.secondary)}
+                    if let due=t.due {Text(due.formatted(date:.abbreviated,time:.omitted)).foregroundStyle(TaskScope.late.includes(t,Date()) ? Color.red:Color.secondary)}
                     ProjectTaskActions(store:store,row:t)
-                    if !goal.archived && parent==nil && t.milestone != true {
+                    if !goal.archived && t.projectParent==nil && t.milestone != true {
                         Button{draft=Todo(title:"",due:t.due ?? Date(),phase:p.id,projectParent:t.id)}label:{Image(systemName:"plus.circle")}.help("添加独立子任务")
                     }
                     Button{if let i=store.data.items.firstIndex(where:{$0.id==t.id}){store.data.items[i].phase=nil;store.data.items[i].projectParent=nil}}label:{Image(systemName:"minus.circle")}.help("解除关联，保留任务")

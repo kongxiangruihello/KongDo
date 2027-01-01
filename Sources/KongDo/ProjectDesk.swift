@@ -51,6 +51,7 @@ struct GoalCenter:View {
     @State private var research=false
     @State private var editing:LongGoal?
     @State private var selected:UUID?
+    @State private var page=0
     @State private var folder="all"
     @State private var filter="全部项目"
     @State private var sort="手动排序"
@@ -106,7 +107,7 @@ struct GoalCenter:View {
                     if g.archived {Text("已归档")}
                     if g.featured==true {Image(systemName:"pin.fill").foregroundStyle(.orange)}
                 }.padding(.horizontal,24).padding(.top,14)
-                GoalDetail(store:store,goal:g,edit:{editing=g}).id(g.id)
+                GoalDetail(store:store,goal:g,viewMode:$page,edit:{editing=g}).id(g.id)
             } else {
                 TimelineView(.periodic(from:.now,by:60)){context in
                     desk(store.data.projectIndex(now:context.date))
@@ -116,7 +117,7 @@ struct GoalCenter:View {
         .onChange(of:review){if review {selected=nil}}
         .onChange(of:store.searchTarget,initial:true){
             if let id=store.searchTarget,store.data.objectives.contains(where:{$0.id==id}){
-                review=false;selected=id;store.searchTarget=nil
+                review=false;page=0;selected=id;store.searchTarget=nil
             }
         }
         .onChange(of:folders){
@@ -124,7 +125,7 @@ struct GoalCenter:View {
         }
         .sheet(item:$pattern){value in
             PatternForm(store:store,pattern:value,saving:savingPattern,folder:active?.folderID ?? UUID(uuidString:folder)){id in
-                review=false;selected=id;filter="全部项目";folder="all";search="";research=false
+                review=false;page=0;selected=id;filter="全部项目";folder="all";search="";research=false
             }
         }
         .alert("删除此模板？",isPresented:Binding(get:{deletePattern != nil},set:{if !$0 {deletePattern=nil}}),presenting:deletePattern){entry in
@@ -134,6 +135,7 @@ struct GoalCenter:View {
         .sheet(item:$editing){g in
             GoalEditor(goal:g,existing:store.data.objectives.contains{$0.id==g.id},folders:folders){v in
                 store.data.updateGoal(v)
+                if selected != v.id {page=0}
                 selected=v.id;review=false
                 search="";research=false;folder="all";filter=v.archived ? "已归档":"全部项目"
             }
@@ -166,6 +168,7 @@ struct GoalCenter:View {
         if row.goal.archived {return false}
         switch key {
         case "全部项目":return true
+        case "需关注":return row.signal.rank>=2
         case "七日内到期":return row.soon
         case "已延期":return row.late
         default:return row.status==key
@@ -193,7 +196,11 @@ struct GoalCenter:View {
             VStack(spacing:16){
                 stats(scope)
                 HStack{
-                    TextField("搜索项目、目标或阶段",text:$search).textFieldStyle(.roundedBorder).frame(maxWidth:250)
+                    ProjectFindField(text:$search,prompt:"搜索项目、目标或阶段").frame(maxWidth:325)
+                    if !search.isEmpty || filter != "全部项目" || folder != "all" || research {
+                        Text("\(shown.count) 项").font(.caption).foregroundStyle(.secondary)
+                        Button("重置"){search="";filter="全部项目";folder="all";research=false}.buttonStyle(.link)
+                    }
                     Spacer()
                     Picker("排序",selection:$sort){
                         ForEach(["手动排序","截止日期","完成进度","项目名称"],id:\.self){Text($0).tag($0)}
@@ -212,7 +219,7 @@ struct GoalCenter:View {
                     }
                 } else {
                     ScrollView{
-                        LazyVGrid(columns:[GridItem(.adaptive(minimum:compact ? 600:310),spacing:14)],spacing:compact ? 6:14){
+                        LazyVGrid(columns:compact ? [GridItem(.flexible())]:[GridItem(.adaptive(minimum:330),spacing:14)],spacing:compact ? 6:14){
                             ForEach(shown){row in
                                 entry(row,ids)
                             }
@@ -247,7 +254,7 @@ struct GoalCenter:View {
         ScrollView{
             VStack(alignment:.leading,spacing:10){
                 Text("项目范围").font(.folio(16))
-                ForEach(["全部项目","计划中","已暂停","已归档"],id:\.self){key in
+                ForEach(["全部项目","需关注","计划中","已暂停","已归档"],id:\.self){key in
                     Button{filter=key}label:{
                         HStack{Text(key);Spacer();Text("\(all.filter{matches($0,key)}.count)")}
                             .padding(7).background(filter==key ? Color.teal.opacity(0.15):.clear,in:RoundedRectangle(cornerRadius:7))
@@ -283,7 +290,7 @@ struct GoalCenter:View {
     }
     @ViewBuilder private func entry(_ row:ProjectSummary,_ ids:[UUID])->some View {
         let g=row.goal
-        let tile=ProjectTile(row:row,folder:folderName(g),compact:compact,open:{selected=g.id},pin:{
+        let tile=ProjectTile(row:row,folder:folderName(g),compact:compact,open:{page=$0;selected=g.id},pin:{
             var v=g;v.featured=g.featured != true;store.data.updateGoal(v)
         }).contextMenu{
             Button("编辑项目"){editing=g}
@@ -306,44 +313,65 @@ struct GoalCenter:View {
     }
 }
 
-private struct ProjectTile:View {
+struct ProjectTile:View {
     let row:ProjectSummary
     let folder:String
     let compact:Bool
-    let open:()->Void
+    let open:(Int)->Void
     let pin:()->Void
     @State private var hovering=false
     var g:LongGoal {row.goal}
     var body:some View {
-        HStack(alignment:compact ? .center:.top,spacing:8){
-            Button(action:open){
-                VStack(alignment:.leading,spacing:13){
+        VStack(alignment:.leading,spacing:12){
+            HStack(spacing:9){
+                Button{open(0)}label:{
                     HStack(spacing:10){
                         ProjectMark(goal:g)
                         VStack(alignment:.leading,spacing:4){
-                            Text(g.name).font(.folio(compact ? 16:18)).lineLimit(1)
+                            Text(g.name).font(.folio(compact ? 16:18)).lineLimit(compact ? 1:2)
                             Text((g.research==true ? "科研 · ":"")+folder).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength:2)
-                        if compact {progress.frame(width:145);deadline.frame(width:110)}
-                        Text(row.signal.rank>=2 ? row.signal.label:row.status).font(.caption).foregroundStyle(row.signal.rank>=2 ? row.signal.color:Color.primary).fixedSize().padding(.horizontal,7).padding(.vertical,4)
+                        }.frame(maxWidth:.infinity,alignment:.leading)
+                        if compact {progress.frame(width:126);deadline.frame(width:108)}
+                        Text(row.signal.rank>=2 ? row.signal.label:row.status)
+                            .font(.caption).foregroundStyle(row.signal.rank>=2 ? row.signal.color:Color.primary)
+                            .lineLimit(1).padding(.horizontal,7).padding(.vertical,4)
                             .background(g.projectColor.opacity(0.12),in:Capsule())
-                    }
-                    if !compact {
+                    }.contentShape(Rectangle())
+                }.help(g.name)
+                Button(action:pin){Image(systemName:g.featured==true ? "pin.fill":"pin")
+                        .foregroundStyle(g.featured==true ? Color.orange:Color.secondary).frame(width:22,height:24)}
+                    .help(g.featured==true ? "取消置顶":"置顶项目")
+                if compact {shortcuts}
+            }
+            if !compact {
+                Button{open(0)}label:{
+                    VStack(alignment:.leading,spacing:10){
                         progress
                         Text(row.next.map{"下一步 · "+$0} ?? (row.total==0 ? "尚未添加任务":"任务已全部完成"))
                             .lineLimit(1).foregroundStyle(.secondary)
-                        deadline
-                    }
-                }.contentShape(Rectangle())
-            }.frame(maxWidth:.infinity,alignment:.leading)
-            Button(action:pin){Image(systemName:g.featured==true ? "pin.fill":"pin")
-                    .foregroundStyle(g.featured==true ? Color.orange:Color.secondary).frame(width:23,height:25)}
-                .help(g.featured==true ? "取消置顶":"置顶项目")
+                    }.contentShape(Rectangle())
+                }
+                Divider()
+                HStack{deadline;Spacer();shortcuts}
+            }
         }.buttonStyle(.plain).padding(compact ? 10:15)
         .background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:13))
         .overlay(RoundedRectangle(cornerRadius:13).stroke(hovering ? g.projectColor.opacity(0.65):Color.secondary.opacity(0.12)))
-        .onHover{hovering=$0}.help(g.name)
+        .onHover{hovering=$0}
+    }
+    private var shortcuts:some View {
+        HStack(spacing:5){
+            jump("checklist","任务列表",1)
+            jump("chart.bar.xaxis","时间线",2)
+            jump("books.vertical","资料库",3)
+            jump("chart.line.uptrend.xyaxis","统计与复盘",4)
+        }.foregroundStyle(g.projectColor)
+    }
+    private func jump(_ symbol:String,_ name:String,_ tab:Int)->some View {
+        Button{open(tab)}label:{
+            Image(systemName:symbol).frame(width:26,height:25)
+                .background(g.projectColor.opacity(hovering ? 0.12:0.05),in:RoundedRectangle(cornerRadius:6))
+        }.accessibilityLabel(name).help(name)
     }
     var progress:some View {
         HStack{
