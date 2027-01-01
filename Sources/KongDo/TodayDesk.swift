@@ -16,7 +16,7 @@ struct TodayHours:Equatable {
         }
     }
 }
-struct TodayPlan {
+struct TodayAgendaSnapshot {
     let agenda:[Todo]
     var clashes=Set<UUID>()
     var gaps=[DateInterval]()
@@ -78,7 +78,7 @@ extension Archive {
             throw Failure("请先完成前置任务")
         }
         let start=max(gap.start,Date(timeIntervalSince1970:ceil(now.timeIntervalSince1970/60)*60))
-        guard start<gap.end,TodayPlan(self,now:now,hours:hours).gaps.contains(where:{$0.start<=start && $0.end>=gap.end}) else{throw Failure("空闲时段已变化，请重新选择")}
+        guard start<gap.end,TodayAgendaSnapshot(self,now:now,hours:hours).gaps.contains(where:{$0.start<=start && $0.end>=gap.end}) else{throw Failure("空闲时段已变化，请重新选择")}
         guard start >= (row.projectStart ?? .distantPast),start < (row.finalDay.map{Civil.plus($0,1)} ?? .distantFuture) else{throw Failure("超出任务排期范围")}
         let minutes=min(row.openMinutes,Int(gap.end.timeIntervalSince(start)/60))
         guard minutes>0 else{throw Failure("时段不足一分钟")}
@@ -100,15 +100,15 @@ struct TodayDesk:View {
     @State private var compact=false
     private var hours:TodayHours {TodayHours(first:first,last:last,lunch:lunch)}
     var body:some View {
-        let baseline=TodayPlan(store.data,now:now,hours:hours)
+        let baseline=TodayAgendaSnapshot(store.data,now:now,hours:hours)
         let boundaries=baseline.agenda.flatMap{[$0.blockStart!,$0.due!]}.filter{$0>now}
         TimelineView(.explicit([now]+Set(boundaries).sorted())){context in
             let time=max(context.date,now)
-            content(time==now ? baseline:TodayPlan(store.data,now:time,hours:hours))
+            content(time==now ? baseline:TodayAgendaSnapshot(store.data,now:time,hours:hours))
         }
     }
-    private func content(_ plan:TodayPlan)->some View {
-        let pending=TodayPlan.wrap(store.data,now:now)
+    private func content(_ plan:TodayAgendaSnapshot)->some View {
+        let pending=TodayAgendaSnapshot.wrap(store.data,now:now)
         return VStack(alignment:.leading,spacing:8){
             HStack(spacing:7){
                 Button{showAgenda=true}label:{
@@ -124,7 +124,7 @@ struct TodayDesk:View {
                 if let row=plan.current {event(row,active:true)}
                 if let row=plan.next {event(row,active:false)}
                 HStack{
-                    Text("剩余空闲 "+TodayPlan.remaining(plan.available)).fontWeight(.medium)
+                    Text("剩余空闲 "+TodayAgendaSnapshot.remaining(plan.available)).fontWeight(.medium)
                     Spacer()
                     Button("\(String(first)):00–\(String(last)):00"){showAgenda=true}.foregroundStyle(.secondary).help("设置统计范围与午休")
                 }.font(.caption)
@@ -150,7 +150,7 @@ struct TodayDesk:View {
                 Spacer(minLength:0)
                 Text(time,style:.timer).monospacedDigit().foregroundStyle(.teal).fixedSize()
             }
-        }.help(row.title+" · "+TodayPlan.clock(time)+(deadline ? " 截止":active ? " 结束":" 开始"))
+        }.help(row.title+" · "+TodayAgendaSnapshot.clock(time)+(deadline ? " 截止":active ? " 结束":" 开始"))
     }
     private func place(_ id:UUID,_ gap:DateInterval)->Bool {
         var data=store.data
@@ -161,16 +161,23 @@ struct TodayDesk:View {
             return true
         }catch{store.feedback(error.localizedDescription);return false}
     }
+    private var options:[Todo] {
+        let dates=FilterDays(now)
+        return store.data.items.filter{row in
+            row.schedulable && row.openMinutes>0 && (dates.includes(row,"today") || row.due==nil)
+        }.sorted(by:Allocation.ordered)
+    }
+    @ViewBuilder private func slotOptions(_ gap:DateInterval)->some View {
+        let choices=options
+        if choices.isEmpty {Text("暂无可安排的全天或无日期任务")}
+        ForEach(choices){row in
+            let amount=min(row.openMinutes,Int(gap.duration/60))
+            Button(row.title+" · "+String(amount)+" 分钟"){_ = place(row.id,gap)}
+        }
+    }
     private func slot(_ gap:DateInterval)->some View {
-        Menu {
-            let dates=FilterDays(now)
-            let choices=store.data.items.filter{$0.schedulable && $0.openMinutes>0 && (dates.includes($0,"today") || $0.due==nil)}
-            if choices.isEmpty {Text("暂无可安排的全天或无日期任务")}
-            ForEach(choices.sorted(by:Allocation.ordered)){row in
-                Button(row.title+" · \(min(row.openMinutes,Int(gap.duration/60))) 分钟"){_=place(row.id,gap)}
-            }
-        } label:{
-            Text(TodayPlan.label(gap)).monospacedDigit().font(.caption)
+        Menu {slotOptions(gap)} label:{
+            Text(TodayAgendaSnapshot.label(gap)).monospacedDigit().font(.caption)
         }.menuStyle(.borderlessButton).fixedSize().padding(.horizontal,8).padding(.vertical,5)
         .background(Color.teal.opacity(target==gap.start ? 0.32:0.11),in:Capsule())
         .help("拖入全天任务或点击选择 · 按剩余预计用时安排，不更改截止日期")
@@ -181,13 +188,13 @@ struct TodayDesk:View {
     }
     private func timeLabel(_ row:Todo)->String {
         let start=row.blockStart!,end=row.due!
-        if row.duration==nil {return TodayPlan.clock(end)+" 截止"}
+        if row.duration==nil {return TodayAgendaSnapshot.clock(end)+" 截止"}
         let day=Civil.cal.startOfDay(for:now)
-        let a=start<day ? "跨日":TodayPlan.clock(start)
-        let b=end>=Civil.plus(day,1) ? "次日 "+TodayPlan.clock(end):TodayPlan.clock(end)
+        let a=start<day ? "跨日":TodayAgendaSnapshot.clock(start)
+        let b=end>=Civil.plus(day,1) ? "次日 "+TodayAgendaSnapshot.clock(end):TodayAgendaSnapshot.clock(end)
         return a+"–"+b
     }
-    private func agenda(_ plan:TodayPlan)->some View {
+    private func agenda(_ plan:TodayAgendaSnapshot)->some View {
         VStack(alignment:.leading,spacing:12){
             StudyHeading("今日日程","AGENDA")
             if plan.agenda.isEmpty {Text("今天没有定时安排").foregroundStyle(.secondary)}
@@ -234,15 +241,15 @@ func todayDeskChecks() throws {
     report.blocks=[WorkBlock(start:time(11,30),minutes:30),WorkBlock(start:time(14),minutes:120,done:true)]
     var closed=Todo(title:"已完成");closed.schedule(time(13),minutes:90);closed.completed=now
     var db=Archive(items:[course,meeting,crossing,report,closed])
-    let plan=TodayPlan(db,now:now,hours:hours)
+    let plan=TodayAgendaSnapshot(db,now:now,hours:hours)
     precondition(plan.agenda.count==4 && plan.next==course && plan.current==nil)
     precondition(plan.clashes==[course.id,meeting.id] && plan.available==330)
     precondition(plan.gaps.count==2 && plan.gaps[0].start==now && plan.gaps[1].start==time(13))
-    let live=TodayPlan(db,now:time(9),hours:hours)
+    let live=TodayAgendaSnapshot(db,now:time(9),hours:hours)
     precondition(live.current==course && live.next==meeting)
-    precondition(TodayPlan(db,now:time(18),hours:hours).gaps.isEmpty)
-    precondition(TodayPlan(db,now:time(13,0).addingTimeInterval(1),hours:hours).available==299)
-    precondition(TodayPlan.wrap(db,now:now)==[meeting.id,report.id,crossing.id])
+    precondition(TodayAgendaSnapshot(db,now:time(18),hours:hours).gaps.isEmpty)
+    precondition(TodayAgendaSnapshot(db,now:time(13,0).addingTimeInterval(1),hours:hours).available==299)
+    precondition(TodayAgendaSnapshot.wrap(db,now:now)==[meeting.id,report.id,crossing.id])
     let block=try db.reserveToday(report.id,in:plan.gaps[0],now:now,hours:hours)
     precondition(block.minutes==30 && db.items[3].due==day && db.items[3].lead==15 && db.items[3].openMinutes==30)
     precondition((try? db.reserveToday(report.id,in:plan.gaps[0],now:now,hours:hours))==nil)
@@ -250,6 +257,6 @@ func todayDeskChecks() throws {
     db.items[3].predecessor=meeting.id
     precondition((try? db.reserveToday(report.id,in:plan.gaps[1],now:now,hours:hours))==nil)
     let evening=TodayHours(first:17,last:24,lunch:false)
-    precondition(TodayPlan(db,now:time(20),hours:evening).available==240)
+    precondition(TodayAgendaSnapshot(db,now:time(20),hours:evening).available==240)
     print("Today desk checks passed: classes, clashes, lunch, midnight, stale drops, dependencies, duration and wrap-up")
 }
