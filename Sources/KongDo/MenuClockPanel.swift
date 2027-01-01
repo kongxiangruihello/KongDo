@@ -149,6 +149,20 @@ struct MenuClockPanel:View {
     view.setSelectedRange(NSRange(location:2,length:2))
     cursor.format("**","**")
     precondition(view.string.hasPrefix("# **孔子**") && view.selectedRange()==NSRange(location:4,length:2))
+    let picture=NSImage(size:NSSize(width:120,height:60))
+    precondition(NotePlate.measure(picture,240)==NSSize(width:240,height:120))
+    let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:40,pixelsHigh:20,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+    let png=bitmap.representation(using:.png,properties:[:])!
+    let imageText="![图](kongdo-image:test)\n正文"
+    let live=LiveMarkdownEditor(text:.constant(imageText),live:true,cursor:NoteCursor(),images:["test":png],scales:.constant(["test":50]))
+    let canvas=NSTextView(frame:NSRect(x:0,y:0,width:500,height:400))
+    canvas.string=imageText
+    let coordinator=live.makeCoordinator()
+    coordinator.paint(canvas)
+    precondition(coordinator.plates.count==1 && canvas.string==imageText)
+    let plate=coordinator.plates[0]
+    precondition(plate.superview===canvas && abs(plate.frame.width*2-plate.maximum)<1)
+    print("Notebook inline image layout passed")
     print("Notebook live editor and layout checks passed")
     let picker=NSHostingView(rootView:SchedulePicker(task:Todo(title:"测试日期")){_ in})
     precondition(picker.fittingSize==NSSize(width:332,height:550))

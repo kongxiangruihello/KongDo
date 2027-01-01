@@ -114,7 +114,7 @@ struct NoteTableView:View {
 
 extension Archive {
     func linkedNotes(_ project:UUID)->[MarkdownNote] {
-        notesList.filter{$0.related?.contains(project)==true}.sorted{$0.modified>$1.modified}
+        activeNotes.filter{$0.related?.contains(project)==true}.sorted{$0.modified>$1.modified}
     }
 }
 struct ProjectNotes:View {

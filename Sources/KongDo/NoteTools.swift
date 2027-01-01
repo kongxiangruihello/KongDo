@@ -63,7 +63,7 @@ struct NoteRelations:View {
             TextField("搜索关联对象",text:$search)
             List{
                 if kind==0 {
-                    let others=store.data.notesList.filter{$0.id != draft.id && matches($0.name)}
+                    let others=store.data.activeNotes.filter{$0.id != draft.id && matches($0.name)}
                     Section("链接到"){
                         ForEach(others.filter{draft.refers(to:$0)}){n in Button(n.name){visit(n.id)}}
                     }

@@ -27,7 +27,7 @@ struct SearchEntry:Identifiable {
         func add(_ id:UUID,_ title:String,_ type:String,_ target:Module,_ detail:String,_ attached:Bool=false){
             hits.append(Self(id:id,title:title,type:type,target:target,details:detail,hasMaterials:attached))
         }
-        for note in data.notesList {add(note.id,note.name,"笔记",.notes,note.searchable)}
+        for note in data.activeNotes {add(note.id,note.name,"笔记",.notes,note.searchable)}
         for d in data.logs.keys.sorted(by:>) {
             if let log=data.logs[d] {add(log.id,dayTitle(d),"日志",.journal,log.lines(true).joined(separator:" "))}
         }

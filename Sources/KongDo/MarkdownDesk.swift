@@ -13,6 +13,9 @@ struct MarkdownNote:Identifiable,Equatable,Codable {
     var related:[UUID]?
     var pictures:[String:Data]?
     var pictureWidths:[String:Double]?
+    var deletedAt:Date?
+    var versions:[NoteRevision]?
+    var checkpointAt:Date?
     var name:String {
         let key=title.trimmingCharacters(in:.whitespacesAndNewlines)
         return key.isEmpty ? "未命名笔记":key
@@ -69,6 +72,10 @@ struct MarkdownBlock:Identifiable {
     }
 }
 struct MarkdownPreview:View {
+    @AppStorage("notes.family") var family="系统字体"
+    @AppStorage("notes.size") var size=16.0
+    @AppStorage("notes.line") var spacing=6.0
+    @AppStorage("notes.gap") var gap=4.0
     let source:String
     let pictures:[String:Data]
     @Binding var widths:[String:Double]?
@@ -94,7 +101,7 @@ struct MarkdownPreview:View {
         } else if style=="rule" {Divider()}
         else if style=="gap" {Color.clear.frame(height:3)}
         else if style.hasPrefix("#") {
-            inline(block.content).font(.folio(max(16,30-CGFloat(style.count)*2))).padding(.top,5)
+            inline(block.content).font(.folio(max(size,size+15-CGFloat(style.count)*2))).padding(.top,5)
         } else if style=="quote" {
             inline(block.content).foregroundStyle(.secondary).padding(.leading,12).overlay(alignment:.leading){Capsule().fill(Color.accentColor).frame(width:3)}
         } else if style=="body" {inline(block.content)}
@@ -108,9 +115,9 @@ struct MarkdownPreview:View {
     var body:some View {
         ScrollViewReader{proxy in
         ScrollView{
-            LazyVStack(alignment:.leading,spacing:8){
+            LazyVStack(alignment:.leading,spacing:gap+3){
                 ForEach(MarkdownBlock.parse(source)){block in render(block)}
-            }.font(.body).lineSpacing(5).textSelection(.enabled).padding(18)
+            }.font(Font(NoteType(family:family,size:size).font)).lineSpacing(spacing).textSelection(.enabled).padding(18)
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
         .onChange(of:target){if let target {proxy.scrollTo(target,anchor:.top)}}
         }
@@ -129,27 +136,30 @@ struct MarkdownDesk:View {
     @State private var folder=""
     @State private var tag=""
     @State private var stars=false
+    @State private var bin=false
+    @AppStorage("noteTree") private var tree=true
     private func visit(_ id:UUID){
-        guard store.data.notesList.contains(where:{$0.id==id}) else{store.message="关联笔记已不存在";return}
+        guard store.data.activeNotes.contains(where:{$0.id==id}) else{store.message="关联笔记已不存在";return}
         folder="";tag="";stars=false;query="";selected=id
     }
     private var filters:some View {
-        let all=store.data.notesList
+        let all=store.data.activeNotes
         return HStack{
-            Menu{
+            if !tree {Menu{
                 Button("全部文件夹"){folder=""}
                 ForEach(Set(all.flatMap(\.parents)).sorted(),id:\.self){f in Button(f){folder=f}}
-            }label:{Text(folder.isEmpty ? "文件夹":folder).lineLimit(1)}
+            }label:{Text(folder.isEmpty ? "文件夹":folder).lineLimit(1)}}
             Menu{
                 Button("全部标签"){tag=""}
                 ForEach(Set(all.flatMap(\.keywords)).sorted(),id:\.self){t in Button(t){tag=t}}
             }label:{Text(tag.isEmpty ? "标签":tag).lineLimit(1)}
+            if !tree {Button{bin=true}label:{Image(systemName:"trash")}.help("回收站")}
             Button{stars.toggle()}label:{Image(systemName:stars ? "star.fill":"star")}.help("只看收藏")
         }
     }
     @State private var deleting:MarkdownNote?
     private var rows:[MarkdownNote]{
-        store.data.notesList.filter{n in
+        store.data.activeNotes.filter{n in
             (!stars || n.favorite==true) && (folder.isEmpty || n.parents.contains(folder)) && (tag.isEmpty || n.keywords.contains(tag)) &&
             (query.isEmpty || n.name.localizedStandardContains(query) || n.searchable.localizedStandardContains(query))
         }
@@ -172,18 +182,27 @@ struct MarkdownDesk:View {
     }
     var body:some View {
         let list=rows
-        let active=selected.flatMap{id in store.data.notesList.first{$0.id==id}} ?? list.first
+        let active=selected.flatMap{id in store.data.activeNotes.first{$0.id==id}} ?? list.first
         HSplitView{
             if !store.noteRoom {
+            if tree {
+                NoteShelves(notes:store.data.activeNotes,folder:$folder,stars:$stars,tag:$tag,trash:{bin=true})
+            }
             VStack(alignment:.leading,spacing:12){
                 HStack{
-                    StudyHeading("笔记","NOTES")
+                    Button{tree.toggle()}label:{Image(systemName:"sidebar.left")}.buttonStyle(.plain).help("显示或隐藏文件夹")
+                    Text("笔记").font(.folio(23))
                     Spacer()
                     Button{load()}label:{Image(systemName:"square.and.arrow.down")}.help("导入 Markdown 副本")
                     Button{add(MarkdownNote())}label:{Image(systemName:"plus")}.buttonStyle(.borderedProminent).help("新建笔记")
                 }
                 TextField("搜索标题、正文、标签",text:$query)
                 filters
+                HStack{
+                    Text(folder.isEmpty ? (stars ? "我的收藏":"全部笔记"):folder).lineLimit(1).truncationMode(.head)
+                    Spacer()
+                    Text("\(list.count) 篇").monospacedDigit()
+                }.font(.caption).foregroundStyle(.secondary)
                 List(list,selection:$selected){note in
                     VStack(alignment:.leading,spacing:5){
                         HStack{
@@ -191,10 +210,10 @@ struct MarkdownDesk:View {
                             if note.pinned {Image(systemName:"pin.fill").foregroundStyle(.orange)}
                             Text(note.name).font(.headline).lineLimit(1)
                         }
-                        Text(String(note.source.prefix(90))).lineLimit(2).foregroundStyle(.secondary)
+                        Text(String(note.source.prefix(90)).replacingOccurrences(of:"!\\[[^\\]]*\\]\\(kongdo-image:[^)]+\\)",with:"〔图片〕",options:.regularExpression)).lineLimit(2).foregroundStyle(.secondary)
                         if !note.path.isEmpty {Text(note.path).font(.caption).lineLimit(1)}
                         Text(note.modified.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary)
-                    }.padding(.vertical,6).tag(note.id)
+                    }.padding(.vertical,9).tag(note.id)
                     .contextMenu{
                         Button(note.pinned ? "取消置顶":"置顶"){
                             var copy=note;copy.pinned.toggle();store.data.putNote(copy)
@@ -202,7 +221,7 @@ struct MarkdownDesk:View {
                         Button("删除笔记",role:.destructive){deleting=note}
                     }
                 }.scrollContentBackground(.hidden)
-            }.padding(15).frame(minWidth:235,idealWidth:265,maxWidth:360)
+            }.padding(12).frame(minWidth:222,idealWidth:248,maxWidth:340)
             }
             if let active {
                 MarkdownLeaf(store:store,note:active,visit:visit).id(active.id)
@@ -220,15 +239,16 @@ struct MarkdownDesk:View {
         }
         .onAppear{if selected==nil {selected=list.first?.id}}
         .onChange(of:store.searchTarget,initial:true){
-            if let id=store.searchTarget,store.data.notesList.contains(where:{$0.id==id}){visit(id);store.searchTarget=nil}
+            if let id=store.searchTarget,store.data.activeNotes.contains(where:{$0.id==id}){visit(id);store.searchTarget=nil}
         }
-        .alert("删除这篇笔记？",isPresented:Binding(get:{deleting != nil},set:{if !$0{deleting=nil}}),presenting:deleting){note in
+        .sheet(isPresented:$bin){NoteBin(store:store,open:visit)}
+        .alert("移到回收站？",isPresented:Binding(get:{deleting != nil},set:{if !$0{deleting=nil}}),presenting:deleting){note in
             Button("取消",role:.cancel){}
-            Button("删除",role:.destructive){
-                var db=store.data;db.markdownNotes=db.notesList.filter{$0.id != note.id}
+            Button("移到回收站",role:.destructive){
+                var db=store.data;db.setDiscarded(note.id,true)
                 if store.commit(db),selected==note.id {selected=nil}
             }
-        }message:{note in Text(note.name+" · 可用 ⌥⌘Z 撤销")}
+        }message:{note in Text(note.name+" · 可从回收站恢复")}
     }
 }
 struct MarkdownLeaf:View {
@@ -242,6 +262,12 @@ struct MarkdownLeaf:View {
     @StateObject private var cursor=NoteCursor()
     @State private var relations=false
     @State private var finding=false
+    @State private var versionSheet=false
+    @State private var settings=false
+    @AppStorage("notes.family") private var family="系统字体"
+    @AppStorage("notes.size") private var size=16.0
+    @AppStorage("notes.line") private var spacing=6.0
+    @AppStorage("notes.gap") private var gap=4.0
     @State private var target:Int?
     init(store:Store,note:MarkdownNote,visit:@escaping(UUID)->Void){
         self.visit=visit
@@ -254,18 +280,24 @@ struct MarkdownLeaf:View {
         var db=store.data
         guard var row=db.notesList.first(where:{$0.id==draft.id}) else{return}
         var expected=base
-        expected.pinned=row.pinned
+        expected.pinned=row.pinned;expected.deletedAt=row.deletedAt
         if row != expected {
             row=draft;row.id=UUID();row.title=draft.name+" · 本地副本"
             store.message="笔记已在其他位置更新，编辑内容另存为本地副本。"
-        } else {row=draft;row.pinned=expected.pinned}
-        row.pictures=row.pictures?.filter{draft.source.contains("](kongdo-image:"+$0.key+")")}
-        let images=row.pictures
-        row.pictureWidths=row.pictureWidths?.filter{images?[$0.key] != nil}
-        row.modified=Date()
+        } else {row=draft;row.pinned=expected.pinned;row.deletedAt=expected.deletedAt}
+        row.recordChange(from:expected)
         db.putNote(row)
         if store.commit(db){failed=false;base=row.id==note.id ? row:note;draft=base}
         else {failed=true}
+    }
+    private func recover(_ version:NoteRevision){
+        var db=store.data
+        guard !dirty,db.notesList.first(where:{$0.id==base.id})==base else{
+            store.message="笔记已变化，请重新打开历史版本。";return
+        }
+        let restored=base.restoring(version)
+        db.putNote(restored)
+        if store.commit(db){base=restored;draft=restored;store.feedback("已恢复历史版本")}
     }
     private func insert(_ text:String){
         relations=false
@@ -291,7 +323,7 @@ struct MarkdownLeaf:View {
         let key=UUID().uuidString
         if draft.pictures==nil {draft.pictures=[:]}
         draft.pictures?[key]=bytes
-        insert("\n![图片](kongdo-image:"+key+")\n");mode=1
+        insert("\n![图片](kongdo-image:"+key+")\n");if mode==0 {mode=1}
     }
     private var findButton:some View {
         Button{
@@ -338,13 +370,15 @@ struct MarkdownLeaf:View {
                 HStack{
                     if mode != 2 {NoteFormatBar(cursor:cursor)}
                     Spacer()
+                    Button{settings=true}label:{Image(systemName:"textformat.size")}.help("正文排版").popover(isPresented:$settings){NoteTypePicker()}
+                    Button{save();if !failed {versionSheet=true}}label:{Image(systemName:"clock.arrow.circlepath")}.help("历史版本")
                     findButton
                 }
             }
             if finding && mode != 2 {NoteSearchBar(cursor:cursor,source:draft.source,showing:$finding)}
             HStack(spacing:0){
                 if mode != 2 {
-                    LiveMarkdownEditor(text:$draft.source,live:mode==3,cursor:cursor).frame(maxWidth:.infinity)
+                    LiveMarkdownEditor(text:$draft.source,live:mode==3,cursor:cursor,typography:NoteType(family:family,size:size,spacing:spacing,gap:gap),images:draft.pictures ?? [:],scales:$draft.pictureWidths).frame(maxWidth:.infinity)
                 }
                 if mode==1 {Divider()}
                 if mode==1 || mode==2 {MarkdownPreview(source:draft.source,pictures:draft.pictures ?? [:],widths:$draft.pictureWidths,replaceTable:replaceTable,target:target,visit:visit)}
@@ -356,6 +390,7 @@ struct MarkdownLeaf:View {
                 Button("保存"){save()}.keyboardShortcut("s").disabled(!dirty)
             }.foregroundStyle(.secondary)
         }.padding(20).frame(minWidth:520,maxWidth:store.noteRoom ? 840:.infinity,maxHeight:.infinity)
+        .sheet(isPresented:$versionSheet){RevisionViewer(note:base,restore:recover)}
         .task(id:draft){
             guard dirty else{return}
             try? await Task.sleep(for:.milliseconds(450))
@@ -397,6 +432,7 @@ func notebookChecks()throws{
     precondition(copy.notesList.first==next && SearchEntry.find("札记",in:copy).first?.id==next.id)
     precondition(Module.landing("倒计时") == .anniversary && Module.anniversary.shortcut=="4")
     precondition(ClockKind.allCases.contains(.down))
+    try noteArchiveChecks()
     try noteActionChecks()
     print("Notebook checks passed: Markdown, UTF-8, archive, search, merge, folders, tags, links, images, tables and anniversary routing")
 }

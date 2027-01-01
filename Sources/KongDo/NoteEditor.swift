@@ -19,6 +19,13 @@ struct LiveMarkdownEditor:NSViewRepresentable {
     @Binding var text:String
     let live:Bool
     let cursor:NoteCursor
+    var typography=NoteType()
+    var images:[String:Data]=[:]
+    var scales:Binding<[String:Double]?> = .constant(nil)
+    var widths:[String:Double]? {
+        get {scales.wrappedValue}
+        nonmutating set {scales.wrappedValue=newValue}
+    }
     func makeCoordinator()->Delegate{Delegate(self)}
     func makeNSView(context:Context)->NSScrollView {
         let scroll=NSTextView.scrollableTextView()
@@ -34,11 +41,14 @@ struct LiveMarkdownEditor:NSViewRepresentable {
         view.drawsBackground=false
         view.delegate=context.coordinator
         cursor.view=view
+        view.postsFrameChangedNotifications=true
+        NotificationCenter.default.addObserver(context.coordinator,selector:#selector(Delegate.resized(_:)),name:NSView.frameDidChangeNotification,object:view)
         return scroll
     }
     func updateNSView(_ scroll:NSScrollView,context:Context){
         guard let view=scroll.documentView as? NSTextView else{return}
         let delegate=context.coordinator
+        if delegate.parent.typography != typography || delegate.parent.images != images || delegate.lastWidths != widths {delegate.line=nil}
         delegate.parent=self
         guard !view.hasMarkedText() else{return}
         if view.string != text {
@@ -52,6 +62,13 @@ struct LiveMarkdownEditor:NSViewRepresentable {
     @MainActor final class Delegate:NSObject,NSTextViewDelegate {
         var parent:LiveMarkdownEditor
         var line:NSRange?
+        var plates=[NotePlate]()
+        var lastWidths:[String:Double]?
+        var width:CGFloat=0
+        @objc func resized(_ notice:Notification){
+            guard let view=notice.object as? NSTextView,!painting,view.bounds.width != width else{return}
+            line=nil;paint(view)
+        }
         var painting=false
         var styled:Bool?
         init(_ parent:LiveMarkdownEditor){self.parent=parent}
@@ -62,7 +79,7 @@ struct LiveMarkdownEditor:NSViewRepresentable {
             paint(v)
         }
         func textViewDidChangeSelection(_ notification:Notification){
-            if let v=notification.object as? NSTextView {paint(v)}
+            if let v=notification.object as? NSTextView,line==nil {paint(v)}
         }
         func paint(_ v:NSTextView){
             guard !painting,!v.hasMarkedText(),let storage=v.textStorage else{return}
@@ -71,33 +88,33 @@ struct LiveMarkdownEditor:NSViewRepresentable {
             guard NSMaxRange(selection)<=s.length else{return}
             let active=s.lineRange(for:selection)
             let live=parent.live
-            guard active != line || styled != live else{return}
+            guard line==nil || styled != live else{return}
+            width=v.bounds.width
+            lastWidths=parent.widths
             painting=true
             defer{painting=false}
             let full=NSRange(location:0,length:s.length)
-            let region:NSRange
-            if let line,styled==live,NSMaxRange(line)<=s.length {
-                region=NSUnionRange(active,line)
-            }else{region=full}
+            let region=full
             styled=live
             line=active
             let style=NSMutableParagraphStyle()
-            style.lineSpacing=6
-            let font=live ? NSFont.systemFont(ofSize:16):NSFont.monospacedSystemFont(ofSize:15,weight:.regular)
+            let type=parent.typography
+            style.lineSpacing=type.spacing
+            style.paragraphSpacing=type.gap
+            let font=live ? type.font:NSFont.monospacedSystemFont(ofSize:type.size,weight:.regular)
             let normal:[NSAttributedString.Key:Any]=[.foregroundColor:NSColor.labelColor,.font:font,.paragraphStyle:style]
             storage.beginEditing()
             storage.setAttributes(normal,range:region)
             if live {
                 func mark(_ r:NSRange){
-                    if NSIntersectionRange(r,active).length>0 {storage.addAttribute(.foregroundColor,value:NSColor.secondaryLabelColor,range:r)}
-                    else {storage.addAttributes([.foregroundColor:NSColor.clear,.font:NSFont.systemFont(ofSize:0.1)],range:r)}
+                    storage.addAttributes([.foregroundColor:NSColor.clear,.font:NSFont.systemFont(ofSize:0.1)],range:r)
                 }
                 func apply(_ pattern:String,_ handler:(NSTextCheckingResult)->Void){
                     guard let re=try? NSRegularExpression(pattern:pattern,options:.anchorsMatchLines) else{return}
                     for m in re.matches(in:v.string,options:.withTransparentBounds,range:region){handler(m)}
                 }
                 apply("^(#{1,6} )[^\\r\\n]*"){m in
-                    storage.addAttribute(.font,value:NSFont.boldSystemFont(ofSize:30-CGFloat(m.range(at:1).length)*2),range:m.range)
+                    storage.addAttribute(.font,value:NSFont.boldSystemFont(ofSize:type.size+15-CGFloat(m.range(at:1).length)*2),range:m.range)
                     mark(m.range(at:1))
                 }
                 apply("^(> )[^\\r\\n]*"){m in
@@ -105,7 +122,7 @@ struct LiveMarkdownEditor:NSViewRepresentable {
                     mark(m.range(at:1))
                 }
                 apply("(\\*\\*)([^*\\n]+)(\\*\\*)"){m in
-                    storage.addAttribute(.font,value:NSFont.boldSystemFont(ofSize:16),range:m.range(at:2))
+                    storage.addAttribute(.font,value:NSFontManager.shared.convert(font,toHaveTrait:.boldFontMask),range:m.range(at:2))
                     mark(m.range(at:1));mark(m.range(at:3))
                 }
                 apply("(?<!\\*)(\\*)([^*\\n]+)(\\*)(?!\\*)"){m in
@@ -117,7 +134,7 @@ struct LiveMarkdownEditor:NSViewRepresentable {
                     mark(m.range(at:1));mark(m.range(at:3))
                 }
                 apply("(\u{60})([^\u{60}\\n]+)(\u{60})"){m in
-                    storage.addAttribute(.font,value:NSFont.monospacedSystemFont(ofSize:15,weight:.regular),range:m.range(at:2))
+                    storage.addAttribute(.font,value:NSFont.monospacedSystemFont(ofSize:type.size,weight:.regular),range:m.range(at:2))
                     mark(m.range(at:1));mark(m.range(at:3))
                 }
                 apply("(\\[\\[(?:[A-Fa-f0-9-]{36}\\|)?)([^\\]\\n]+)(\\]\\])"){m in
@@ -125,7 +142,9 @@ struct LiveMarkdownEditor:NSViewRepresentable {
                     mark(m.range(at:1));mark(m.range(at:3))
                 }
             }
+            let placements=place(v,storage,style)
             storage.endEditing()
+            show(placements,in:v)
             v.typingAttributes=normal
         }
     }
