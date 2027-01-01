@@ -38,6 +38,7 @@ struct ProjectPattern:Identifiable,Codable,Equatable {
     }
     init(_ project:LongGoal,_ items:[Todo]){
         goal=project
+        goal.ganttPlan=nil
         name=project.name
         tasks=project.tasks(items).map{source in
             var t=source

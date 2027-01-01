@@ -58,6 +58,7 @@ import SwiftUI
         weekPlanChecks()
         try captureChecks()
         try researchChecks()
+        try ganttChecks()
         try revisionChecks()
         try deskChecks()
         try recessChecks()

@@ -34,61 +34,6 @@ extension WorkReport {
     }
 }
 
-struct ProjectChart:View {
-    @ObservedObject var store:Store
-    let tasks:[Todo]
-    @State private var editing:Todo?
-    @State private var expanded=true
-    var body:some View {
-        let start=tasks.compactMap{$0.milestone==true ? $0.finalDay:$0.plannedDay}.min() ?? Civil.cal.startOfDay(for:Date())
-        let end=max(start,tasks.compactMap{$0.finalDay}.max() ?? start)
-        let span=max(1,days(start,end)+1)
-        return DisclosureGroup(isExpanded:$expanded){
-            VStack(alignment:.leading,spacing:10){
-                Text("点标题编辑排期，左右拖动未完成的非课程任务条改期。橙色表示前置未完成或排期冲突，日期不会自动顺延。").font(.caption).foregroundStyle(.secondary)
-                HStack{
-                    Text(start.formatted(date:.abbreviated,time:.omitted))
-                    Spacer()
-                    Text("共 \(span) 天")
-                    Spacer()
-                    Text(end.formatted(date:.abbreviated,time:.omitted))
-                }.font(.caption.monospacedDigit()).padding(.leading,190)
-                ForEach(tasks.sorted{($0.plannedDay ?? .distantFuture)<($1.plannedDay ?? .distantFuture)}){t in
-                    row(t,start,span)
-                }
-            }.padding(.top,10)
-        }label:{Text("项目甘特图").font(.folio(19))}
-        .padding(16).background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:10))
-        .sheet(item:$editing){t in ProjectSchedule(store:store,task:t,tasks:tasks)}
-    }
-    func days(_ a:Date,_ b:Date)->Int {Civil.cal.dateComponents([.day],from:a,to:b).day ?? 0}
-    private func row(_ t:Todo,_ origin:Date,_ span:Int)->some View {
-        let previous=tasks.first{$0.id==t.predecessor}
-        let clash=(previous?.finalDay ?? .distantPast)>(t.plannedDay ?? .distantFuture)
-        let waiting=t.predecessor != nil && previous?.completed==nil
-        let tone:Color=t.completed != nil ? .green:waiting || clash ? .orange:.accentColor
-        return HStack(spacing:10){
-                Button{editing=t}label:{
-                VStack(alignment:.leading,spacing:2){
-                    Text(t.title).lineLimit(1).strikethrough(t.completed != nil)
-                    if t.predecessor != nil {Text("前置 · "+(previous?.title ?? "已移出项目")).lineLimit(1).font(.caption).foregroundStyle(.secondary)}
-                }.frame(width:180,alignment:.leading)
-                }.buttonStyle(.plain)
-                if t.milestone==true,let date=t.finalDay {
-                    GeometryReader{geo in
-                        let step=geo.size.width/CGFloat(span)
-                        let x=min(max(8,geo.size.width-8),max(8,(CGFloat(days(origin,date))+0.5)*step))
-                        Button{editing=t}label:{Image(systemName:"diamond.fill").foregroundStyle(t.completed==nil ? Color.orange:Color.teal)}
-                            .buttonStyle(.plain).help(date.formatted(date:.abbreviated,time:.omitted))
-                            .position(x:x,y:geo.size.height/2)
-                    }.frame(height:22)
-                } else if let a=t.plannedDay,let b=t.finalDay,a<=b {
-                    ShiftBar(store:store,task:t,origin:origin,span:span,tone:tone,open:{editing=t})
-                } else {Button("设置排期"){editing=t};Spacer()}
-        }
-    }
-}
-
 struct ProjectSchedule:View {
     @ObservedObject var store:Store
     let task:Todo
@@ -99,8 +44,8 @@ struct ProjectSchedule:View {
     @Environment(\.dismiss) var dismiss
     init(store:Store,task:Todo,tasks:[Todo]){
         self.store=store;self.task=task;self.tasks=tasks
-        _start=State(initialValue:task.plannedDay ?? Date())
-        _end=State(initialValue:task.finalDay ?? task.plannedDay ?? Date())
+        _start=State(initialValue:task.plannedDay ?? task.finalDay ?? Date())
+        _end=State(initialValue:task.finalDay ?? task.plannedDay ?? task.finalDay ?? Date())
         _previous=State(initialValue:tasks.contains{$0.id==task.predecessor} ? task.predecessor:nil)
     }
     var body:some View {
@@ -121,7 +66,7 @@ struct ProjectSchedule:View {
                 Button("取消"){dismiss()}
                 Button("保存"){
                     var next=store.data
-                    guard let i=next.items.firstIndex(where:{$0.id==task.id}) else{return}
+                    guard let i=next.items.firstIndex(where:{$0.id==task.id}),next.items[i]==task else{return}
                     next.items[i].projectStart=task.milestone==true ? nil:Civil.cal.startOfDay(for:start)
                     next.items[i].predecessor=previous
                     if task.termID==nil {

@@ -100,7 +100,7 @@ struct GoalDetail:View {
                 } else if tasks.isEmpty {
                     Button("先在任务列表中添加任务"){viewMode=1}
                 } else {
-                    ProjectChart(store:store,tasks:tasks)
+                    ProjectChart(store:store,goal:goal,tasks:tasks)
                 }
             }.padding(24)
         }
