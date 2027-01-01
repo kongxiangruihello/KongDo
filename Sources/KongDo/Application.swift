@@ -57,6 +57,7 @@ import SwiftUI
         try stabilityTests()
         weekPlanChecks()
         try captureChecks()
+        dayPlanningChecks()
         try researchChecks()
         try ganttChecks()
         try resourceChecks()

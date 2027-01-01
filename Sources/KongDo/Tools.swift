@@ -85,15 +85,7 @@ extension Home {
                         Button("收集箱"){bulk{$0.list=nil}}
                         ForEach(store.data.groups.filter{!$0.isFolder}){g in Button(g.name){bulk{$0.list=g.id}}}
                     }
-                    Menu("调整排期"){
-                        Button("移至今天"){bulk{$0.moveDay(0)}}
-                        ForEach([1,3,7],id:\.self){n in
-                            Button("顺延 \(n) 天"){bulk{t in
-                                if t.due==nil {t.moveDay(n)} else {t.shiftPlan(n)}
-                            }}
-                        }
-                    }
-                    Button("移至明天"){bulk{$0.moveDay(1)}}
+                    Button("调整日期或顺延…"){replanning=ReplanRequest(ids:checked)}
                     Button("移入回收站"){bulk{$0.trashed=true}}
                 }
             }.fixedSize().disabled(checked.isEmpty)
@@ -102,12 +94,7 @@ extension Home {
 }
 extension Todo {
     mutating func moveDay(_ offset:Int){
-        let c=Calendar.current
-        let day=c.date(byAdding:.day,value:offset,to:Date()) ?? Date()
-        let old=self
-        let clock=due ?? day
-        due=c.date(bySettingHour:c.component(.hour,from:clock),minute:c.component(.minute,from:clock),second:0,of:day)
-        anchor=nil
-        alignPlan(from:old)
+        let now=Date()
+        _=replan(.date(Civil.plus(now,offset)),now:now)
     }
 }

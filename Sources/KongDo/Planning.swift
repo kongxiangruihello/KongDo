@@ -83,9 +83,14 @@ extension Todo {
     }
     var scheduleText:String {
         var parts=[String]()
-        if let due {parts.append(due.formatted(date:.abbreviated,time:timed ? .shortened:.omitted))}
+        if let due {
+            if timed,duration != nil,let start=blockStart {
+                let same=Civil.cal.isDate(start,inSameDayAs:due)
+                parts.append(start.formatted(date:.abbreviated,time:.shortened)+" – "+due.formatted(date:same ? .omitted:.abbreviated,time:.shortened))
+            } else {parts.append(due.formatted(date:.abbreviated,time:timed ? .shortened:.omitted))}
+        }
         if repeatingSchedule {parts.append(repeatName)}
-        if let lead {parts.append(remindAtStart==true && timed ? "开始时提醒":lead==0 ? "到时提醒":"提前 \(lead) 分钟")}
+        if let lead {parts.append(remindAtStart==true && timed ? (lead==0 ? "开始时提醒":"开始前 \(lead) 分钟"):lead==0 ? "到时提醒":"提前 \(lead) 分钟")}
         return parts.joined(separator:" · ")
     }
     static func parse(_ raw:String,now:Date=Date())->Todo {
@@ -104,7 +109,8 @@ extension Todo {
             return value
         }
         let nums=["零","一","二","三","四","五","六","七","八","九","十","十一","十二"]
-        let notice=take("提前(5分钟|10分钟|15分钟|30分钟|半小时|一小时|1小时|一天|1天)提醒|到时提醒|到期提醒")
+        let notice=take(#"提前\s*(?:半小时|(?:[0-9]{1,6}|[一二三四五六七八九十两]{1,3})\s*(?:分钟|小时|天))\s*提醒|到时提醒|到期提醒"#)
+        if let notice,TimePhrase.reminder(notice)==nil {return t}
         var day=now
         var specified=false
         if let token=take(#"每隔?[1-9][0-9]?[天周月年]"#) {
@@ -144,31 +150,24 @@ extension Todo {
                 day=c.date(byAdding:.day,value:word=="后天" ? 2:word=="明天" ? 1:0,to:now) ?? now
             }
         }
-        if var clock=take(#"(?<![0-9])(?:早上|上午|中午|下午|晚上)?(?:2[0-3]|1[0-9]|0?[0-9]|十二|十一|[一二三四五六七八九十两])(?:[:：][0-5][0-9]|点(?:半|[0-5]?[0-9]分?)?)(?![0-9])"#) {
-            let pm=["下午","晚上","中午"].contains{clock.hasPrefix($0)}
-            let morning=clock.hasPrefix("上午")
-            for prefix in ["早上","上午","中午","下午","晚上"] {clock=clock.replacingOccurrences(of:prefix,with:"")}
-            let split=clock.components(separatedBy:CharacterSet(charactersIn:"点:："))
-            let h=split[0]
-            var hour=Int(h) ?? nums.firstIndex(of:h) ?? 2
-            if pm && hour<12 {hour+=12}
-            if morning && hour==12{hour=0}
-            let minute=split.last=="半" ? 30:Int(split.last!.filter(\.isNumber)) ?? 0
-            if let d=c.date(bySettingHour:hour,minute:minute,second:0,of:day) {
-                day=d
-                t.timed=true
-                if d<now && !specified {day=c.date(byAdding:.day,value:1,to:d) ?? d}
-                if d<now,t.cycle != nil {day=t.subsequent(d) ?? d}
-            }
+        var finish:Int?
+        if let (minutes,ending)=TimePhrase.extract(&rest),
+           let d=c.date(bySettingHour:minutes/60,minute:minutes%60,second:0,of:day){
+            day=d;t.timed=true;finish=ending
+            if d<now && !specified {day=Civil.plus(d,1)}
+            if d<now,t.cycle != nil {day=t.subsequent(d) ?? d}
         }
-        if specified || t.timed {
-            t.due=day
-            if let notice {
-                if notice.contains("小时"){t.lead=notice.contains("半") ? 30:60}
-                else if notice.hasPrefix("提前") && notice.contains("天"){t.lead=1440}
-                else {t.lead=Int(notice.filter(\.isNumber)) ?? 0}
-            }
-        } else {return t}
+        guard specified || t.timed else{return t}
+        t.due=day
+        if let finish,let end=c.date(bySettingHour:finish/60,minute:finish%60,second:0,of:day){
+            let actual=end>day ? end:Civil.plus(end,1)
+            t.duration=max(1,Int(actual.timeIntervalSince(day)/60))
+            t.due=actual
+        }
+        if let notice {
+            t.lead=TimePhrase.reminder(notice)
+            if t.duration != nil {t.remindAtStart=true}
+        }
         let title=rest.trimmingCharacters(in:CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn:"，,。")))
         if !title.isEmpty {t.title=title}
         return t

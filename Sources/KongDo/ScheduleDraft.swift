@@ -47,7 +47,7 @@ extension Todo {
     }
     var reminderName:String {
         guard let lead else{return "无"}
-        if remindAtStart==true && timed {return "开始时"}
+        if remindAtStart==true && timed {return lead==0 ? "开始时":"开始前 \(lead) 分钟"}
         if lead==0 {return timed ? "截止时":String(format:"当天 %02d:00",Self.wholeHour)}
         return lead==1440 ? "提前一天":"提前 \(lead) 分钟"
     }
@@ -141,7 +141,7 @@ struct ScheduleDraft {
         t.due=t.timed ? end:Civil.cal.startOfDay(for:end)
         t.duration=range ? minutes:nil
         if !range {t.remindAtStart=nil}
-        if t.remindAtStart==true {t.lead=0}
+        if t.remindAtStart==true && t.lead==nil {t.lead=0}
         if let old=original.due,let new=t.due {
             if Habit.key(old) != Habit.key(new) {t.anchor=nil}
             else if let anchor=t.anchor {t.anchor=Self.combine(anchor,new)}

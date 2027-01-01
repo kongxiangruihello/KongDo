@@ -6,6 +6,7 @@ struct Planner:View {
     @State private var focus=Date()
     @AppStorage("plannerMode") private var mode=1
     @State private var editing:Todo?
+    @State private var quickEdit:Todo?
     @State private var proposed:Todo?
     @AppStorage("appearance") private var appearance=0
     @State private var lessonsOnly=false
@@ -42,6 +43,10 @@ struct Planner:View {
         if let p=t.phase,store.data.objectives.contains(where:{$0.research==true && $0.phases.contains{$0.id==p}}){return WorkArea.research.tone}
         if let g=store.data.groups.first(where:{$0.id==t.list}),let area=WorkArea(rawValue:g.name){return area.tone}
         return .secondary
+    }
+    private func quick(_ t:Todo){
+        if t.termID != nil || store.data.blockIndex(t.id) != nil {open(t)}
+        else {quickEdit=t}
     }
     private func open(_ t:Todo){
         if let (i,_)=store.data.blockIndex(t.id){manager=TrayEntry(id:store.data.items[i].id)}
@@ -151,6 +156,7 @@ struct Planner:View {
         .onChange(of:store.data.groups){if !store.data.groups.contains(where:{$0.id==selectedList}){selectedList=nil}}
         .sheet(isPresented:$autoPlan){AutoPlan(store:store,first:day){date in focus=date;mode=1;lessonsOnly=false;selectedList=nil}}
         .sheet(item:$manager){m in BlockManager(store:store,id:m.id)}
+        .sheet(item:$quickEdit){item in PlanForm(item:item,store:store,original:item)}
         .sheet(item:$proposed){item in PlanForm(item:item,store:store)}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
     }
@@ -170,7 +176,7 @@ struct Planner:View {
             Text(t.title).font(.caption).lineLimit(1)
             Spacer(minLength:0)
         }.padding(4).background(color(t).opacity(0.13),in:RoundedRectangle(cornerRadius:5))
-            .onTapGesture{open(t)}.draggable(t.id.uuidString).help(t.title)
+            .gesture(TapGesture(count:2).onEnded{_ in quick(t)}.exclusively(before:TapGesture().onEnded{_ in open(t)})).draggable(t.id.uuidString).help(t.title+" · 双击编辑")
     }
     private func monthGrid(_ visible:[Date],_ entries:VisibleSchedule)->some View {
         VStack(spacing:1){
@@ -270,7 +276,7 @@ struct Planner:View {
         let length=CGFloat(min(finish,end).timeIntervalSince(max(start,date))/60)
         let w=width/CGFloat(slot.count)
         let lane=slot.lane
-        return TimeTile(item:t,date:date,snap:max(1,snap),tint:color(t),conflict:slot.conflict,canResize:finish<=end,length:length,width:w,open:{open(t)},resize:{n in
+        return TimeTile(item:t,date:date,snap:max(1,snap),tint:color(t),conflict:slot.conflict,canResize:finish<=end,length:length,width:w,open:{open(t)},quick:{quick(t)},resize:{n in
             if let (i,j)=store.data.blockIndex(t.id){
                 var data=store.data
                 if data.moveBlock(t.id,to:start,minutes:n){_=saveBlock(data,data.items[i].work[j].display(data.items[i]))}
@@ -292,6 +298,7 @@ struct TimeTile:View {
     let length:CGFloat
     let width:CGFloat
     let open:()->Void
+    let quick:()->Void
     let resize:(Int)->Void
     @GestureState var delta:CGFloat=0
     var body:some View {
@@ -310,7 +317,7 @@ struct TimeTile:View {
         }.font(.caption).padding(.horizontal,4).frame(width:max(8,width-3),height:h,alignment:.topLeading)
         .clipped().background(tint.opacity(0.23),in:RoundedRectangle(cornerRadius:5))
         .overlay(alignment:.leading){Rectangle().fill(tint).frame(width:3)}
-        .contentShape(Rectangle()).onTapGesture(perform:open).draggable(item.id.uuidString)
+        .contentShape(Rectangle()).gesture(TapGesture(count:2).onEnded{_ in quick()}.exclusively(before:TapGesture().onEnded{_ in open()})).draggable(item.id.uuidString)
         .overlay(alignment:.bottom){
             if canResize && length>=14 {
                 Capsule().fill(tint).frame(width:min(28,width/2),height:3).frame(height:8)
@@ -326,23 +333,36 @@ struct TimeTile:View {
 struct PlanForm:View {
     @State var item:Todo
     @ObservedObject var store:Store
+    var original:Todo?=nil
+    @State private var error=""
+    private func save(){
+        var next=store.data
+        if let old=original {
+            guard let i=next.items.firstIndex(where:{$0.id==old.id}),next.items[i]==old else{
+                error="日程已变化，请关闭后重新打开。";return
+            }
+            next.items[i]=item
+        } else {next.items.insert(item,at:0)}
+        if store.commit(next){dismiss()} else {error="保存失败，请重试。"}
+    }
     @Environment(\.dismiss) var dismiss
     var body:some View {
         VStack(alignment:.leading,spacing:15){
-            Text("新建日程").font(.title2.bold())
+            Text(original==nil ? "新建日程":"快速编辑日程").font(.title2.bold())
             TextField("任务名称",text:$item.title)
             ScheduleButton(item:$item)
-            if item.timed && store.data.items.contains(where:{!$0.trashed && $0.completed==nil && item.overlaps($0)}){
+            if item.timed && store.data.items.contains(where:{$0.id != item.id && !$0.trashed && $0.completed==nil && item.overlaps($0)}){
                 Label("与已有任务时间重叠",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
             Picker("清单",selection:$item.list){
                 Text("收集箱").tag(nil as UUID?)
                 ForEach(store.data.groups.filter{!$0.isFolder}){g in Text(g.name).tag(Optional(g.id))}
             }
+            if !error.isEmpty {Text(error).foregroundStyle(.orange)}
             HStack{
                 Spacer()
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
-                Button("添加"){var next=store.data;next.items.insert(item,at:0);if store.commit(next){dismiss()}}.keyboardShortcut(.defaultAction)
+                Button(original==nil ? "添加":"保存"){save()}.keyboardShortcut(.defaultAction)
                     .disabled(item.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
         }.padding(24).frame(width:400)

@@ -16,6 +16,8 @@ struct Home:View {
     @State private var tagNames=[String]()
     @State var checked=Set<UUID>()
     @State var batch=false
+    @State var replanning:ReplanRequest?
+    @AppStorage("daySections") private var daySections=true
     @State var ruleEdit:Smart?
     var smart:Smart? {store.data.smart?.first{$0.id.uuidString==filter}}
     @Binding var filter:String
@@ -87,6 +89,7 @@ struct Home:View {
         .onChange(of:filter){draftSchedule=nil;selection=nil;search="";batch=false;checked=[]}
         .onChange(of:search){selection=nil;checked=[]}
         .onChange(of:batch){checked=[];selection=nil}
+        .sheet(item:$replanning){request in ReplanSheet(store:store,request:request){checked=[];batch=false}}
         .sheet(item:$ruleEdit){rule in SmartEditor(rule:rule,store:store,filter:$filter)}
         .sheet(item:$editing){group in
             GroupEditor(group:group,store:store,filter:$filter)
@@ -208,6 +211,13 @@ struct Home:View {
                     Text(title).font(.folio(27)).lineLimit(1).help(title)
                     Text("\(visible.count)").font(.title3).foregroundStyle(.secondary)
                     Spacer()
+                    if todayView {
+                        Button{daySections.toggle()}label:{Image(systemName:daySections ? "rectangle.3.group":"list.bullet")}
+                            .help(daySections ? "切换为普通列表":"按时段分组")
+                    }
+                    if filter=="late" && search.isEmpty && !batch && !visible.isEmpty {
+                        Button("整理逾期"){replanning=ReplanRequest(ids:Set(visible.map(\.id)),overdue:true)}.buttonStyle(.borderless)
+                    }
                     Button{sort.toggle()}label:{Image(systemName:sort ? "flag.fill":"arrow.up.arrow.down")}.help(sort ? "按优先级排序，点击恢复拖动排序":"点击按优先级排序")
                     Button(batch ? "结束":"多选"){batch.toggle()}.keyboardShortcut("m",modifiers:[.command,.shift]).buttonStyle(.borderless)
                 }
@@ -236,22 +246,35 @@ struct Home:View {
                 ContentUnavailableView(search.isEmpty ? "暂无任务":"没有找到匹配项",systemImage:search.isEmpty ? "checkmark.circle":"magnifyingglass")
             } else {
                 ScrollViewReader{proxy in
-                List(visible,selection:batch ? Binding<UUID?>.constant(nil):$selection){item in
-                    row(item).id(item.id).tag(item.id).draggable(item.id.uuidString)
-                    .overlay(alignment:.bottom){if dropRow==item.id {Rectangle().fill(Color.accentColor).frame(height:2)}}
-                    .dropDestination(for:String.self){values,_ in
-                        guard let raw=values.first,let from=store.data.items.firstIndex(where:{$0.id.uuidString==raw}),let to=store.data.items.firstIndex(where:{$0.id==item.id}) else{return false}
-                        guard from != to else{return false}
-                        if todayView,store.data.items[from].isPinned(now) != item.isPinned(now) {return false}
-                        sort=false
-                        store.data.items.move(fromOffsets:IndexSet(integer:from),toOffset:from<to ? to+1:to)
-                        return true
-                    } isTargeted:{active in if active {dropRow=item.id}else if dropRow==item.id {dropRow=nil}}
+                List(selection:batch ? Binding<UUID?>.constant(nil):$selection){
+                    if todayView && daySections {
+                        let groups=DaySection.groups(visible,now,priority:sort)
+                        ForEach(DaySection.allCases){section in
+                            if let list=groups[section],!list.isEmpty {
+                                Section(section.rawValue+" · "+String(list.count)){
+                                    ForEach(list){item in movableRow(item)}
+                                }
+                            }
+                        }
+                    } else {ForEach(visible){item in movableRow(item)}}
                 }.listStyle(.inset)
                 .onAppear{if let id=selection {DispatchQueue.main.async{proxy.scrollTo(id,anchor:.center)}}}
                 }
             }
         }
+    }
+    private func movableRow(_ item:Todo)->some View {
+        row(item).id(item.id).tag(item.id).draggable(item.id.uuidString)
+        .overlay(alignment:.bottom){if dropRow==item.id {Rectangle().fill(Color.accentColor).frame(height:2)}}
+        .dropDestination(for:String.self){values,_ in
+            guard let raw=values.first,let from=store.data.items.firstIndex(where:{$0.id.uuidString==raw}),let to=store.data.items.firstIndex(where:{$0.id==item.id}) else{return false}
+            guard from != to else{return false}
+            if todayView,store.data.items[from].isPinned(now) != item.isPinned(now) {return false}
+            sort=false
+            if todayView && daySections {daySections=false;store.feedback("已切换为手动排序")}
+            store.data.items.move(fromOffsets:IndexSet(integer:from),toOffset:from<to ? to+1:to)
+            return true
+        } isTargeted:{active in if active {dropRow=item.id}else if dropRow==item.id {dropRow=nil}}
     }
     func row(_ item:Todo)->some View {
         HStack(alignment:.top,spacing:12) {
@@ -280,6 +303,10 @@ struct Home:View {
                     Text(store.data.groups.first{$0.id==item.list}?.name ?? "收集箱")
                 }.font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+            if !batch && item.completed==nil && !item.trashed && item.termID==nil {
+                Menu{dateOptions(item)}label:{Image(systemName:"calendar.badge.clock")}
+                    .menuStyle(.borderlessButton).fixedSize().help("快速改期")
+            }
             if todayView && !batch {
                 let pinned=item.isPinned(now)
                 Button{binding(item).wrappedValue.todayPin=pinned ? nil:Habit.key(now)}label:{
@@ -306,8 +333,7 @@ struct Home:View {
             }
             if !item.trashed && item.completed==nil {
                 LaterActions(store:store,item:item)
-                Button("安排到今天"){binding(item).wrappedValue.moveDay(0)}
-                Button("安排到明天"){binding(item).wrappedValue.moveDay(1)}
+                if item.termID==nil {Menu("快速改期"){dateOptions(item)}}
                 Divider()
                 Button(store.book.active==nil ? "为此任务专注":"查看当前专注"){
                     if store.book.active==nil {store.focusRequest=item.id}
