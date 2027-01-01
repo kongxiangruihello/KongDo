@@ -11,8 +11,8 @@ struct CourseHours:Identifiable {
         sessions=lessons.count
         let done=lessons.filter{$0.completed != nil}
         taught=done.count
-        minutes=lessons.reduce(0){$0+$1.minutes}
-        delivered=done.reduce(0){$0+$1.minutes}
+        minutes=lessons.reduce(0){$0+$1.teachingMinutes}
+        delivered=done.reduce(0){$0+$1.teachingMinutes}
     }
     func line(_ unit:Int)->String {
         func hours(_ m:Int)->String {
@@ -44,7 +44,7 @@ struct TeachingLoad {
         courses=Dictionary(grouping:lessons,by:{$0.title.trimmingCharacters(in:.whitespacesAndNewlines)})
             .map{CourseHours($0.key,$0.value)}.sorted{$0.id.localizedStandardCompare($1.id) == .orderedAscending}
     }
-    var basis:String {"每学时 \(unit) 分钟，按课表开始日期和时长折算。仅完成的课程计入已授课，停课和回收站记录不计。"}
+    var basis:String {"每学时 \(unit) 分钟，按开课日折算，按节次排课扣除节间休息。仅完成的课程计入已授课，停课和回收站记录不计。"}
     var document:String {
         (["## 教学工作量",total.line(unit),basis]+courses.map{$0.id+"　"+$0.line(unit)}).joined(separator:"\n\n")
     }

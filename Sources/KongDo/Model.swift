@@ -43,6 +43,7 @@ struct Todo: Codable, Identifiable, Equatable {
     var manualQuadrant:Int?
     var phase:UUID?
     var termID:UUID?
+    var classInfo:LessonInfo?
     var interval:Int?
     var until:Date?
     var skipMissed:Bool?

@@ -6,6 +6,7 @@ struct Term:Identifiable,Codable,Equatable {
     var first=Civil.week(Date())
     var weeks=18
     var suspended:[Todo]=[]
+    var periods:[BellPeriod]?
     func number(_ d:Date)->Int {
         let days=Civil.cal.dateComponents([.day],from:first,to:Civil.week(d)).day ?? 0
         return days/7+1
@@ -53,7 +54,7 @@ struct Academy:Codable,Equatable {
     var valid:Bool {
         validBreaks && Set(terms.map(\.id)).count==terms.count && Set(books.map(\.id)).count==books.count &&
         Set(templates.map(\.id)).count==templates.count && books.allSatisfy{$0.valid} &&
-        terms.allSatisfy{(1...52).contains($0.weeks)}
+        terms.allSatisfy{(1...52).contains($0.weeks) && BellPeriod.valid($0.bells)}
     }
 }
 extension Archive {

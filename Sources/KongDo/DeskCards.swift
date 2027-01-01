@@ -159,7 +159,14 @@ struct DeskLayoutEditor:View {
     autoreleasepool {
         let project=LongGoal(name:"史料整理与研究计划 · 长标题显示测试")
         let summary=ProjectSummary(project,[sample],Civil.cal.startOfDay(for:today))
+        let term=Term(name:"秋季")
+        let rows=term.timetable("中国近现代思想史专题研究",info:LessonInfo(campus:"松江",room:"201",color:3),
+                                weekday:4,range:1...1,pattern:.every,slots:0...1,time:today,minutes:90)
+        let grid=CourseGrid(term:term,grid:WeekSchedule(term,1,rows),edit:{_ in},change:{_ in},suspend:{_ in},
+                            complete:{_ in},place:{_ in},add:{_,_ in})
         let view=VStack(spacing:12){
+            grid.line(480)
+            grid.line(535)
             ProjectTile(row:summary,folder:"科研",compact:true,open:{_ in},pin:{}).frame(width:745)
             ProjectTile(row:summary,folder:"科研",compact:false,open:{_ in},pin:{}).frame(width:330)
             MountainScroll(tint:Palette.jade.tint).frame(height:160)
