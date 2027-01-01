@@ -47,11 +47,13 @@ extension Todo {
     }
     var reminderName:String {
         guard let lead else{return "无"}
+        if alarmOffsets.count>1 {return "\(alarmOffsets.count) 次提醒"+(nagMinutes==nil ? "":" · 持续")}
         if remindAtStart==true && timed {return lead==0 ? "开始时":"开始前 \(lead) 分钟"}
         if lead==0 {return timed ? "截止时":String(format:"当天 %02d:00",Self.wholeHour)}
         return lead==1440 ? "提前一天":"提前 \(lead) 分钟"
     }
     mutating func clearSchedule(){
+        moreLeads=nil;nagMinutes=nil;readThrough=nil;later=nil
         occurrencesLeft=nil;followingDays=nil
         due=nil;timed=false;duration=nil;anchor=nil;lead=nil;remindAtStart=nil
         cycle=nil;extraRule=nil;interval=nil;lastWeekday=nil;until=nil;skipMissed=nil
@@ -59,10 +61,13 @@ extension Todo {
     mutating func applySchedule(_ other:Todo){
         let previous=self
         occurrencesLeft=other.occurrencesLeft;followingDays=other.followingDays
+        moreLeads=other.moreLeads;nagMinutes=other.nagMinutes
+        if other.due==nil {later=nil}
         due=other.due;timed=other.timed;duration=other.duration;lead=other.lead;remindAtStart=other.remindAtStart
         cycle=other.cycle;extraRule=other.extraRule;interval=other.interval;lastWeekday=other.lastWeekday
         until=other.until;skipMissed=other.skipMissed;anchor=other.anchor
         if due != nil {alignPlan(from:previous)}
+        if previous.alertDate != alertDate || previous.alarmOffsets != alarmOffsets {readThrough=nil}
     }
 }
 

@@ -2,16 +2,9 @@ import Foundation
 
 extension Todo {
     var nextDisplayedAlarm:Date? {
-        guard let first=alertDate,first<Date(),let days=followingDays,let due else{return alertDate}
-        var slot=self
-        let key=Habit.key(due)
-        for k in days where k>key {
-            if let day=Recess.date(k) {
-                slot.due=timed ? ScheduleDraft.combine(day,due):day
-                if let date=slot.alertDate,date>=Date(){return date}
-            }
-        }
-        return first
+        let now=Date()
+        let dates=alarmDates()
+        return dates.first{$0>=now} ?? dates.last
     }
     var validRepeatPlan:Bool {
         if let n=occurrencesLeft {
@@ -78,18 +71,38 @@ struct TaskAlarm {
     let id:String
     let title:String
     let date:Date
-    static func events(_ items:[Todo],quiet:Bool)->[Self] {
+    let taskID:UUID
+    let current:Bool
+    static func events(_ items:[Todo],quiet:Bool,now:Date=Date())->[Self] {
         var events=[Self]()
-        for item in items where !item.trashed && item.completed==nil {
+        for item in items where !item.trashed && item.completed==nil && (item.lead != nil || item.later != nil) {
             if Task.isCancelled {break}
             let title=quiet ? "有一项任务提醒":item.title
-            let alarms=item.plannedAlerts()
-            for (i,d) in alarms.enumerated(){
-                let key=item.id.uuidString+(i==0 ? "":".repeat.\(i)")
-                events.append(Self(id:key,title:title,date:d))
+            let dates=item.alarmDates()
+            let current=Set(item.currentDates)
+            var slots=Set(dates)
+            if let step=item.nagMinutes,step>0,!dates.isEmpty {
+                let seconds=Double(step)*60
+                var index=dates.lastIndex(where:{$0<=now}) ?? 0
+                for _ in 0..<12 {
+                    let last=dates[index]
+                    let first=max(1,Int(floor(now.timeIntervalSince(last)/seconds))+1)
+                    let next=index+1<dates.count ? dates[index+1]:Date.distantFuture
+                    for n in first..<(first+12){
+                        let date=last.addingTimeInterval(Double(n)*seconds)
+                        if date>=next || slots.count>=dates.count+12 {break}
+                        slots.insert(date)
+                    }
+                    index+=1
+                    if index>=dates.count || slots.count>=dates.count+12 {break}
+                }
             }
-            if let later=item.laterDate,!alarms.contains(where:{abs($0.timeIntervalSince(later))<1}){
-                events.append(Self(id:"later."+item.id.uuidString,title:title,date:later))
+            let regular=Set(dates)
+            var origin=dates.first ?? now
+            for d in slots.sorted(){
+                let key=item.id.uuidString+"."+String(Int(d.timeIntervalSince1970))
+                if regular.contains(d) {origin=d}
+                events.append(Self(id:key,title:title,date:d,taskID:item.id,current:current.contains(origin)))
             }
         }
         return events

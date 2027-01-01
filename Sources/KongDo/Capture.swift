@@ -54,8 +54,9 @@ struct LaterActions:View {
                 Text(later.formatted())
                 Button("取消稍后提醒"){store.adjustTask(item.id){$0.later=nil}}
             }
+            Button("指定时间…"){AlarmPanel.shared.show(store,item.id)}
             ForEach([10,30,60,120],id:\.self){n in
-                Button("\(n) 分钟后"){store.adjustTask(item.id){$0.later=Date().addingTimeInterval(Double(n)*60)}}
+                Button("\(n) 分钟后"){store.adjustTask(item.id){$0.snooze(Date().addingTimeInterval(Double(n)*60))}}
             }
         }
         Menu("延期"){

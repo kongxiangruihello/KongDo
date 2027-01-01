@@ -33,7 +33,7 @@ struct ProjectPattern:Identifiable,Codable,Equatable {
         name=project.name
         tasks=project.tasks(items).map{source in
             var t=source
-            t.completed=nil;t.todayPin=nil;t.later=nil;t.changes=nil;t.blocks=nil
+            t.completed=nil;t.todayPin=nil;t.later=nil;t.readThrough=nil;t.changes=nil;t.blocks=nil
             t.termID=nil;t.classInfo=nil;t.lessonPlan=nil;t.readPages=nil;t.resources=nil
             t.steps=source.steps.map{$0.fresh}
             return t
@@ -71,7 +71,7 @@ struct ProjectPattern:Identifiable,Codable,Equatable {
             t.followingDays=old.followingDays?.compactMap{key in
                 Recess.date(key).map{Habit.key(Civil.plus($0,offset))}
             }
-            if !alerts {t.lead=nil;t.remindAtStart=nil}
+            if !alerts {t.disableAlarms()}
             return t
         }
         data.updateGoal(result)

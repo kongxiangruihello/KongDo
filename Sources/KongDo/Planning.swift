@@ -37,7 +37,7 @@ extension Archive {
             let t=items[i]
             if done,let due=t.due,let next=t.nextSlot(due,now:now) {
                 var copy=t
-                copy.id=UUID();copy.todayPin=nil;copy.later=nil
+                copy.id=UUID();copy.todayPin=nil;copy.later=nil;copy.readThrough=nil
                 copy.stage=nil
                 copy.changes=nil;copy.related=nil;copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
                 copy.manualQuadrant=nil
@@ -91,6 +91,7 @@ extension Todo {
         }
         if repeatingSchedule {parts.append(repeatName)}
         if let lead {parts.append(remindAtStart==true && timed ? (lead==0 ? "开始时提醒":"开始前 \(lead) 分钟"):lead==0 ? "到时提醒":"提前 \(lead) 分钟")}
+        if lead != nil,alarmOffsets.count>1 {parts.append("共 \(alarmOffsets.count) 次提醒")}
         return parts.joined(separator:" · ")
     }
     static func parse(_ raw:String,now:Date=Date())->Todo {

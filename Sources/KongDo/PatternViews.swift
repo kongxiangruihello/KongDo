@@ -94,7 +94,7 @@ struct ProjectTaskForm:View {
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
                 Button("创建"){
                     var value=task
-                    if !scheduled {value.due=nil;value.lead=nil}
+                    if !scheduled {value.due=nil;value.disableAlarms()}
                     var data=store.data
                     guard data.objectives.contains(where:{$0.phases.contains(where:{$0.id==value.phase})}) else{return}
                     data.items.insert(value,at:0)

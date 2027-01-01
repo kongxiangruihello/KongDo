@@ -37,6 +37,9 @@ struct Todo: Codable, Identifiable, Equatable {
     var cycle:Cycle?
     var anchor:Date?
     var lead:Int?
+    var moreLeads:[Int]?
+    var nagMinutes:Int?
+    var readThrough:Date?
     var duration:Int?
     var stage:String?
     // Round-trip metadata from older archives without using it for routing or sorting.
@@ -120,7 +123,7 @@ struct Archive: Codable, Equatable {
         guard items.allSatisfy({$0.validRepeatPlan}),validDays,registry.valid,validJournals,school.valid,validGoals,validResources,validBlocks,
               items.allSatisfy({$0.validReading && $0.validDossier}) && school.templates.allSatisfy({$0.validDossier}) && school.terms.flatMap({$0.suspended}).allSatisfy({$0.validDossier}),
               Set((smart ?? []).map(\.id)).count==(smart ?? []).count,
-              items.allSatisfy({ (1...99).contains($0.interval ?? 1) && (0...525600).contains($0.lead ?? 0) }),
+              items.allSatisfy({ (1...99).contains($0.interval ?? 1) && (0...525600).contains($0.lead ?? 0) && $0.validAlarms }),
                Set(habitsList.map(\.id)).count==habitsList.count, habitsList.allSatisfy({$0.valid}),
               version == 1, Set(groups.map(\.id)).count == groups.count,
               Set((stages ?? []).map(\.id)).count==(stages ?? []).count,

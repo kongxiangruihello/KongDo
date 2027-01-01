@@ -217,20 +217,7 @@ struct SchedulePicker:View {
         }.buttonStyle(.plain).foregroundStyle(selected ? Color.blue:.primary)
     }
     private var reminders:some View {
-        Group{
-            choice("不提醒",draft.value.lead==nil){draft.value.lead=nil;draft.value.remindAtStart=nil;page=0}
-            if draft.range {
-                choice("开始时",draft.value.remindAtStart==true && draft.value.lead==0){draft.value.lead=0;draft.value.remindAtStart=true;page=0}
-            }
-            ForEach([0,5,10,15,30,60,120,1440],id:\.self){n in
-                let zero=draft.result.timed ? "截止时":String(format:"当天 %02d:00",Todo.wholeHour)
-                let title=n==0 ? zero:n==1440 ? "提前一天":"提前 \(n) 分钟"
-                choice(title,draft.value.lead==n && draft.value.remindAtStart != true){
-                    draft.value.lead=n;draft.value.remindAtStart=nil;page=0
-                }
-            }
-            Text("提前提醒以截止时间为基准。").font(.caption).foregroundStyle(.secondary)
-        }
+        AlarmOptions(draft:$draft)
     }
     private var dateChoices:some View {
         VStack(alignment:.leading,spacing:12){

@@ -14,15 +14,18 @@ import SwiftUI
         if CommandLine.arguments.contains("--smoke-test") || CommandLine.arguments.contains("--feed-test"){
             do {try Self.check();exit(0)} catch {print(error);exit(1)}
         }
+        Alerts.shared.prepare()
     }
     var body:some Scene {
         Window("KongDo",id:"home"){
             Workspace(store:store).onAppear{QuickPanel.shared.register(store);store.installClock()
-                if Storage.ready{HabitNotices.shared.update(store.data.habits ?? []);Alerts.shared.refresh(store.data.items);AppUpdateInstaller.acknowledgeLaunch()}}
+                if Storage.ready{Alerts.shared.connect(store);HabitNotices.shared.update(store.data.habits ?? []);Alerts.shared.refresh(store.data.items);AppUpdateInstaller.acknowledgeLaunch()}}
         }.defaultSize(width:1220,height:800)
         .commands {
             LibraryCommands(store:store)
             CommandMenu("导航"){
+                Button("提醒中心"){AlarmPanel.shared.show(store)}
+                Divider()
                 ForEach(Module.allCases){m in
                     Button(m.rawValue){store.module=m}.keyboardShortcut(KeyEquivalent(m.shortcut))
                 }
@@ -48,6 +51,7 @@ import SwiftUI
         try todayPinChecks()
         try scheduleDraftChecks()
         try repeatPlanChecks()
+        try alarmDeskChecks()
         try checkFocus()
         try habitChecks()
         checkDashboard()

@@ -218,6 +218,7 @@ struct Home:View {
                     if filter=="late" && search.isEmpty && !batch && !visible.isEmpty {
                         Button("整理逾期"){replanning=ReplanRequest(ids:Set(visible.map(\.id)),overdue:true)}.buttonStyle(.borderless)
                     }
+                    Button{AlarmPanel.shared.show(store)}label:{Image(systemName:"bell")}.help("提醒中心 · 查看待确认提醒")
                     Button{sort.toggle()}label:{Image(systemName:sort ? "flag.fill":"arrow.up.arrow.down")}.help(sort ? "按优先级排序，点击恢复拖动排序":"点击按优先级排序")
                     Button(batch ? "结束":"多选"){batch.toggle()}.keyboardShortcut("m",modifiers:[.command,.shift]).buttonStyle(.borderless)
                 }
