@@ -114,7 +114,7 @@ struct LiveMarkdownEditor:NSViewRepresentable {
                     for m in re.matches(in:v.string,options:.withTransparentBounds,range:region){handler(m)}
                 }
                 apply("^(#{1,6} )[^\\r\\n]*"){m in
-                    storage.addAttribute(.font,value:NSFont.boldSystemFont(ofSize:type.size+15-CGFloat(m.range(at:1).length)*2),range:m.range)
+                    storage.addAttribute(.font,value:NSFont.boldSystemFont(ofSize:type.size+15-Double(m.range(at:1).length)*2),range:m.range)
                     mark(m.range(at:1))
                 }
                 apply("^(> )[^\\r\\n]*"){m in

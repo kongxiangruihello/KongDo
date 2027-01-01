@@ -101,7 +101,7 @@ struct MarkdownPreview:View {
         } else if style=="rule" {Divider()}
         else if style=="gap" {Color.clear.frame(height:3)}
         else if style.hasPrefix("#") {
-            inline(block.content).font(.folio(max(size,size+15-CGFloat(style.count)*2))).padding(.top,5)
+            inline(block.content).font(.folio(max(size,size+15-Double(style.count)*2))).padding(.top,5)
         } else if style=="quote" {
             inline(block.content).foregroundStyle(.secondary).padding(.leading,12).overlay(alignment:.leading){Capsule().fill(Color.accentColor).frame(width:3)}
         } else if style=="body" {inline(block.content)}
