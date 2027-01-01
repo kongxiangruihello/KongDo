@@ -9,6 +9,8 @@ struct PortfolioPage:View {
     @State private var filter:OutputType?
     @State private var query=""
     @State private var year=Civil.cal.component(.year,from:Date())
+    @State private var academicYear=TeachingLoad.schoolYear(Date())
+    @State private var creditFilter=0
     @State private var selection:UUID?
     @State private var record:OutputRecord?
     @State private var editing:AppointmentPlan?
@@ -20,8 +22,9 @@ struct PortfolioPage:View {
                 Picker("成果视图",selection:$mode){
                     Text("全部档案").tag(0)
                     Text("聘期考核").tag(1)
-                    Text("年度总结").tag(2)
-                }.pickerStyle(.segmented).labelsHidden().frame(width:315)
+                    Text("自然年").tag(2)
+                    Text("学年").tag(3)
+                }.pickerStyle(.segmented).labelsHidden().frame(width:385)
                 Spacer()
                 if mode==1 {Button("新增聘期"){editing=AppointmentPlan()}}
                 Menu("登记成果"){
@@ -40,13 +43,13 @@ struct PortfolioPage:View {
         .sheet(item:$editing){value in PlanEditor(store:store,value:value){selection=$0}}
         .onChange(of:store.searchTarget,initial:true){
             if let r=store.data.records.first(where:{$0.id==store.searchTarget}){
-                mode=0;filter=nil;query="";record=r;store.searchTarget=nil
+                mode=0;filter=nil;creditFilter=0;query="";record=r;store.searchTarget=nil
             }
         }
     }
     private var library:some View {
         let found=store.data.records.filter{r in
-            (filter==nil || r.kind==filter) && (query.isEmpty || r.searchText.localizedStandardContains(query))
+            (creditFilter==0 || r.credited==(creditFilter==1)) && (filter==nil || r.kind==filter) && (query.isEmpty || r.searchText.localizedStandardContains(query))
         }.sorted{$0.day>$1.day}
         return VStack(spacing:14){
             HStack{
@@ -54,6 +57,9 @@ struct PortfolioPage:View {
                     Text("全部").tag(nil as OutputType?)
                     ForEach(OutputType.allCases,id:\.self){k in Text(k.rawValue).tag(Optional(k))}
                 }.labelsHidden().pickerStyle(.menu).frame(width:155)
+                Picker("统计状态",selection:$creditFilter){
+                    Text("全部").tag(0);Text("已计入").tag(1);Text("仅跟踪").tag(2)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:195)
                 TextField("检索题名、作者角色、刊物或编号",text:$query)
                 Text("\(found.count) 项").foregroundStyle(.secondary)
             }
@@ -63,7 +69,7 @@ struct PortfolioPage:View {
         }
     }
     private var reportView:some View {
-        let report=OutputReport(store.data,year:year,plan:mode==1 ? plan:nil,minutes:unit)
+        let report=OutputReport(store.data,year:mode==3 ? academicYear:year,plan:mode==1 ? plan:nil,minutes:unit,schoolYear:mode==3)
         return VStack(alignment:.leading,spacing:14){
             HStack{
                 if mode==1 {
@@ -71,6 +77,9 @@ struct PortfolioPage:View {
                         ForEach(plans){p in Text(p.name+" · "+dayTitle(p.first)).tag(Optional(p.id))}
                     }.frame(maxWidth:320)
                     Button("编辑聘期"){editing=plan}
+                } else if mode==3 {
+                    Stepper(String(academicYear)+"–"+String(academicYear+1)+" 学年",value:$academicYear,in:1000...9998).fixedSize()
+                    Button("本学年"){academicYear=TeachingLoad.schoolYear(Date())}
                 } else {
                     Stepper("\(String(year)) 年",value:$year,in:1000...9999).fixedSize()
                     Button("今年"){year=Civil.cal.component(.year,from:Date())}
@@ -100,10 +109,11 @@ struct PortfolioPage:View {
             if report.load.total.sessions>0 {
                 Label(report.load.total.line(report.load.unit)+" · 每学时 "+String(report.load.unit)+" 分钟",systemImage:"graduationcap")
             }
+            if let status=report.teachingStatus {Text(status).font(.headline).foregroundStyle(palette.tint)}
             Text("其中　"+report.details.joined(separator:"　")).font(.callout)
             Text("共 \(report.entries.count) 项 · 按成果日期统计已勾选的记录，含起止两日。导出不含内部备注。").foregroundStyle(.secondary)
             if report.entries.isEmpty {
-                ContentUnavailableView("本期暂无计入的成果",systemImage:"doc.text",description:Text("在档案中打开一条记录，确认日期并勾选「计入聘期和年度总结」。"))
+                ContentUnavailableView("本期暂无计入的成果",systemImage:"doc.text",description:Text("在档案中打开一条记录，确认日期并勾选「计入聘期、自然年和学年统计」。"))
             } else {rows(report.entries)}
         }
     }
@@ -165,7 +175,10 @@ struct OutputEditor:View {
                 Picker("类型",selection:$value.subtype){ForEach(value.kind.types,id:\.self){Text($0).tag($0)}}
                 Picker("阶段",selection:$value.stage){ForEach(value.kind.stages,id:\.self){Text($0).tag($0)}}
                 DatePicker("成果日期",selection:outputDate($value.day),displayedComponents:.date)
-                Toggle("计入聘期和年度总结",isOn:$value.credited)
+                Toggle("计入聘期、自然年和学年统计",isOn:$value.credited)
+                if store.data.hasSimilar(value){
+                    Label("可能已有同名成果或相同编号，保存前请核对。",systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
+                }
                 TextField("本人角色或署名顺序",text:$value.role)
                 TextField(value.kind.source,text:$value.source)
                 TextField("DOI、ISBN、编号或链接",text:$value.reference)
@@ -184,10 +197,10 @@ struct OutputEditor:View {
                 }.keyboardShortcut(.defaultAction).disabled(!value.valid)
             }
         }.padding(22).frame(width:610,height:620)
-        .alert("发现同名同类型的关联成果",isPresented:$duplicate){
+        .alert("发现可能重复的成果",isPresented:$duplicate){
             Button("取消",role:.cancel){}
             Button("仍然保存"){saveRecord()}
-        } message:{Text("该项目下已有相同名称和类型的成果，请确认是否需要分别登记。")}
+        } message:{Text("存在相同编号、链接或同类型同名成果，请核对后再决定是否分别登记。")}
         .alert("删除这条成果档案？",isPresented:$deleting){
             Button("取消",role:.cancel){}
             Button("删除",role:.destructive){
@@ -229,7 +242,13 @@ private struct PlanEditor:View {
                 TextField("聘期名称",text:$value.name)
                 DatePicker("起始日期",selection:outputDate($value.first),displayedComponents:.date)
                 DatePicker("结束日期",selection:outputDate($value.last),displayedComponents:.date)
+                Button("从起始日计算三年聘期"){value.threeYears()}.disabled(value.first>99961231)
+                Text("统计包含起止两日。目标按个人填写值计算，未设目标时仅统计数量。").font(.caption).foregroundStyle(.secondary)
                 if value.last<value.first {Text("结束日期早于起始日期").foregroundStyle(.red)}
+                Section("已授教学目标"){
+                    TextField("目标学时（0 表示不设目标）",value:Binding(get:{value.teachingTarget ?? 0},set:{value.teachingTarget=$0==0 ? nil:$0}),format:.number.grouping(.never))
+                    Text("只计已标记授课的课次，学时长度沿用教学工作量设置。").font(.caption)
+                }
                 Section("分类目标（0 表示只统计数量）"){
                     ForEach(OutputType.allCases,id:\.self){kind in
                         let goal=Binding<Int>(get:{value.targets[kind.rawValue] ?? 0},set:{value.targets[kind.rawValue]=$0})

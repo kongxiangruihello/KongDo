@@ -7,6 +7,7 @@ struct Term:Identifiable,Codable,Equatable {
     var weeks=18
     var suspended:[Todo]=[]
     var periods:[BellPeriod]?
+    var revisions:[LessonRevision]?
     func number(_ d:Date)->Int {
         let days=Civil.cal.dateComponents([.day],from:first,to:Civil.week(d)).day ?? 0
         return days/7+1

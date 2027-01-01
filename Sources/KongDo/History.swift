@@ -89,11 +89,14 @@ extension Storage {
         get{snapshot}
         set{_ = commit(newValue)}
     }
-    @discardableResult func commit(_ candidate:Archive,history replacement:EditHistory?=nil)->Bool {
+    @discardableResult func commit(_ candidate:Archive,history replacement:EditHistory?=nil,lessonReason:String="",makeup:Bool=false)->Bool {
         guard let database else{return false}
         let old=snapshot
         var next=candidate
-        if replacement==nil {next.updateDossiers(old)}
+        if replacement==nil {
+            next.recordLessonChanges(old,reason:lessonReason,makeup:makeup)
+            next.updateDossiers(old)
+        }
         if old==next {if let replacement {history=replacement};return true}
         do {
             if old != Archive(){try database.backup(old,auto:true)}

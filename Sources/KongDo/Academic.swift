@@ -37,6 +37,7 @@ struct SemesterPage:View {
     @State private var seedWeek:Int?
     @State private var seedDay=1
     @State private var seedSlot=0
+    @State private var historyTerm:Term?
     @State private var workload:Term?
     @State private var copying:Term?
     @State private var archiveLesson:Todo?
@@ -96,7 +97,8 @@ struct SemesterPage:View {
                 Button("新建学期"){newTerm=true}
                 Spacer()
                 if let t=active {
-                    Button("教学工作量"){workload=t}
+                    Button("变更记录"){historyTerm=t}
+                    Button("教学进度与工作量"){workload=t}
                     Button("排课",systemImage:"plus"){seedWeek=nil;seedDay=1;seedSlot=0;adding=true}.buttonStyle(.borderedProminent)
                 }
             }
@@ -145,6 +147,7 @@ struct SemesterPage:View {
         .sheet(item:$place){t in CoursePlace(store:store,item:t,info:t.classInfo ?? LessonInfo(room:t.classPlace))}
         .sheet(item:$archiveLesson){row in CourseFile(store:store,initial:row)}
         .sheet(item:$copying){t in CopyCourseSheet(store:store,target:t)}
+        .sheet(item:$historyTerm){term in LessonHistory(term:term)}
         .sheet(item:$workload){term in TeachingSheet(store:store,term:term)}
         .sheet(isPresented:$newTerm){TermForm{t in store.data.school.terms.insert(t,at:0);selected=t.id;week=0}}
         .sheet(isPresented:$adding){if let t=active {LessonForm(term:t,store:store,seedDay:seedDay,seedSlot:seedSlot,seedWeek:seedWeek){n in week=useGrid ? n:0}}}
@@ -285,23 +288,32 @@ struct MoveClass:View {
     let term:Term
     let item:Todo
     @State var time:Date
+    @State private var reason=""
+    @State private var issue=""
     @Environment(\.dismiss) var dismiss
     let done:(Date)->Void
     var body:some View {
         let makeup=term.suspended.contains{$0.id==item.id}
         var candidate=item
         candidate.schedule(time,minutes:item.minutes)
-        let clash=store.data.items.contains{!$0.trashed && candidate.overlaps($0)}
+        let clash=store.data.calendarClash(candidate)
         return VStack(spacing:16){
             if clash {Text("新时间与已有日程冲突，请核对。").foregroundStyle(.orange)}
             Text((makeup ? "补课 · ":"调课 · ")+item.title).font(.title2.bold())
+            Text("原安排 · "+LessonRevision.line(item)).foregroundStyle(.secondary)
             DatePicker("新开始时间",selection:$time)
+            TextField("变更原因（可选）",text:$reason)
+            if !issue.isEmpty {Text(issue).foregroundStyle(.orange)}
             if let v=store.data.school.vacation(time){Text("新时间位于"+v.season.rawValue+"，请确认是否上课。").foregroundStyle(.orange)}
             HStack{
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
                 Button("确认"){
-                    if makeup {store.data.resumeLesson(item.id,term:term.id,at:time)}
-                    else if let i=store.data.items.firstIndex(where:{$0.id==item.id}){store.data.items[i].schedule(time,minutes:item.minutes)}
+                    var db=store.data
+                    if makeup,db.school.terms.contains(where:{$0.id==term.id && $0.suspended.contains(item)}) {
+                        db.resumeLesson(item.id,term:term.id,at:time)
+                    } else if !makeup,let i=db.items.firstIndex(of:item){db.items[i]=candidate}
+                    else {issue="课程已变化，请重新打开";return}
+                    guard db.validBlocks,store.commit(db,lessonReason:reason,makeup:makeup) else{issue="保存失败，请重试";return}
                     done(time);dismiss()
                 }
             }

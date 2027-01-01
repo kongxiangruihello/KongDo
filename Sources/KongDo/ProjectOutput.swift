@@ -46,11 +46,13 @@ struct ProjectOutputMenu:View {
 
 extension Archive {
     func hasSimilar(_ value:OutputRecord)->Bool {
-        guard let link=value.link else{return false}
         let name=value.title.trimmingCharacters(in:.whitespacesAndNewlines)
+        let key=value.identifierKey
         return records.contains{r in
-            r.id != value.id && r.link==link && r.kind==value.kind && r.subtype==value.subtype &&
-            r.title.trimmingCharacters(in:.whitespacesAndNewlines).localizedCaseInsensitiveCompare(name) == .orderedSame
+            guard r.id != value.id,r.kind==value.kind else{return false}
+            if !key.isEmpty && r.identifierKey==key {return true}
+            return !name.isEmpty && r.subtype==value.subtype &&
+                r.title.trimmingCharacters(in:.whitespacesAndNewlines).localizedCaseInsensitiveCompare(name) == .orderedSame
         }
     }
 }

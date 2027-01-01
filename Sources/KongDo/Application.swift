@@ -83,6 +83,7 @@ import SwiftUI
         try journalChecks()
         try portfolioChecks()
         try facultyChecks()
+        try facultyReviewChecks()
         try timetableChecks()
         try courseFileChecks()
         try mergeChecks()

@@ -170,6 +170,9 @@ struct CourseGrid:View {
         let today=Civil.cal.isDateInToday(date)
         return VStack(spacing:4){
             Text("周"+Habit.labels[d]).font(.headline)
+            if !grid.columns[d].isEmpty {
+                Text(String(grid.columns[d].count)+" 次课").font(.caption2)
+            } else {Text("无课").font(.caption2).opacity(0.65)}
             Text(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits))).font(.caption.monospacedDigit())
         }.frame(maxWidth:.infinity).padding(.vertical,6)
             .foregroundStyle(today ? Color.white:Color.primary)
@@ -190,7 +193,10 @@ struct CourseGrid:View {
                 if !continuation,let a=t.blockStart,let b=t.due {
                     Text(BellPeriod.clock(BellPeriod.minute(a))+"–"+BellPeriod.clock(BellPeriod.minute(b))).font(.caption.monospacedDigit())
                 }
-                if !t.classPlace.isEmpty {Text(t.classPlace).font(.caption).foregroundStyle(.secondary).lineLimit(2)}
+                if !continuation,let info=t.classInfo,!info.location.isEmpty {
+                    if !info.campus.isEmpty {Text(info.campus).font(.caption).foregroundStyle(t.classColor).lineLimit(1)}
+                    if !info.room.isEmpty {Text(info.room).font(.callout.weight(.medium)).lineLimit(2)}
+                } else if !t.classPlace.isEmpty {Text(t.classPlace).font(.caption).foregroundStyle(.secondary).lineLimit(2)}
             }.padding(8).frame(maxWidth:.infinity,minHeight:62,alignment:.topLeading)
                 .background(t.classColor.opacity(continuation ? 0.075:0.15),in:RoundedRectangle(cornerRadius:8))
                 .overlay(alignment:.leading){Capsule().fill(t.classColor).frame(width:3).padding(.vertical,6)}
@@ -230,7 +236,7 @@ struct CourseGrid:View {
     var body:some View {
         VStack(spacing:6){
             HStack(spacing:5){
-                Text("节次").frame(width:86)
+                Text("第 "+String(term.number(grid.days[0]))+" 周").font(.folio(16)).frame(width:86)
                 ForEach(0..<7,id:\.self){d in caption(d)}
             }
             ScrollView{

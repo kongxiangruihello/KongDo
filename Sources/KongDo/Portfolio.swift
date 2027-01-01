@@ -84,8 +84,9 @@ struct AppointmentPlan:Identifiable,Codable,Equatable {
     var first=Habit.key(Date())
     var last=Habit.key(Civil.plus(Civil.cal.date(byAdding:.year,value:3,to:Date()) ?? Date(),-1))
     var targets=[String:Int]()
+    var teachingTarget:Int?
     var valid:Bool {
-        !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && first<=last && Recess.date(first) != nil && Recess.date(last) != nil && targets.allSatisfy{(OutputType(rawValue:$0.key) != nil || OutputDetail(rawValue:$0.key) != nil) && (0...9999).contains($0.value)}
+        (0...99999).contains(teachingTarget ?? 0) && !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && first<=last && Recess.date(first) != nil && Recess.date(last) != nil && targets.allSatisfy{(OutputType(rawValue:$0.key) != nil || OutputDetail(rawValue:$0.key) != nil) && (0...9999).contains($0.value)}
     }
 }
 struct Portfolio:Codable,Equatable {
@@ -112,13 +113,23 @@ struct OutputReport {
     let entries:[OutputRecord]
     let targets:[String:Int]
     let load:TeachingLoad
-    init(_ a:Archive,year:Int,plan:AppointmentPlan?,minutes:Int=45){
-        let first=plan?.first ?? year*10000+101
-        let last=plan?.last ?? year*10000+1231
+    let teachingTarget:Int
+    init(_ a:Archive,year:Int,plan:AppointmentPlan?,minutes:Int=45,schoolYear:Bool=false){
+        let period=schoolYear ? TeachingLoad.range(year):(year*10000+101)...(year*10000+1231)
+        let first=plan?.first ?? period.lowerBound
+        let last=plan?.last ?? period.upperBound
         load=TeachingLoad(a,days:first...last,minutes:minutes)
-        title=(plan?.name ?? "\(year) 年度教学科研总结")+" · "+dayTitle(first)+" 至 "+dayTitle(last)
+        let heading=schoolYear ? "\(year)–\(year+1) 学年教学科研总结":"\(year) 年度教学科研总结"
+        title=(plan?.name ?? heading)+" · "+dayTitle(first)+" 至 "+dayTitle(last)
         targets=plan?.targets ?? [:]
+        teachingTarget=plan?.teachingTarget ?? 0
         entries=a.records.filter{$0.credited && (first...last).contains($0.day)}.sorted{$0.day>$1.day}
+    }
+    var teachingStatus:String? {
+        guard teachingTarget>0 else{return nil}
+        let missing=teachingTarget*load.unit-load.total.delivered
+        let remaining=(Double(max(0,missing))/Double(load.unit)).formatted(.number.precision(.fractionLength(0...2)))
+        return "个人教学目标 "+String(teachingTarget)+" 学时 · "+(missing<=0 ? "已达标":"还差 "+remaining+" 学时")
     }
     func count(_ k:OutputType)->Int {entries.filter{$0.kind==k}.count}
     func metric(_ name:String,_ n:Int)->String {
@@ -132,7 +143,8 @@ struct OutputReport {
     func summary(_ k:OutputType)->String {metric(k.rawValue,count(k))}
     var document:String {
         var lines=["# "+title,"共计入 \(entries.count) 项成果。"+OutputType.allCases.map{summary($0)}.joined(separator:"，")+"。"]
-        if load.total.sessions>0 {lines.append(load.document)}
+        if load.total.sessions>0 || teachingTarget>0 {lines.append(load.document)}
+        if let teachingStatus {lines.append(teachingStatus)}
         lines.append("## 成果分项（已包含在分类统计中）")
         lines.append(details.joined(separator:"，"))
         for kind in OutputType.allCases where count(kind)>0 {

@@ -14,6 +14,7 @@ struct Recess:Codable,Identifiable,Equatable {
     var note=""
     var targets:[BreakGoal]?
     var countWeekends:Bool?
+    var opening:Int?
     init(_ season:SeasonBreak,from start:Date,to end:Date){
         self.season=season;first=Habit.key(start);last=Habit.key(end)
     }
@@ -26,7 +27,7 @@ struct Recess:Codable,Identifiable,Equatable {
     var start:Date {Self.date(first) ?? .distantPast}
     var end:Date {Self.date(last) ?? .distantPast}
     var days:Int {(Civil.cal.dateComponents([.day],from:start,to:end).day ?? 0)+1}
-    var valid:Bool {validGoals && first<=last && Self.date(first) != nil && Self.date(last) != nil}
+    var valid:Bool {validGoals && (opening.map{$0>last && Self.date($0) != nil} ?? true) && first<=last && Self.date(first) != nil && Self.date(last) != nil}
     func includes(_ date:Date)->Bool {let key=Habit.key(date);return key>=first && key<=last}
     func containsClass(_ task:Todo)->Bool{
         guard !task.trashed,task.termID != nil,let begin=task.blockStart,let finish=task.due else{return false}
@@ -63,6 +64,7 @@ struct RecessPage:View {
     @State private var editing:Recess?
     @State private var planning:Recess?
     @State private var removing:Recess?
+    @State private var now=Date()
     var body:some View {
         VStack(alignment:.leading,spacing:16){
             HStack(spacing:12){
@@ -85,6 +87,7 @@ struct RecessPage:View {
                 }
             }
         }.padding(22)
+        .onReceive(Timer.publish(every:60,on:.main,in:.common).autoconnect()){now=$0}
         .sheet(item:$planning){v in BreakGoals(store:store,id:v.id)}
         .sheet(item:$editing){v in RecessEditor(store:store,value:v)}
         .alert("删除这段假期？",isPresented:Binding(get:{removing != nil},set:{if !$0 {removing=nil}}),presenting:removing){v in
@@ -99,13 +102,19 @@ struct RecessPage:View {
                 Image(systemName:v.season.symbol).foregroundStyle(v.season.color).font(.title2)
                 Text(v.season.rawValue).font(.folio(22))
                 Text(v.caption).monospacedDigit()
-                Text("共 \(v.days) 天 · "+v.status(Date())).foregroundStyle(.secondary)
+                Text("共 \(v.days) 天 · "+v.status(now)).foregroundStyle(.secondary)
                 Spacer()
                 Button("专项计划"){planning=v}.buttonStyle(.borderedProminent)
                 Button("查看日历"){store.breakTarget=v.start;store.module = .calendar}
                 Button("编辑"){editing=v}
                 Button("删除",role:.destructive){removing=v}
             }
+            HStack(spacing:16){
+                ProgressView(value:Double(v.dayIndex(now)),total:Double(max(1,v.days))).tint(v.season.color).frame(maxWidth:240)
+                Text("假期进度 "+String(v.dayIndex(now))+" / "+String(v.days)+" 天").monospacedDigit()
+                Spacer()
+                Label(v.openingLabel(now),systemImage:"graduationcap").foregroundStyle(.secondary)
+            }.font(.callout)
             if !v.note.isEmpty {Text(v.note).textSelection(.enabled)}
             if !lessons.isEmpty {
                 DisclosureGroup("假期内已有 \(lessons.count) 节课"){
@@ -134,6 +143,12 @@ struct RecessEditor:View {
                 value.first=Habit.key(new);value.last=max(value.first,value.last)
             }),displayedComponents:.date)
             DatePicker("假期末日",selection:Binding(get:{value.end},set:{value.last=Habit.key($0)}),in:value.start...,displayedComponents:.date)
+            Toggle("按校历设置开学日",isOn:Binding(get:{value.opening != nil},set:{on in
+                value.opening=on ? Habit.key(Civil.plus(value.end,1)):nil
+            }))
+            if value.opening != nil {
+                DatePicker("开学日",selection:Binding(get:{value.opening.flatMap(Recess.date) ?? Civil.plus(value.end,1)},set:{value.opening=Habit.key($0)}),in:Civil.plus(value.end,1)...,displayedComponents:.date)
+            }
             TextField("备注，例如学年、返校安排",text:$value.note)
             if clash {Text("与其他假期重叠，请核对起止日期。").foregroundStyle(.orange)}
             else {Text("共 \(value.days) 天 · 保留已有 \(existing) 节课").foregroundStyle(.secondary)}
@@ -148,7 +163,10 @@ struct RecessEditor:View {
                     if data.school.validBreaks && store.commit(data){dismiss()}
                 }.disabled(clash || !value.valid).keyboardShortcut(.defaultAction)
             }
-        }.padding(24).frame(width:425)
+        }.padding(24).frame(width:450)
+        .onChange(of:value.last){
+            if let opening=value.opening,opening<=value.last {value.opening=Habit.key(Civil.plus(value.end,1))}
+        }
     }
 }
 

@@ -18,7 +18,7 @@ struct CourseHours:Identifiable {
         func hours(_ m:Int)->String {
             (Double(m)/Double(max(1,unit))).formatted(.number.precision(.fractionLength(0...2)))
         }
-        return "已授课 \(taught) 次 · \(hours(delivered)) 学时　已排课 \(sessions) 次 · \(hours(minutes)) 学时"
+        return "已授课 \(taught) 次 · \(hours(delivered)) 学时　已排课 \(sessions) 次 · \(hours(minutes)) 学时　"+remaining(unit)
     }
 }
 
@@ -78,16 +78,20 @@ struct TeachingSheet:View {
                 Spacer()
                 Stepper("每学时 \(unit) 分钟",value:$unit,in:1...120)
             }
-            Text(load.total.line(unit)).font(.folio(20)).padding(18).frame(maxWidth:.infinity,alignment:.leading)
+            Text(load.total.line(unit)).font(.folio(18)).lineLimit(2).padding(18).frame(maxWidth:.infinity,alignment:.leading)
                 .background(Color.accentColor.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
             Text(load.basis).font(.callout).foregroundStyle(.secondary)
             if load.courses.isEmpty {ContentUnavailableView("暂无排课",systemImage:"calendar")}
             else {
                 List(load.courses){row in
-                    HStack{
-                        Text(row.id).font(.headline).lineLimit(2)
-                        Spacer()
-                        Text(row.line(unit)).monospacedDigit()
+                    VStack(alignment:.leading,spacing:7){
+                        HStack{
+                            Text(row.id).font(.headline).lineLimit(2)
+                            Spacer()
+                            Text(String(row.taught*100/max(row.sessions,1))+"%").monospacedDigit()
+                        }
+                        ProgressView(value:Double(row.taught),total:Double(max(1,row.sessions)))
+                        Text(row.line(unit)).monospacedDigit().foregroundStyle(.secondary)
                     }.padding(.vertical,8)
                 }
             }
