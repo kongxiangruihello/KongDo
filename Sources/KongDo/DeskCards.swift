@@ -185,7 +185,7 @@ struct DeskLayoutEditor:View {
             grid.line(535)
             ProjectTile(row:summary,folder:"科研",compact:true,open:{_ in},pin:{}).frame(width:745)
             ProjectTile(row:summary,folder:"科研",compact:false,open:{_ in},pin:{}).frame(width:330)
-            MountainScroll(tint:Palette.jade.tint).frame(height:160)
+            DeskMasthead(date:today,season:"春季学期",completed:3,total:7,tint:Palette.jade.tint)
             HStack(spacing:44){
                 PomodoroDial(remaining:3600,ratio:0,size:300,color:.blue,paused:false)
                 PomodoroDial(remaining:1800,ratio:0.5,size:300,color:.blue,paused:true)

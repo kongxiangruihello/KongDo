@@ -9,6 +9,9 @@ struct NavigationRail:View {
     let reduce:Bool
     let navigate:(Module)->Void
     let commands:()->Void
+    @AppStorage("railOrder") private var order=""
+    @AppStorage("railHidden") private var hidden=""
+    @State private var customize=false
     @State private var hover:Module?
     var body:some View {
         VStack(spacing:7){
@@ -23,14 +26,16 @@ struct NavigationRail:View {
                 }.padding(.horizontal,10).frame(maxWidth:.infinity).frame(height:32)
                     .background(.white.opacity(0.10),in:RoundedRectangle(cornerRadius:9))
             }.keyboardShortcut("k",modifiers:.command).help("快速命令 · ⌘K")
-            VStack(spacing:2){
-                ForEach(Module.allCases){m in
-                    if m == .focus || m == .goals || m == .transfer {
-                        Rectangle().fill(.white.opacity(0.13)).frame(height:1).padding(.vertical,4).padding(.horizontal,8)
-                    }
-                    railItem(m)
-                }
-            }.frame(maxHeight:.infinity).padding(.vertical,3)
+            VStack(spacing:3){
+                ForEach(Module.rail(order,hidden,current:current)){m in railItem(m)}
+                Spacer(minLength:0)
+            }.padding(.top,8)
+            Button{customize=true}label:{
+                HStack{
+                    Image(systemName:"slider.horizontal.3")
+                    if !compact {Text("自定义侧边栏");Spacer()}
+                }.padding(.horizontal,10).frame(height:29)
+            }.help("自定义侧边栏")
             Divider().overlay(.white.opacity(0.12))
             HStack{
                 SettingsLink{
@@ -49,6 +54,7 @@ struct NavigationRail:View {
         }.padding(.horizontal,compact ? 7:11).padding(.vertical,10).frame(width:compact ? 58:168)
             .foregroundStyle(.white).buttonStyle(.plain)
             .background(LinearGradient(colors:[Color(red:0.09,green:0.23,blue:0.23),Color(red:0.05,green:0.12,blue:0.16)],startPoint:.topLeading,endPoint:.bottomTrailing))
+            .sheet(isPresented:$customize){RailLayout(order:$order,hidden:$hidden)}
     }
     private var collapse:some View {
         Button{preference.toggle()}label:{Image(systemName:compact ? "chevron.right.2":"chevron.left.2").frame(width:24,height:24)}
@@ -68,7 +74,7 @@ struct NavigationRail:View {
                 .foregroundStyle(.white.opacity(active ? 1:0.84))
                 .background(active ? palette.tint:hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
                 .overlay(alignment:.leading){if active {Capsule().fill(Color(red:0.98,green:0.79,blue:0.48)).frame(width:3,height:18)}}
-                .frame(maxHeight:.infinity).contentShape(Rectangle())
+                .contentShape(Rectangle())
         }.help(m.rawValue+" · ⌘"+String(m.shortcut).uppercased()).accessibilityLabel(m.rawValue)
             .onHover{hover=$0 ? m:nil}
             .animation(reduce ? nil:.easeOut(duration:0.14),value:active)

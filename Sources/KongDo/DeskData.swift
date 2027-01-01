@@ -1,12 +1,12 @@
 import SwiftUI
 
 enum DeskBlock:String,CaseIterable,Identifiable {
-    case today="今日任务",focus="今日专注",writing="目标与写作",hours="专注分布",year="年度足迹",habits="今日习惯",schedule="今日时间轴",late="已逾期"
+    case today="今日任务",schedule="今日时间轴",writing="项目与写作",late="已逾期",focus="今日专注",habits="今日习惯",year="年度足迹",hours="专注分布"
     var id:String {rawValue}
     static func order(_ value:String)->[Self]{
         var list=[Self]()
         for key in value.split(separator:"|"){
-            if let block=Self(rawValue:String(key)),!list.contains(block){list.append(block)}
+            if let block=Self(rawValue:key=="目标与写作" ? "项目与写作":String(key)),!list.contains(block){list.append(block)}
         }
         return list+allCases.filter{!list.contains($0)}
     }

@@ -18,14 +18,14 @@ struct SearchEntry:Identifiable {
         }
     }
     static func find(_ query:String,in data:Archive)->[Self] {
-        let tokens=query.split(whereSeparator:{$0.isWhitespace}).map(String.init)
-        guard !tokens.isEmpty else{return []}
+        guard !query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return []}
+        return matches(query,rows:catalog(data))
+    }
+    static func catalog(_ data:Archive)->[Self]{
         var hits=[Self]()
+        hits.reserveCapacity(data.items.count)
         func add(_ id:UUID,_ title:String,_ type:String,_ target:Module,_ detail:String,_ attached:Bool=false){
-            let text=title+" "+type+" "+detail
-            if tokens.allSatisfy({text.localizedStandardContains($0)}){
-                hits.append(Self(id:id,title:title,type:type,target:target,details:detail,hasMaterials:attached))
-            }
+            hits.append(Self(id:id,title:title,type:type,target:target,details:detail,hasMaterials:attached))
         }
         for d in data.logs.keys.sorted(by:>) {
             if let log=data.logs[d] {add(log.id,dayTitle(d),"日志",.journal,log.lines(true).joined(separator:" "))}
@@ -45,14 +45,43 @@ struct SearchEntry:Identifiable {
             let lesson=[t.subject,t.lessonPlan?.outline ?? "",t.classInfo?.location ?? ""].joined(separator:" ")
             add(t.id,t.title,kind,.tasks,lesson+" "+detail+" "+(t.outputKind ?? "")+" "+refs,!t.materials.isEmpty)
         }
+        return hits
+    }
+    static func matches(_ query:String,rows:[Self])->[Self]{
+        let tokens=query.split(whereSeparator:{$0.isWhitespace}).map(String.init)
+        guard !tokens.isEmpty else{return []}
         let exact=query.trimmingCharacters(in:.whitespacesAndNewlines)
-        return hits.filter{$0.title.localizedStandardContains(exact)}+hits.filter{!$0.title.localizedStandardContains(exact)}
+        var primary=[Self](),secondary=[Self]()
+        for row in rows {
+            if Task.isCancelled {return []}
+            let titleMatch=row.title.localizedStandardContains(exact)
+            if titleMatch && tokens.count==1 {primary.append(row);continue}
+            let text=row.title+" "+row.type+" "+row.details
+            guard tokens.allSatisfy({text.localizedStandardContains($0)}) else{continue}
+            if titleMatch {primary.append(row)}else{secondary.append(row)}
+        }
+        return primary+secondary
+    }
+}
+private actor SearchSession {
+    private var source:Archive?
+    private var rows=[SearchEntry]()
+    func search(_ text:String,_ data:Archive)->[SearchEntry] {
+        guard !Task.isCancelled else{return []}
+        if source != data {
+            let fresh=SearchEntry.catalog(data)
+            guard !Task.isCancelled else{return []}
+            rows=fresh;source=data
+        }
+        return SearchEntry.matches(text,rows:rows)
     }
 }
 private struct SearchRequest:Equatable {let query:String;let archive:Archive}
 struct GlobalSearch:View {
     @ObservedObject var store:Store
     @State private var text=""
+    @State private var session=SearchSession()
+    @State private var searching=false
     @State private var results=[SearchEntry]()
     @State private var scope=0
     @State private var item:Todo?
@@ -64,6 +93,8 @@ struct GlobalSearch:View {
             HStack{
                 Image(systemName:"magnifyingglass")
                 TextField("搜索任务、附件、日志、成果、书稿、项目和习惯",text:$text).textFieldStyle(.plain).focused($input)
+                if searching {ProgressView().controlSize(.small)}
+                if !text.isEmpty {Button{ text="";input=true }label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).help("清空搜索")}
                 Button("关闭"){dismiss()}.keyboardShortcut(.cancelAction)
             }.font(.title3)
             Divider()
@@ -101,12 +132,13 @@ struct GlobalSearch:View {
         }.frame(width:680,height:480).padding(20)
         .onAppear{input=true}
         .task(id:SearchRequest(query:text,archive:store.data)){
-            try? await Task.sleep(for:.milliseconds(160))
+            results=[]
+            guard !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{searching=false;return}
+            searching=true
+            try? await Task.sleep(for:.milliseconds(120))
             guard !Task.isCancelled else{return}
-            let data=store.data,q=text
-            let job=Task.detached(priority:.userInitiated){SearchEntry.find(q,in:data)}
-            let matches=await withTaskCancellationHandler(operation:{await job.value},onCancel:{job.cancel()})
-            if !Task.isCancelled {results=matches}
+            let found=await session.search(text,store.data)
+            if !Task.isCancelled {results=found;searching=false}
         }
         .sheet(item:$resourceHit){ResourceEditor(store:store,row:$0)}
         .sheet(item:$item){t in

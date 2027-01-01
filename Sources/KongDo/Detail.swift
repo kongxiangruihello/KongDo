@@ -75,11 +75,27 @@ struct Inspector:View {
             Divider()
             footer
         }.frame(minWidth:290)
+        .onAppear{projectExpanded=item.phase != nil || item.outputKind != nil}
         .sheet(isPresented:$manageBlocks){BlockManager(store:store,id:item.id)}
         .sheet(isPresented:$writeNote){NoteEditor(store:store,original:item)}
     }
     private var details:some View {
             Form {
+                Section("任务设置"){
+                    Picker("清单",selection:$item.list){
+                        Text("收集箱").tag(nil as UUID?)
+                        ForEach(store.data.groups.filter{!$0.isFolder}){group in Text(group.name).tag(Optional(group.id))}
+                    }
+                    Picker("优先级",selection:$item.priority){
+                        Text("P1 · 高").tag(1)
+                        Text("P2 · 中").tag(2)
+                        Text("P3 · 低").tag(3)
+                        Text("无").tag(4)
+                    }
+                    TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
+                }
+                if let later=item.laterDate,later>Date(){HStack{Label("稍后提醒 · "+later.formatted(),systemImage:"bell");Button("取消提醒"){item.later=nil}}}
+                Section("子任务"){StepOutline(task:$item)}
                 Section("备注"){
                     if !item.notes.isEmpty {
                         Text(item.formattedPreview).lineLimit(5).textSelection(.enabled)
@@ -92,15 +108,21 @@ struct Inspector:View {
                         Text("预计 \(item.estimateMinutes) 分钟 · 专注 "+clockText(store.data.actualSeconds(item.id))).font(.caption)
                     }
                 }
-                Section("归属与分类") {
+                Section{
+                    DisclosureGroup("项目与成果",isExpanded:$projectExpanded){
+                        projectFields
+                    }
+                    DisclosureGroup("专注分类"){
                     Picker("专注分类",selection:$item.workArea){
                         Text("自动识别").tag(nil as String?)
                         ForEach(WorkArea.allCases){area in Text(area.rawValue).tag(Optional(area.rawValue))}
                     }
-                    Picker("清单",selection:$item.list){
-                        Text("收集箱").tag(nil as UUID?)
-                        ForEach(store.data.groups.filter{!$0.isFolder}){group in Text(group.name).tag(Optional(group.id))}
                     }
+                }
+            }.formStyle(.grouped).scrollContentBackground(.hidden).background(StudyPaper()).disabled(item.trashed)
+    }
+    @State private var projectExpanded=false
+    @ViewBuilder private var projectFields:some View {
                     if !store.data.objectives.isEmpty {
                         Picker("项目阶段",selection:$item.phase){
                             Text("未关联").tag(nil as UUID?)
@@ -122,21 +144,10 @@ struct Inspector:View {
                             }
                         }
                     }
-                    Picker("优先级",selection:$item.priority){
-                        Text("P1 · 高").tag(1)
-                        Text("P2 · 中").tag(2)
-                        Text("P3 · 低").tag(3)
-                        Text("无").tag(4)
-                    }
-                    Picker("学术成果",selection:$item.outputKind){
+                    Picker("成果类型",selection:$item.outputKind){
                         Text("不计成果").tag(nil as String?)
                         ForEach(Todo.outputs,id:\.self){kind in Text(kind).tag(Optional(kind))}
                     }
-                    TextField("标签",text:$item.labels,prompt:Text("空格或逗号分隔"))
-                }
-                if let later=item.laterDate,later>Date(){HStack{Label("稍后提醒 · "+later.formatted(),systemImage:"bell");Button("取消提醒"){item.later=nil}}}
-                Section("子任务"){StepOutline(task:$item)}
-            }.formStyle(.grouped).scrollContentBackground(.hidden).background(StudyPaper()).disabled(item.trashed)
     }
     private var footer:some View {
             HStack {

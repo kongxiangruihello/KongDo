@@ -35,13 +35,7 @@ struct TodayAgendaSnapshot {
         agenda=entries
         current=entries.first{$0.blockStart!<=now && $0.due!>now}
         next=entries.first{$0.blockStart!>now}
-        var longest:Todo?
-        for row in entries where row.due!>now {
-            if let old=longest,old.due!>row.blockStart! {
-                clashes.insert(old.id);clashes.insert(row.id)
-            }
-            if row.due! > (longest?.due ?? .distantPast){longest=row}
-        }
+        clashes=Self.conflicts(entries,now:now)
         let start=Date(timeIntervalSince1970:ceil(now.timeIntervalSince1970/60)*60)
         for range in hours.windows(now) {
             var cursor=max(start,range.start)
@@ -53,6 +47,17 @@ struct TodayAgendaSnapshot {
             }
             if range.end.timeIntervalSince(cursor)>=60 {gaps.append(DateInterval(start:cursor,end:range.end))}
         }
+    }
+    static func conflicts(_ entries:[Todo],now:Date)->Set<UUID>{
+        var clashes=Set<UUID>()
+        var longest:Todo?
+        for row in entries where row.completed==nil && row.due!>now {
+            if let old=longest,old.due!>row.blockStart! {
+                clashes.insert(old.id);clashes.insert(row.id)
+            }
+            if row.due! > (longest?.due ?? .distantPast){longest=row}
+        }
+        return clashes
     }
     static func clock(_ d:Date)->String {
         let c=Civil.cal

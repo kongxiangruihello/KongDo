@@ -117,6 +117,12 @@ struct TodayPlan {
     let due:[Todo]
     let overdue:[Todo]
     let timeline:[Todo]
+    let clashes:Set<UUID>
+    let upcomingCourse:Todo?
+    func taskRows(showDone:Bool,schedule:Bool)->[Todo] {
+        let courses=Set(timeline.filter{$0.termID != nil}.map(\.id))
+        return due.filter{(showDone || $0.completed==nil) && (!schedule || !courses.contains($0.id))}
+    }
     let complete:Int
     let focus:Int
     let habits:[HabitStats]
@@ -124,17 +130,33 @@ struct TodayPlan {
     init(_ data:Archive,now:Date) {
         let c=Civil.cal
         let day=c.startOfDay(for:now)
-        let live=data.items.filter{!$0.trashed}
+        var dueRows=[Todo](),lateRows=[Todo](),agenda=[Todo]()
+        var next:Todo?
         let tomorrow=Civil.plus(day,1),key=Habit.key(day)
-        due=live.filter{$0.due.map{$0>=day && $0<tomorrow} ?? false}.sorted{a,b in
+        for t in data.items where !t.trashed {
+            if let end=t.due {
+                if end>=day && end<tomorrow {dueRows.append(t)}
+                if end<day && t.completed==nil {lateRows.append(t)}
+                if t.timed,end>day,let start=t.blockStart {
+                    if start<tomorrow && (t.completed==nil || t.termID != nil) {agenda.append(t)}
+                    if start>=tomorrow,t.termID != nil,t.completed==nil,start<(next?.blockStart ?? .distantFuture){next=t}
+                }
+            }
+            if t.completed==nil {
+                for block in t.work where !block.done && block.start<tomorrow && block.end>day {agenda.append(block.display(t))}
+            }
+        }
+        upcomingCourse=next
+        due=dueRows.sorted{a,b in
             if (a.completed==nil) != (b.completed==nil) {return a.completed==nil}
             if (a.todayPin==key) != (b.todayPin==key) {return a.todayPin==key}
             if a.priority != b.priority {return a.priority<b.priority}
             return (a.due ?? now)<(b.due ?? now)
         }
         complete=due.filter{$0.completed != nil}.count
-        overdue=live.filter{$0.completed==nil && ($0.due ?? now)<day}.sorted{($0.due ?? now)<($1.due ?? now)}
-        timeline=VisibleSchedule(data,days:[day]).rows.filter(\.timed)
+        overdue=lateRows.sorted{($0.due ?? now)<($1.due ?? now)}
+        timeline=agenda.sorted{$0.blockStart!<$1.blockStart!}
+        clashes=TodayAgendaSnapshot.conflicts(timeline,now:now)
         let book=data.focus ?? FocusBook()
         focus=Int(book.daily()[day] ?? 0)
         habits=(data.habits ?? []).filter{!$0.archived && $0.scheduled(day)}.map{HabitStats($0,book.history,now:now)}
@@ -151,6 +173,17 @@ func checkDashboard(){
     let plan=TodayPlan(Archive(items:[old,scheduled,done,deleted],habits:[Habit(name:"读书",start:day)]),now:now)
     precondition(plan.due.count==2 && plan.ratio==0.5 && plan.overdue==[old] && plan.timeline==[scheduled] && plan.habits.count==1)
     precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==9)
+    var course=Todo(title:"经学史",termID:UUID())
+    course.schedule(day.addingTimeInterval(3800),minutes:40)
+    var tomorrow=Todo(title:"课程",termID:course.termID)
+    tomorrow.schedule(Civil.plus(day,1),minutes:45)
+    let combined=TodayPlan(Archive(items:[scheduled,course,tomorrow]),now:day)
+    precondition(combined.taskRows(showDone:false,schedule:true)==[scheduled])
+    precondition(combined.taskRows(showDone:false,schedule:false).count==2)
+    precondition(combined.clashes==[scheduled.id,course.id] && combined.upcomingCourse==tomorrow)
+    let rows=SearchEntry.catalog(Archive(items:[Todo(title:"资料",notes:"经学史"),course]))
+    precondition(SearchEntry.matches("经学史",rows:rows).map(\.title)==["经学史","资料"])
+    precondition(SearchEntry.matches("经学史 课程",rows:rows).map(\.id)==[course.id])
     print("Dashboard checks passed: due, progress, overdue, timeline, habits and empty state")
 }
 

@@ -55,6 +55,7 @@ import SwiftUI
         try checkFocus()
         try habitChecks()
         checkDashboard()
+        railLayoutChecks()
         try goalChecks()
         try academicChecks()
         try exchangeChecks()

@@ -54,10 +54,9 @@ struct Dashboard:View {
         let plan=TodayPlan(store.data,now:now)
         let blocks=DeskBlock.order(order).filter{visibility($0).wrappedValue}
         return ScrollView {
-            VStack(spacing:18){
+            VStack(spacing:14){
                 if let d=store.data.pinned {DayRibbon(entry:d,compact:false){dayManager=true}}
                 banner(plan)
-                if schedule {LessonRibbon(agenda:LessonAgenda(store.data,now),now:now){course=$0}}
                 HStack(spacing:0){
                     summary("待办",String(plan.due.count-plan.complete),"checklist",palette.tint){list("today")}
                     Divider().frame(height:26)
@@ -67,14 +66,6 @@ struct Dashboard:View {
                     Divider().frame(height:26)
                     summary("习惯达标","\(plan.habits.filter{$0.done($0.today)}.count) / \(plan.habits.count)","leaf",.green){store.module = .habits}
                 }.studySurface()
-                if today,let next=plan.due.first(where:{$0.completed==nil}){
-                    HStack(spacing:16){
-                        Label(next.isPinned(now) ? "今日置顶":"下一项",systemImage:next.isPinned(now) ? "pin.fill":"arrow.right.circle")
-                            .font(.folio(18)).foregroundStyle(palette.tint)
-                        Divider().frame(height:24)
-                        taskRow(next)
-                    }.padding(16).background(palette.tint.opacity(0.09),in:RoundedRectangle(cornerRadius:14))
-                }
                 if blocks.isEmpty {Button("恢复首页内容"){reset()}}
                 else if blocks.count==1 {card(blocks[0],plan)}
                 else {
@@ -106,41 +97,22 @@ struct Dashboard:View {
     }
     private func reset(){order="";yearVisible=true;hoursVisible=true;showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
     private func banner(_ plan:TodayPlan)->some View {
-        HStack(spacing:24){
-            ZStack{
-                Circle().stroke(.white.opacity(0.17),lineWidth:9)
-                Circle().trim(from:0,to:CGFloat(plan.ratio)).stroke(Color(red:1,green:0.73,blue:0.49),style:StrokeStyle(lineWidth:9,lineCap:.round)).rotationEffect(.degrees(-90))
-                Text("\(Int(plan.ratio*100))%").font(.system(size:24,weight:.medium,design:.serif))
-            }.frame(width:95,height:95)
-            VStack(alignment:.leading,spacing:10){
-                HStack(spacing:10){
-                    Text(now.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits))).monospacedDigit()
-                    Rectangle().fill(.white.opacity(0.45)).frame(width:1,height:12)
-                    Text(now.formatted(.dateTime.weekday(.wide)))
-                    Text(store.data.school.vacation(now)?.season.rawValue ?? Civil.label(now))
-                }.font(.callout).opacity(0.94)
-                HStack(spacing:13){
-                    Text("今日案头").font(.folio(34)).tracking(3)
-                    Text("日课").font(.folio(13)).tracking(1).padding(4).background(Color(red:0.7,green:0.22,blue:0.13),in:RoundedRectangle(cornerRadius:3)).overlay(RoundedRectangle(cornerRadius:3).stroke(.white.opacity(0.55)))
-                }
-                Text(plan.due.isEmpty ? "今天还没有到期任务":"今日到期 \(plan.due.count) 项，已完成 \(plan.complete) 项").font(.body)
-            }
-            Spacer()
+        DeskMasthead(date:now,season:store.data.school.vacation(now)?.season.rawValue ?? Civil.label(now),completed:plan.complete,total:plan.due.count,tint:palette.tint)
+        .overlay(alignment:.trailing){
             VStack(alignment:.trailing,spacing:22){
-                HStack(spacing:18){
-                    Button{dayManager=true}label:{Label("倒数纪念日",systemImage:"calendar.badge.clock")}
-                    Button{store.module = .journal}label:{Label("今日日志",systemImage:"book.pages")}
-                    Button{arranging=true}label:{Label("自定义首页",systemImage:"slider.horizontal.3")}
-                }.buttonStyle(.plain)
+                HStack(spacing:16){
+                    Button{dayManager=true}label:{Image(systemName:"calendar.badge.clock")}.help("倒数纪念日")
+                    Button{store.module = .journal}label:{Image(systemName:"book.pages")}.help("今日日志")
+                    Button{arranging=true}label:{Image(systemName:"slider.horizontal.3")}.help("自定义首页")
+                }.font(.title3).buttonStyle(.plain).padding(10).background(Color.black.opacity(0.22),in:Capsule())
                 Button{quick=true}label:{
-                    Label("快速添加任务",systemImage:"plus").padding(.horizontal,14).padding(.vertical,9).background(.white.opacity(0.15),in:Capsule())
+                    Label("快速添加任务",systemImage:"plus").font(.body.weight(.medium)).foregroundStyle(Color(red:0.06,green:0.18,blue:0.18)).padding(.horizontal,14).padding(.vertical,9).background(Color(red:1,green:0.94,blue:0.81),in:Capsule())
                 }.buttonStyle(.plain).keyboardShortcut("n",modifiers:[.command,.shift])
                 .popover(isPresented:$quick,arrowEdge:.bottom){
                     DeskEntry(store:store,text:$entryText,selected:$entryProject,phase:$entryPhase).foregroundStyle(.primary)
                 }
-            }
-        }.padding(.horizontal,narrow ? 20:30).padding(.vertical,narrow ? 19:29).foregroundStyle(.white)
-        .background(MountainScroll(tint:palette.tint)).clipShape(RoundedRectangle(cornerRadius:12))
+            }.foregroundStyle(.white).padding(.trailing,24)
+        }
     }
     private func panel<Content:View>(_ name:String,_ icon:String,_ color:Color,_ action:@escaping ()->Void,@ViewBuilder rows:()->Content)->some View {
         VStack(alignment:.leading,spacing:14){
@@ -164,6 +136,7 @@ struct Dashboard:View {
             Button{store.data.setCompleted([t.id],t.completed==nil)}label:{
                 Image(systemName:t.completed==nil ? "circle":"checkmark.circle.fill").font(.title3).foregroundStyle([Color.red,.orange,.blue,.teal][t.priority-1])
             }.buttonStyle(.plain).help("切换完成状态")
+            if t.isPinned(now){Image(systemName:"pin.fill").foregroundStyle(.orange).help("今日置顶")}
             Button{editing=t}label:{
                 Text(t.title).lineLimit(2).strikethrough(t.completed != nil).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(.plain)
@@ -175,9 +148,9 @@ struct Dashboard:View {
         }
     }
     private func tasksPanel(_ plan:TodayPlan)->some View {
-        let tasks=plan.due.filter{showDone || $0.completed==nil}
+        let tasks=plan.taskRows(showDone:showDone,schedule:schedule)
         return panel("今日任务","checklist",.teal,{list("today")}){
-            if tasks.isEmpty {Text(plan.due.isEmpty ? "点击「快速添加任务」或按 ⇧⌘N。":"今天到期的任务已全部完成。").foregroundStyle(.secondary)}
+            if tasks.isEmpty {Text(plan.due.isEmpty ? "点击「快速添加任务」或按 ⇧⌘N。":plan.complete==plan.due.count ? "今天到期的任务已全部完成。":"课程安排见今日时间轴。").foregroundStyle(.secondary)}
             ForEach(Array(tasks.prefix(6))){t in taskRow(t)}
             if tasks.count>6 {Button("查看其余 \(tasks.count-6) 项"){list("today")}.buttonStyle(.borderless)}
         }
@@ -189,20 +162,37 @@ struct Dashboard:View {
         }
     }
     private func timePanel(_ plan:TodayPlan)->some View {
-        panel("今日时间轴","calendar",.indigo,{store.module = .calendar}){
-            if plan.timeline.isEmpty {Text("在日历中安排有具体时间的任务。").foregroundStyle(.secondary)}
-            ForEach(plan.timeline){t in
-                Button{store.calendarTarget=t.id;store.module = .calendar}label:{
-                    HStack(spacing:14){
-                        VStack(alignment:.trailing,spacing:4){
-                            Text((t.blockStart ?? now).formatted(date:.omitted,time:.shortened))
-                            Text((t.due ?? now).formatted(date:.omitted,time:.shortened)).foregroundStyle(.secondary)
-                        }.font(.caption.monospacedDigit()).frame(width:74,alignment:.trailing)
-                        Capsule().fill(Color.indigo.opacity(0.65)).frame(width:4,height:36)
-                        Text(t.title).lineLimit(2)
+        let rows=plan.timeline
+        let next=plan.upcomingCourse
+        return panel("今日时间轴","calendar",palette.tint,{store.module = .calendar}){
+            if rows.isEmpty {Text("今天没有定时日程").foregroundStyle(.secondary)}
+            ForEach(rows){t in
+                Button{
+                    if t.termID != nil {course=t}
+                    else {store.calendarTarget=t.id;store.module = .calendar}
+                }label:{
+                    HStack(spacing:12){
+                        VStack(alignment:.trailing,spacing:3){
+                            Text(TodayAgendaSnapshot.clock(t.blockStart ?? now))
+                            Text(TodayAgendaSnapshot.clock(t.due ?? now)).foregroundStyle(.secondary)
+                        }.font(.caption.monospacedDigit()).frame(width:44)
+                        Capsule().fill(t.termID==nil ? palette.tint:t.classColor).frame(width:3,height:34)
+                        VStack(alignment:.leading,spacing:3){
+                            Text(t.title).lineLimit(2)
+                            if t.termID != nil {
+                                Text([t.subject,t.classPlace].filter{!$0.isEmpty}.joined(separator:" · ")).font(.caption).lineLimit(1).foregroundStyle(.secondary)
+                            }
+                        }
                         Spacer()
-                        if plan.timeline.contains(where:{t.overlaps($0)}){Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)}
+                        if t.termID != nil {Text(LessonAgenda.countdown(t,now)).font(.caption).foregroundStyle(palette.tint)}
+                        if plan.clashes.contains(t.id){Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange).help("日程冲突")}
                     }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+            if let next {
+                Divider()
+                Button{course=next}label:{
+                    HStack{Text("下次课").foregroundStyle(.secondary);Text(next.title).lineLimit(1);Spacer();Text(next.blockStart!.formatted(.dateTime.month().day().hour().minute()))}
                 }.buttonStyle(.plain)
             }
         }
@@ -273,5 +263,40 @@ private struct MovableCard<Content:View>:View {
                 order=DeskBlock.swapping(source,block,in:order)
                 return true
             } isTargeted:{target=$0}
+    }
+}
+
+struct DeskMasthead:View {
+    let date:Date
+    let season:String
+    let completed:Int
+    let total:Int
+    let tint:Color
+    var body:some View {
+        HStack(spacing:22){
+            VStack(spacing:1){
+                Text(date.formatted(.dateTime.month(.wide))).font(.folio(17))
+                Text(date.formatted(.dateTime.day(.twoDigits))).font(.system(size:52,weight:.regular,design:.serif)).monospacedDigit()
+                Text(date.formatted(.dateTime.weekday(.wide))).font(.callout)
+            }.frame(width:88)
+            Rectangle().fill(.white.opacity(0.32)).frame(width:1,height:90)
+            VStack(alignment:.leading,spacing:10){
+                HStack{
+                    Text("今日案头").font(.folio(31)).tracking(3)
+                    Text("日课").font(.folio(12)).padding(5).background(Color(red:0.68,green:0.23,blue:0.14),in:RoundedRectangle(cornerRadius:4))
+                }
+                Text(date.formatted(.dateTime.year())+"   ·   "+season).font(.callout)
+                HStack(spacing:12){
+                    GeometryReader{g in
+                        Capsule().fill(.white.opacity(0.24)).overlay(alignment:.leading){
+                            Capsule().fill(Color(red:1,green:0.82,blue:0.57)).frame(width:g.size.width*CGFloat(completed)/CGFloat(max(total,1)))
+                        }
+                    }.frame(width:112,height:5)
+                    Text(total==0 ? "今日无到期任务":"已完成 \(completed) / \(total)").font(.callout).monospacedDigit()
+                }
+            }
+            Spacer()
+        }.padding(.horizontal,24).frame(height:154).foregroundStyle(.white)
+        .background(MountainScroll(tint:tint)).clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
     }
 }
