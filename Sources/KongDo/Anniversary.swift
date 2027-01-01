@@ -68,6 +68,19 @@ struct DayRibbon:View {
 struct DayManager:View {
     @ObservedObject var store:Store
     let close:()->Void
+    var embedded=false
+    var now=Date()
+    private var ordered:[Anniversary]{
+        let today=Habit.key(now)
+        return store.data.specialDays.sorted{a,b in
+            if a.id==b.id {return false}
+            if a.id==store.data.pinnedDay {return true}
+            if b.id==store.data.pinnedDay {return false}
+            let x=a.occurrence(now),y=b.occurrence(now)
+            if (x<today) != (y<today) {return x>=today}
+            return x<today ? x>y:x<y
+        }
+    }
     @AppStorage("pinDaysInBar") private var inBar=false
     @State private var draft:Anniversary?
     @State private var pin=true
@@ -78,7 +91,7 @@ struct DayManager:View {
             HStack{
                 Text("倒数纪念日").font(.system(size:18,weight:.semibold))
                 Spacer()
-                Button("关闭",action:close)
+                if !embedded {Button("关闭",action:close)}
             }
             if let value=draft {
                 editor(Binding(get:{draft ?? value},set:{draft=$0}))
@@ -88,14 +101,15 @@ struct DayManager:View {
                 Text("置顶后显示在弹窗和首页顶部。").font(.caption).foregroundStyle(.secondary)
                 ScrollView{
                     LazyVStack(alignment:.leading,spacing:12){
-                        ForEach(store.data.specialDays){d in
+                        ForEach(ordered){d in
                             HStack{
                                 Button{edit(d)}label:{
                                     VStack(alignment:.leading,spacing:4){
                                         Text(d.name).lineLimit(1).font(.headline)
-                                        Text(dayTitle(d.occurrence(Date()))+" · "+d.distance(Date())).font(.caption).foregroundStyle(.secondary)
+                                        Text(dayTitle(d.occurrence(now))+(d.annual ? " · 每年":"")).font(.caption).foregroundStyle(.secondary)
                                     }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                                 }.buttonStyle(.plain)
+                                Text(d.distance(now)).font(.headline).foregroundStyle(Color.accentColor)
                                 let active=store.data.pinnedDay==d.id
                                 Button{
                                     var a=store.data;a.pinnedDay=active ? nil:d.id;save(a)

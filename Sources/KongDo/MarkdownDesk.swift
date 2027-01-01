@@ -7,6 +7,11 @@ struct MarkdownNote:Identifiable,Equatable,Codable {
     var source=""
     var modified=Date()
     var pinned=false
+    var folder:String?
+    var tags:String?
+    var favorite:Bool?
+    var related:[UUID]?
+    var pictures:[String:Data]?
     var name:String {
         let key=title.trimmingCharacters(in:.whitespacesAndNewlines)
         return key.isEmpty ? "未命名笔记":key
@@ -24,19 +29,32 @@ struct MarkdownBlock:Identifiable {
     let id:Int
     let style:String
     let content:String
+    let offset:Int
     static func parse(_ source:String)->[Self]{
         var result=[Self](),code=[String]()
         var fence:String?
+        var offset=0,skip=0
         func add(_ style:String,_ content:String){
-            result.append(Self(id:result.count,style:style,content:content))
+            result.append(Self(id:result.count,style:style,content:content,offset:offset))
         }
-        for line in source.replacingOccurrences(of:"\r\n",with:"\n").components(separatedBy:"\n") {
+        let lines=(source as NSString).components(separatedBy:"\n")
+        for (index,line) in lines.enumerated() {
+            defer{offset+=line.utf16.count+1}
+            if index<skip {continue}
             let text=line.trimmingCharacters(in:.whitespacesAndNewlines)
             if let marker=fence {
                 if text.hasPrefix(marker){add("code",code.joined(separator:"\n"));code=[];fence=nil}
                 else {code.append(line)}
             } else if text.hasPrefix("~~~") || text.hasPrefix("```") {
                 fence=String(text.prefix(3))
+            } else if MarkdownNote.imageKey(text) != nil {add("image",text)}
+            else if text.hasPrefix("|"),index+1<lines.count,lines[index+1].trimmingCharacters(in:.whitespacesAndNewlines).hasPrefix("|"),lines[index+1].contains("---"),lines[index+1].allSatisfy({$0.isWhitespace || "|-:".contains($0)}) {
+                skip=index+2
+                var rows=[text]
+                while skip<lines.count,lines[skip].trimmingCharacters(in:.whitespaces).hasPrefix("|"){
+                    rows.append(lines[skip]);skip+=1
+                }
+                add("table",rows.joined(separator:"\n"))
             } else if text=="---" || text=="***" {add("rule","")}
             else if text.hasPrefix(">") {add("quote",String(text.dropFirst()).trimmingCharacters(in:.whitespaces))}
             else if let marker=["###### ","##### ","#### ","### ","## ","# ","- [ ] ","- [x] ","- [X] ","- ","* ","+ "].first(where:{text.hasPrefix($0)}){
@@ -50,13 +68,32 @@ struct MarkdownBlock:Identifiable {
 }
 struct MarkdownPreview:View {
     let source:String
+    let pictures:[String:Data]
+    let target:Int?
+    let visit:(UUID)->Void
     private func inline(_ text:String)->Text {
         let options=AttributedString.MarkdownParsingOptions(interpretedSyntax:.inlineOnlyPreservingWhitespace)
-        return Text((try? AttributedString(markdown:text,options:options)) ?? AttributedString(text))
+        let linked=text.replacingOccurrences(of:"\\[\\[([A-Fa-f0-9-]{36})\\|([^\\]]+)\\]\\]",with:"[$2](kongnote://$1)",options:.regularExpression)
+        return Text((try? AttributedString(markdown:linked,options:options)) ?? AttributedString(text))
     }
     @ViewBuilder private func render(_ block:MarkdownBlock)->some View {
         let style=block.style
-        if style=="code" {
+        if style=="image",let key=MarkdownNote.imageKey(block.content),let data=pictures[key],let image=NSImage(data:data) {
+            Image(nsImage:image).resizable().scaledToFit().frame(maxHeight:460)
+        } else if style=="table" {
+            let rows=block.content.components(separatedBy:"\n")
+            ScrollView(.horizontal){
+                Grid(alignment:.leading,horizontalSpacing:16,verticalSpacing:8){
+                    ForEach(rows.indices,id:\.self){i in
+                        let cells=rows[i].trimmingCharacters(in:CharacterSet(charactersIn:" |")).components(separatedBy:"|")
+                        GridRow{
+                            ForEach(cells.indices,id:\.self){j in inline(cells[j]).font(i==0 ? .headline:.body)}
+                        }
+                        Divider()
+                    }
+                }
+            }
+        } else if style=="code" {
             Text(verbatim:block.content).font(.system(.body,design:.monospaced)).padding(12)
                 .frame(maxWidth:.infinity,alignment:.leading).background(Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:8))
         } else if style=="rule" {Divider()}
@@ -74,13 +111,17 @@ struct MarkdownPreview:View {
         }
     }
     var body:some View {
+        ScrollViewReader{proxy in
         ScrollView{
             LazyVStack(alignment:.leading,spacing:8){
                 ForEach(MarkdownBlock.parse(source)){block in render(block)}
             }.font(.body).lineSpacing(5).textSelection(.enabled).padding(18)
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+        .onChange(of:target){if let target {proxy.scrollTo(target,anchor:.top)}}
+        }
         .environment(\.openURL,OpenURLAction{url in
-            ["https","http","mailto"].contains(url.scheme?.lowercased() ?? "") ? .systemAction:.discarded
+            if url.scheme=="kongnote",let id=UUID(uuidString:url.host ?? "") {visit(id);return .handled}
+            return ["https","http","mailto"].contains(url.scheme?.lowercased() ?? "") ? .systemAction:.discarded
         })
     }
 }
@@ -90,15 +131,42 @@ struct MarkdownDesk:View {
     @AppStorage("noteDisplay") private var display=0
     @State private var selected:UUID?
     @State private var query=""
+    @State private var folder=""
+    @State private var tag=""
+    @State private var stars=false
+    private func visit(_ id:UUID){
+        guard store.data.notesList.contains(where:{$0.id==id}) else{store.message="关联笔记已不存在";return}
+        folder="";tag="";stars=false;query="";selected=id
+    }
+    private var filters:some View {
+        let all=store.data.notesList
+        return HStack{
+            Menu{
+                Button("全部文件夹"){folder=""}
+                ForEach(Set(all.flatMap(\.parents)).sorted(),id:\.self){f in Button(f){folder=f}}
+            }label:{Text(folder.isEmpty ? "文件夹":folder).lineLimit(1)}
+            Menu{
+                Button("全部标签"){tag=""}
+                ForEach(Set(all.flatMap(\.keywords)).sorted(),id:\.self){t in Button(t){tag=t}}
+            }label:{Text(tag.isEmpty ? "标签":tag).lineLimit(1)}
+            Button{stars.toggle()}label:{Image(systemName:stars ? "star.fill":"star")}.help("只看收藏")
+        }
+    }
     @State private var deleting:MarkdownNote?
     private var rows:[MarkdownNote]{
-        store.data.notesList.filter{query.isEmpty || $0.name.localizedStandardContains(query) || $0.source.localizedStandardContains(query)}
+        store.data.notesList.filter{n in
+            (!stars || n.favorite==true) && (folder.isEmpty || n.parents.contains(folder)) && (tag.isEmpty || n.keywords.contains(tag)) &&
+            (query.isEmpty || n.name.localizedStandardContains(query) || n.searchable.localizedStandardContains(query))
+        }
             .sorted{a,b in a.pinned==b.pinned ? a.modified>b.modified:a.pinned}
     }
     private func add(_ note:MarkdownNote){
         var db=store.data
+        var note=note
+        note.unpack()
+        note.folder=folder;note.tags=tag;note.favorite=stars
         db.putNote(note)
-        if store.commit(db){if note.source.isEmpty {display=0};query="";selected=note.id}
+        if store.commit(db){if note.source.isEmpty {display=3};query="";selected=note.id}
     }
     private func load(){
         let panel=NSOpenPanel()
@@ -111,6 +179,7 @@ struct MarkdownDesk:View {
         let list=rows
         let active=selected.flatMap{id in store.data.notesList.first{$0.id==id}} ?? list.first
         HSplitView{
+            if !store.noteRoom {
             VStack(alignment:.leading,spacing:12){
                 HStack{
                     StudyHeading("笔记","NOTES")
@@ -118,14 +187,17 @@ struct MarkdownDesk:View {
                     Button{load()}label:{Image(systemName:"square.and.arrow.down")}.help("导入 Markdown 副本")
                     Button{add(MarkdownNote())}label:{Image(systemName:"plus")}.buttonStyle(.borderedProminent).help("新建笔记")
                 }
-                TextField("搜索标题或正文",text:$query)
+                TextField("搜索标题、正文、标签",text:$query)
+                filters
                 List(list,selection:$selected){note in
                     VStack(alignment:.leading,spacing:5){
                         HStack{
+                            if note.favorite==true {Image(systemName:"star.fill").foregroundStyle(.orange)}
                             if note.pinned {Image(systemName:"pin.fill").foregroundStyle(.orange)}
                             Text(note.name).font(.headline).lineLimit(1)
                         }
                         Text(String(note.source.prefix(90))).lineLimit(2).foregroundStyle(.secondary)
+                        if !note.path.isEmpty {Text(note.path).font(.caption).lineLimit(1)}
                         Text(note.modified.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary)
                     }.padding(.vertical,6).tag(note.id)
                     .contextMenu{
@@ -136,8 +208,9 @@ struct MarkdownDesk:View {
                     }
                 }.scrollContentBackground(.hidden)
             }.padding(15).frame(minWidth:235,idealWidth:265,maxWidth:360)
+            }
             if let active {
-                MarkdownLeaf(store:store,note:active).id(active.id)
+                MarkdownLeaf(store:store,note:active,visit:visit).id(active.id)
             } else {
                 ContentUnavailableView{
                     Label("暂无笔记",systemImage:"note.text")
@@ -147,12 +220,12 @@ struct MarkdownDesk:View {
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }
         }
-        .onChange(of:query){
-            if !query.isEmpty,!list.contains(where:{$0.id==selected}) {selected=list.first?.id}
+        .onChange(of:[query,folder,tag,String(stars)]){
+            if !list.contains(where:{$0.id==selected}) {selected=list.first?.id}
         }
         .onAppear{if selected==nil {selected=list.first?.id}}
         .onChange(of:store.searchTarget,initial:true){
-            if let id=store.searchTarget,store.data.notesList.contains(where:{$0.id==id}){query="";selected=id;store.searchTarget=nil}
+            if let id=store.searchTarget,store.data.notesList.contains(where:{$0.id==id}){visit(id);store.searchTarget=nil}
         }
         .alert("删除这篇笔记？",isPresented:Binding(get:{deleting != nil},set:{if !$0{deleting=nil}}),presenting:deleting){note in
             Button("取消",role:.cancel){}
@@ -170,40 +243,91 @@ struct MarkdownLeaf:View {
     @State private var base:MarkdownNote
     @AppStorage("noteDisplay") private var mode=0
     @State private var failed=false
-    init(store:Store,note:MarkdownNote){
+    let visit:(UUID)->Void
+    @StateObject private var cursor=NoteCursor()
+    @State private var relations=false
+    @State private var target:Int?
+    init(store:Store,note:MarkdownNote,visit:@escaping(UUID)->Void){
+        self.visit=visit
         self.store=store;self.note=note
         _draft=State(initialValue:note);_base=State(initialValue:note)
     }
-    private var dirty:Bool {draft.source != base.source || draft.title != base.title}
+    private var dirty:Bool {draft != base}
     private func save(){
         guard dirty else{return}
         var db=store.data
         guard var row=db.notesList.first(where:{$0.id==draft.id}) else{return}
-        if row.source != base.source || row.title != base.title {
-            row=MarkdownNote(title:draft.name+" · 本地副本")
+        var expected=base
+        expected.pinned=row.pinned
+        if row != expected {
+            row=draft;row.id=UUID();row.title=draft.name+" · 本地副本"
             store.message="笔记已在其他位置更新，编辑内容另存为本地副本。"
-        } else {row.title=draft.title}
-        row.source=draft.source;row.modified=Date()
+        } else {row=draft;row.pinned=expected.pinned}
+        row.pictures=row.pictures?.filter{draft.source.contains("](kongdo-image:"+$0.key+")")}
+        row.modified=Date()
         db.putNote(row)
         if store.commit(db){failed=false;base=row.id==note.id ? row:note;draft=base}
         else {failed=true}
+    }
+    private func insert(_ text:String){
+        relations=false
+        if mode==2 {draft.source+="\n"+text;mode=1}
+        else {cursor.insert(text)}
+    }
+    private func photo(){
+        let panel=NSOpenPanel()
+        panel.allowedContentTypes=[.png,.jpeg,.heic]
+        guard panel.runModal() == .OK,let url=panel.url else{return}
+        guard let image=NSImage(contentsOf:url),let raw=image.tiffRepresentation,
+              let bitmap=NSBitmapImageRep(data:raw),let bytes=bitmap.representation(using:.png,properties:[:]) else{
+            store.message="无法读取图片";return
+        }
+        let key=UUID().uuidString
+        if draft.pictures==nil {draft.pictures=[:]}
+        draft.pictures?[key]=bytes
+        insert("\n![图片](kongdo-image:"+key+")\n");mode=1
+    }
+    private var tools:some View {
+        HStack{
+            Button{draft.favorite = !(draft.favorite ?? false)}label:{Image(systemName:draft.favorite==true ? "star.fill":"star")}.help("收藏笔记")
+            Button("整理与关联"){relations=true}.popover(isPresented:$relations){
+                NoteRelations(store:store,draft:$draft,insert:insert,visit:{id in relations=false;save();visit(id)})
+            }
+            Menu("目录"){
+                let headings=MarkdownBlock.parse(draft.source).filter{$0.style.hasPrefix("#")}
+                if headings.isEmpty {Text("用 # 加空格创建标题")}
+                ForEach(headings){h in
+                    Button(String(repeating:"　",count:h.style.count-2)+h.content){
+                        cursor.jump(h.offset);target=h.id
+                    }
+                }
+            }.fixedSize()
+            Button{photo()}label:{Image(systemName:"photo")}.help("插入图片")
+            Button{insert("\n"+MarkdownNote.table+"\n");mode=1}label:{Image(systemName:"tablecells")}.help("插入表格")
+            Spacer()
+            Button("沉浸写作"){mode=3;store.noteRoom=true}
+        }
     }
     var body:some View {
         VStack(spacing:12){
             HStack{
                 TextField("笔记标题",text:$draft.title).textFieldStyle(.plain).font(.folio(22))
+                if store.noteRoom {Button("退出沉浸"){store.noteRoom=false}.keyboardShortcut(.cancelAction)}
+                else {
                 Picker("视图",selection:$mode){
+                    Text("即时").tag(3)
                     Text("编辑").tag(0);Text("分栏").tag(1);Text("预览").tag(2)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:192)
-                JournalExport(store:store,name:draft.name.replacingOccurrences(of:"/",with:"-"),text:draft.source)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:230)
+                JournalExport(store:store,name:draft.name.replacingOccurrences(of:"/",with:"-"),text:draft.source,markdown:draft)
+                }
             }
+            if !store.noteRoom {tools}
             HStack(spacing:0){
                 if mode != 2 {
-                    TextEditor(text:$draft.source).font(.system(size:15,design:.monospaced)).lineSpacing(5)
-                        .scrollContentBackground(.hidden).padding(12).frame(maxWidth:.infinity)
+                    LiveMarkdownEditor(text:$draft.source,live:mode==3,cursor:cursor).frame(maxWidth:.infinity)
                 }
                 if mode==1 {Divider()}
-                if mode != 0 {MarkdownPreview(source:draft.source)}
+                if mode==1 || mode==2 {MarkdownPreview(source:draft.source,pictures:draft.pictures ?? [:],target:target,visit:visit)}
             }.studySurface()
             HStack{
                 Text("Markdown · \(draft.source.count) 字符")
@@ -211,7 +335,7 @@ struct MarkdownLeaf:View {
                 Text(failed ? "保存失败":dirty ? "待保存":"已保存")
                 Button("保存"){save()}.keyboardShortcut("s").disabled(!dirty)
             }.foregroundStyle(.secondary)
-        }.padding(20).frame(minWidth:520,maxWidth:.infinity,maxHeight:.infinity)
+        }.padding(20).frame(minWidth:520,maxWidth:store.noteRoom ? 840:.infinity,maxHeight:.infinity)
         .task(id:draft){
             guard dirty else{return}
             try? await Task.sleep(for:.milliseconds(450))
@@ -223,7 +347,7 @@ struct MarkdownLeaf:View {
     }
 }
 
-func notebookCountdownChecks()throws{
+func notebookChecks()throws{
     let body="# 第一章\n\n**写作**\n- [x] 读书\n> 引文\n~~~swift\nlet a = 1\n~~~"
     let note=MarkdownNote(title:"读书记录",source:body)
     let blocks=MarkdownBlock.parse(body)
@@ -239,15 +363,18 @@ func notebookCountdownChecks()throws{
     var merge=ArchiveMerge()
     let result=try merge.combine(library,local,other)
     precondition(!merge.conflicts.isEmpty && result.notesList.first?.source=="本地")
-    let day=Recess.date(20270104)!
-    var run=CountdownState()
-    run.start(90,title:"讨论",now:day)
-    run.toggle(day.addingTimeInterval(30))
-    precondition(run.paused==60 && run.remaining(day.addingTimeInterval(100))==60)
-    run.toggle(day.addingTimeInterval(100))
-    let restored=try JSONDecoder().decode(CountdownState.self,from:JSONEncoder().encode(run))
-    precondition(restored.remaining(day.addingTimeInterval(159))==1 && restored.remaining(day.addingTimeInterval(160))==0)
-    run.reset()
-    precondition(!run.started && run.remaining(day)==90 && CountdownState.label(90061)=="1 天 01:01:01")
-    print("Notebook and countdown checks passed: Markdown, UTF-8, archive, search, merge, pause, resume, finish, reset")
+    var next=MarkdownNote(title:"提纲",source:"[[\(note.id.uuidString)|读书记录]]",folder:"教学/课程",tags:"读书，札记",favorite:true,related:[UUID()])
+    precondition(next.parents==["教学","教学/课程"] && next.keywords==["读书","札记"] && next.refers(to:note))
+    next.pictures=["abc":Data([1,2,3])]
+    next.source+="\n![图](kongdo-image:abc)\n"+MarkdownNote.table
+    var imported=MarkdownNote(source:next.portable)
+    imported.unpack()
+    precondition(imported.pictures?.values.first==Data([1,2,3]))
+    precondition(MarkdownBlock.parse(imported.source).map(\.style)==["body","image","table"])
+    library.putNote(next)
+    let copy=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(library)).validated()
+    precondition(copy.notesList.first==next && SearchEntry.find("札记",in:copy).first?.id==next.id)
+    precondition(Module.landing("倒计时") == .anniversary && Module.anniversary.shortcut=="4")
+    precondition(ClockKind.allCases.contains(.down))
+    print("Notebook checks passed: Markdown, UTF-8, archive, search, merge, folders, tags, links, images, tables and anniversary routing")
 }

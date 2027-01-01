@@ -1,10 +1,11 @@
 import SwiftUI
 
 enum Module:String,CaseIterable,Identifiable {
-    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="项目",academic="教学与成果",transfer="数据",journal="日志",notes="笔记",countdown="倒计时"
+    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="项目",academic="教学与成果",transfer="数据",journal="日志",notes="笔记",anniversary="倒数纪念日"
     static func landing(_ raw:String)->Module {
         if ["目标","项目管理"].contains(raw){return .goals}
         if raw=="学术" {return .academic}
+        if raw=="倒计时" {return .anniversary}
         return Module(rawValue:raw) ?? .overview
     }
     var id:String {rawValue}
@@ -21,7 +22,7 @@ enum Module:String,CaseIterable,Identifiable {
         case .transfer:return "9"
         case .journal:return "j"
         case .notes:return "3"
-        case .countdown:return "4"
+        case .anniversary:return "4"
         }
     }
     var symbol:String {
@@ -34,7 +35,7 @@ enum Module:String,CaseIterable,Identifiable {
         case .goals:return "folder.badge.gearshape"
         case .journal:return "book.pages"
         case .notes:return "note.text"
-        case .countdown:return "hourglass"
+        case .anniversary:return "calendar.badge.clock"
         case .transfer:return "arrow.left.arrow.right"
         case .academic:return "graduationcap"
         }
@@ -52,9 +53,9 @@ struct Workspace:View {
     @State var taskJump=0
     var body:some View {
         GeometryReader{geometry in
-            let layout=DeskWidth(geometry.size.width,compact:compact,immersive:store.immersive || store.projectRoom)
+            let layout=DeskWidth(geometry.size.width,compact:compact,immersive:store.immersive || store.projectRoom || store.noteRoom)
             HStack(spacing:0){
-            if !store.immersive && !store.projectRoom {
+            if !store.immersive && !store.projectRoom && !store.noteRoom {
                 NavigationRail(current:store.module,preference:$compact,automatic:layout.automatic,palette:palette,reduce:reduce,
                                navigate:{store.module=$0},commands:{commandOpen=true})
                 Divider()
@@ -73,7 +74,7 @@ struct Workspace:View {
         .preferredColorScheme(store.immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
         .navigationTitle("KongDo · "+store.module.rawValue)
         .toolbar {
-            if !store.immersive && !store.projectRoom {
+            if !store.immersive && !store.projectRoom && !store.noteRoom {
                 ToolbarItemGroup {
                     Button("撤销数据操作",systemImage:"arrow.uturn.backward"){store.stepHistory(false)}.disabled(store.history.back.isEmpty)
                     Button("重做数据操作",systemImage:"arrow.uturn.forward"){store.stepHistory(true)}.disabled(store.history.forward.isEmpty)
@@ -97,6 +98,7 @@ struct Workspace:View {
             if store.incoming==nil,let row=Exchange.deepLink(url){store.incoming=Batch(rows:[row])}
         }
         .onChange(of:store.module){if store.module != .focus {store.immersive=false}
+            if store.module != .notes {store.noteRoom=false}
             if store.module != .goals {store.projectRoom=false;store.projectTool = .desk}}
         .alert("KongDo",isPresented:Binding(get:{store.message != nil},set:{if !$0{store.message=nil}})){
             Button("好"){}
@@ -113,7 +115,7 @@ struct Workspace:View {
         case .goals:GoalCenter(store:store)
         case .journal:JournalDesk(store:store)
         case .notes:MarkdownDesk(store:store)
-        case .countdown:CountdownDesk(store:store)
+        case .anniversary:AnniversaryDesk(store:store)
         case .transfer:DataCenter(store:store)
         case .academic:Academic(store:store)
         }

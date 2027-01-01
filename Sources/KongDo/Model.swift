@@ -222,6 +222,7 @@ final class Storage {
     @Published var searchTarget:UUID?
     @Published var incoming:Batch?
     @Published var module=Module.overview
+    @Published var noteRoom=false
     @Published var immersive=false
     @Published var projectRoom=false
     @Published var projectTool=ProjectTool.desk

@@ -132,6 +132,19 @@ struct MenuClockPanel:View {
     defer {try? FileManager.default.removeItem(at:root)}
     let store=Store(folder:root)
     guard store.database != nil else{throw Failure("测试库不可用")}
+    let sample=MarkdownNote(title:"讲稿",source:"# 孔子\n**仁**\n"+MarkdownNote.table)
+    store.snapshot.putNote(sample)
+    let leaf=NSHostingView(rootView:MarkdownLeaf(store:store,note:sample,visit:{_ in}).frame(width:720,height:540))
+    precondition(leaf.fittingSize.width>=520)
+    let editor=LiveMarkdownEditor(text:.constant(sample.source),live:true,cursor:NoteCursor())
+    let view=NSTextView(frame:NSRect(x:0,y:0,width:500,height:300))
+    view.string=sample.source
+    view.setSelectedRange(NSRange(location:5,length:0))
+    editor.makeCoordinator().paint(view)
+    precondition(view.string==sample.source)
+    let heading=view.textStorage?.attribute(.font,at:2,effectiveRange:nil) as? NSFont
+    precondition((heading?.pointSize ?? 0)>16)
+    print("Notebook live editor and layout checks passed")
     let picker=NSHostingView(rootView:SchedulePicker(task:Todo(title:"测试日期")){_ in})
     precondition(picker.fittingSize==NSSize(width:332,height:550))
     let host=NSHostingView(rootView:MenuClockPanel(store:store))

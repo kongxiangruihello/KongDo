@@ -4,12 +4,12 @@ extension Module {
     static func sequence(_ raw:String)->[Module]{
         var result=[Module]()
         for name in raw.split(separator:"|") {
-            if let m=Module(rawValue:String(name)),!result.contains(m){result.append(m)}
+            if let m=Module(rawValue:name=="倒计时" ? "倒数纪念日":String(name)),!result.contains(m){result.append(m)}
         }
         return result+allCases.filter{!result.contains($0)}
     }
     static func rail(_ raw:String,_ hidden:String,current:Module)->[Module]{
-        let omitted=Set(hidden.components(separatedBy:"|"))
+        let omitted=Set(hidden.replacingOccurrences(of:"倒计时",with:"倒数纪念日").components(separatedBy:"|"))
         return sequence(raw).filter{$0==current || !omitted.contains($0.rawValue)}
     }
     var purpose:String {
@@ -20,7 +20,7 @@ extension Module {
         case .academic:return "课程表、寒暑假和成果登记"
         case .goals:return "管理阶段、任务、书稿和项目资料"
         case .notes:return "编辑、预览和检索 Markdown 笔记"
-        case .countdown:return "按时长或指定时间倒计时"
+        case .anniversary:return "查看重要日期、周年和剩余天数"
         case .journal:return "记录当天工作与反思"
         case .habits:return "打卡和回顾习惯"
         case .focus:return "计时与专注记录"
@@ -33,8 +33,8 @@ struct RailLayout:View {
     @Binding var hidden:String
     @Environment(\.dismiss) private var dismiss
     private func visible(_ m:Module)->Binding<Bool>{
-        Binding(get:{!hidden.components(separatedBy:"|").contains(m.rawValue)},set:{on in
-            var omitted=Set(hidden.split(separator:"|").map(String.init))
+        Binding(get:{!hidden.replacingOccurrences(of:"倒计时",with:"倒数纪念日").components(separatedBy:"|").contains(m.rawValue)},set:{on in
+            var omitted=Set(hidden.replacingOccurrences(of:"倒计时",with:"倒数纪念日").split(separator:"|").map(String.init))
             if on {omitted.remove(m.rawValue)}else{omitted.insert(m.rawValue)}
             hidden=omitted.sorted().joined(separator:"|")
         })

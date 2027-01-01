@@ -24,6 +24,10 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
     private var pulse:Timer?
     private var deferred=[(String,String)]()
     func prepare(){
+        let old="KongDo.Countdown"
+        center.removePendingNotificationRequests(withIdentifiers:[old])
+        center.removeDeliveredNotifications(withIdentifiers:[old])
+        UserDefaults.standard.removeObject(forKey:old)
         center.delegate=delegate
         let done=UNNotificationAction(identifier:"done",title:"完成",options:[.authenticationRequired])
         let tomorrow=UNNotificationAction(identifier:"tomorrow",title:"改到明天",options:[.authenticationRequired])
@@ -94,7 +98,7 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                 try Task.checkCancellation()
                 let existing=Dictionary(pending.map{($0.identifier,$0)},uniquingKeysWith:{a,_ in a})
                 let wanted=Set(future.map{$0.id})
-                let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && $0 != "KongDo.Countdown" && !$0.hasPrefix("habit.") && !wanted.contains($0)}
+                let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && !$0.hasPrefix("habit.") && !wanted.contains($0)}
                 if !obsolete.isEmpty {center.removePendingNotificationRequests(withIdentifiers:obsolete)}
                 issue=""
                 guard !future.isEmpty else{lastPlan=plan;return}

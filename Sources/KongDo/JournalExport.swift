@@ -5,6 +5,7 @@ import CoreText
 struct JournalExport:View {
     @ObservedObject var store:Store
     let name:String,text:String
+    var markdown:MarkdownNote?=nil
     var body:some View {
         Menu("导出"){
             Button("Word 文档"){save("docx")}
@@ -17,7 +18,7 @@ struct JournalExport:View {
         if let type=UTType(filenameExtension:ext){panel.allowedContentTypes=[type]}
         panel.nameFieldStringValue="KongDo-"+name+"."+ext
         guard panel.runModal() == .OK,let url=panel.url else{return}
-        do {try JournalFile.make(text,ext).write(to:url,options:.atomic)}
+        do {try JournalFile.make(ext=="md" ? (markdown?.portable ?? text):text,ext).write(to:url,options:.atomic)}
         catch {store.message=error.localizedDescription}
     }
 }
