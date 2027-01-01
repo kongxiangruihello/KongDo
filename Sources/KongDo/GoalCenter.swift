@@ -70,6 +70,7 @@ struct GoalDetail:View {
                     Text("任务列表").tag(1)
                     Text("时间线").tag(2)
                     Text("资料库").tag(3)
+                    Text("统计与复盘").tag(4)
                 }.pickerStyle(.segmented).labelsHidden()
                 if viewMode==0 {
                     Text("项目目标").font(.folio(18))
@@ -99,6 +100,8 @@ struct GoalDetail:View {
                                 return true
                             }
                     }
+                } else if viewMode==4 {
+                    ProjectReviewView(store:store,goal:goal)
                 } else if viewMode==3 {
                     ProjectLibrary(store:store,goal:goal,phase:$libraryPhase)
                 } else if tasks.isEmpty {

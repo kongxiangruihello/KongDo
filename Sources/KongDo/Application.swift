@@ -60,6 +60,7 @@ import SwiftUI
         try researchChecks()
         try ganttChecks()
         try resourceChecks()
+        try projectReviewChecks()
         try revisionChecks()
         try deskChecks()
         try recessChecks()

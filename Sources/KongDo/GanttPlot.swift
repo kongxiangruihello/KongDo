@@ -1,7 +1,7 @@
 import SwiftUI
 import CoreText
 
-private struct GanttInk {
+struct GanttInk {
     let cg:CGContext
     let dark:Bool
     func ink(_ color:Color)->CGColor {
