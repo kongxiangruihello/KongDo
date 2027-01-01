@@ -108,6 +108,18 @@ struct LiveMarkdownEditor:NSViewRepresentable {
                     storage.addAttribute(.font,value:NSFont.boldSystemFont(ofSize:16),range:m.range(at:2))
                     mark(m.range(at:1));mark(m.range(at:3))
                 }
+                apply("(?<!\\*)(\\*)([^*\\n]+)(\\*)(?!\\*)"){m in
+                    storage.addAttribute(.obliqueness,value:0.18,range:m.range(at:2))
+                    mark(m.range(at:1));mark(m.range(at:3))
+                }
+                apply("(~~)([^~\\n]+)(~~)"){m in
+                    storage.addAttribute(.strikethroughStyle,value:NSUnderlineStyle.single.rawValue,range:m.range(at:2))
+                    mark(m.range(at:1));mark(m.range(at:3))
+                }
+                apply("(\u{60})([^\u{60}\\n]+)(\u{60})"){m in
+                    storage.addAttribute(.font,value:NSFont.monospacedSystemFont(ofSize:15,weight:.regular),range:m.range(at:2))
+                    mark(m.range(at:1));mark(m.range(at:3))
+                }
                 apply("(\\[\\[(?:[A-Fa-f0-9-]{36}\\|)?)([^\\]\\n]+)(\\]\\])"){m in
                     storage.addAttribute(.foregroundColor,value:NSColor.linkColor,range:m.range(at:2))
                     mark(m.range(at:1));mark(m.range(at:3))

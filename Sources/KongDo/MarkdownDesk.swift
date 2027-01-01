@@ -12,6 +12,7 @@ struct MarkdownNote:Identifiable,Equatable,Codable {
     var favorite:Bool?
     var related:[UUID]?
     var pictures:[String:Data]?
+    var pictureWidths:[String:Double]?
     var name:String {
         let key=title.trimmingCharacters(in:.whitespacesAndNewlines)
         return key.isEmpty ? "未命名笔记":key
@@ -50,11 +51,12 @@ struct MarkdownBlock:Identifiable {
             } else if MarkdownNote.imageKey(text) != nil {add("image",text)}
             else if text.hasPrefix("|"),index+1<lines.count,lines[index+1].trimmingCharacters(in:.whitespacesAndNewlines).hasPrefix("|"),lines[index+1].contains("---"),lines[index+1].allSatisfy({$0.isWhitespace || "|-:".contains($0)}) {
                 skip=index+2
-                var rows=[text]
                 while skip<lines.count,lines[skip].trimmingCharacters(in:.whitespaces).hasPrefix("|"){
-                    rows.append(lines[skip]);skip+=1
+                    skip+=1
                 }
-                add("table",rows.joined(separator:"\n"))
+                var raw=lines[index..<skip].joined(separator:"\n")
+                if raw.hasSuffix("\r"){raw.removeLast()}
+                add("table",raw)
             } else if text=="---" || text=="***" {add("rule","")}
             else if text.hasPrefix(">") {add("quote",String(text.dropFirst()).trimmingCharacters(in:.whitespaces))}
             else if let marker=["###### ","##### ","#### ","### ","## ","# ","- [ ] ","- [x] ","- [X] ","- ","* ","+ "].first(where:{text.hasPrefix($0)}){
@@ -69,6 +71,8 @@ struct MarkdownBlock:Identifiable {
 struct MarkdownPreview:View {
     let source:String
     let pictures:[String:Data]
+    @Binding var widths:[String:Double]?
+    let replaceTable:(MarkdownBlock,String)->Void
     let target:Int?
     let visit:(UUID)->Void
     private func inline(_ text:String)->Text {
@@ -79,20 +83,11 @@ struct MarkdownPreview:View {
     @ViewBuilder private func render(_ block:MarkdownBlock)->some View {
         let style=block.style
         if style=="image",let key=MarkdownNote.imageKey(block.content),let data=pictures[key],let image=NSImage(data:data) {
-            Image(nsImage:image).resizable().scaledToFit().frame(maxHeight:460)
+            NoteImageView(image:image,percent:Binding(get:{min(100,max(20,widths?[key] ?? 100))},set:{value in
+                var map=widths ?? [:];map[key]=value;widths=map
+            }))
         } else if style=="table" {
-            let rows=block.content.components(separatedBy:"\n")
-            ScrollView(.horizontal){
-                Grid(alignment:.leading,horizontalSpacing:16,verticalSpacing:8){
-                    ForEach(rows.indices,id:\.self){i in
-                        let cells=rows[i].trimmingCharacters(in:CharacterSet(charactersIn:" |")).components(separatedBy:"|")
-                        GridRow{
-                            ForEach(cells.indices,id:\.self){j in inline(cells[j]).font(i==0 ? .headline:.body)}
-                        }
-                        Divider()
-                    }
-                }
-            }
+            NoteTableView(block:block,replace:{replaceTable(block,$0)},inline:inline)
         } else if style=="code" {
             Text(verbatim:block.content).font(.system(.body,design:.monospaced)).padding(12)
                 .frame(maxWidth:.infinity,alignment:.leading).background(Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:8))
@@ -246,6 +241,7 @@ struct MarkdownLeaf:View {
     let visit:(UUID)->Void
     @StateObject private var cursor=NoteCursor()
     @State private var relations=false
+    @State private var finding=false
     @State private var target:Int?
     init(store:Store,note:MarkdownNote,visit:@escaping(UUID)->Void){
         self.visit=visit
@@ -264,6 +260,8 @@ struct MarkdownLeaf:View {
             store.message="笔记已在其他位置更新，编辑内容另存为本地副本。"
         } else {row=draft;row.pinned=expected.pinned}
         row.pictures=row.pictures?.filter{draft.source.contains("](kongdo-image:"+$0.key+")")}
+        let images=row.pictures
+        row.pictureWidths=row.pictureWidths?.filter{images?[$0.key] != nil}
         row.modified=Date()
         db.putNote(row)
         if store.commit(db){failed=false;base=row.id==note.id ? row:note;draft=base}
@@ -273,6 +271,14 @@ struct MarkdownLeaf:View {
         relations=false
         if mode==2 {draft.source+="\n"+text;mode=1}
         else {cursor.insert(text)}
+    }
+    private func replaceTable(_ block:MarkdownBlock,_ markdown:String){
+        guard let change=block.edit(in:draft.source,markdown) else{
+            store.message="表格位置已改变，请重新打开表格。";return
+        }
+        if mode==1,let view=cursor.view,view.string==draft.source {
+            view.insertText(markdown,replacementRange:change.range)
+        } else {draft.source=change.source}
     }
     private func photo(){
         let panel=NSOpenPanel()
@@ -286,6 +292,12 @@ struct MarkdownLeaf:View {
         if draft.pictures==nil {draft.pictures=[:]}
         draft.pictures?[key]=bytes
         insert("\n![图片](kongdo-image:"+key+")\n");mode=1
+    }
+    private var findButton:some View {
+        Button{
+            if mode==2 {mode=1}
+            finding.toggle()
+        }label:{Image(systemName:"magnifyingglass")}.keyboardShortcut("f").help("查找与替换 ⌘F")
     }
     private var tools:some View {
         HStack{
@@ -312,7 +324,7 @@ struct MarkdownLeaf:View {
         VStack(spacing:12){
             HStack{
                 TextField("笔记标题",text:$draft.title).textFieldStyle(.plain).font(.folio(22))
-                if store.noteRoom {Button("退出沉浸"){store.noteRoom=false}.keyboardShortcut(.cancelAction)}
+                if store.noteRoom {findButton;Button("退出沉浸"){store.noteRoom=false}.keyboardShortcut(.cancelAction)}
                 else {
                 Picker("视图",selection:$mode){
                     Text("即时").tag(3)
@@ -321,13 +333,21 @@ struct MarkdownLeaf:View {
                 JournalExport(store:store,name:draft.name.replacingOccurrences(of:"/",with:"-"),text:draft.source,markdown:draft)
                 }
             }
-            if !store.noteRoom {tools}
+            if !store.noteRoom {
+                tools
+                HStack{
+                    if mode != 2 {NoteFormatBar(cursor:cursor)}
+                    Spacer()
+                    findButton
+                }
+            }
+            if finding && mode != 2 {NoteSearchBar(cursor:cursor,source:draft.source,showing:$finding)}
             HStack(spacing:0){
                 if mode != 2 {
                     LiveMarkdownEditor(text:$draft.source,live:mode==3,cursor:cursor).frame(maxWidth:.infinity)
                 }
                 if mode==1 {Divider()}
-                if mode==1 || mode==2 {MarkdownPreview(source:draft.source,pictures:draft.pictures ?? [:],target:target,visit:visit)}
+                if mode==1 || mode==2 {MarkdownPreview(source:draft.source,pictures:draft.pictures ?? [:],widths:$draft.pictureWidths,replaceTable:replaceTable,target:target,visit:visit)}
             }.studySurface()
             HStack{
                 Text("Markdown · \(draft.source.count) 字符")
@@ -341,6 +361,7 @@ struct MarkdownLeaf:View {
             try? await Task.sleep(for:.milliseconds(450))
             if !Task.isCancelled {save()}
         }
+        .onChange(of:mode){if mode==2 {finding=false}}
         .onChange(of:note){if !dirty {draft=note;base=note}}
         .onDisappear{save()}
         .onReceive(NotificationCenter.default.publisher(for:NSApplication.willTerminateNotification)){_ in save()}
@@ -376,5 +397,6 @@ func notebookChecks()throws{
     precondition(copy.notesList.first==next && SearchEntry.find("札记",in:copy).first?.id==next.id)
     precondition(Module.landing("倒计时") == .anniversary && Module.anniversary.shortcut=="4")
     precondition(ClockKind.allCases.contains(.down))
+    try noteActionChecks()
     print("Notebook checks passed: Markdown, UTF-8, archive, search, merge, folders, tags, links, images, tables and anniversary routing")
 }

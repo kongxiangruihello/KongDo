@@ -144,6 +144,11 @@ struct MenuClockPanel:View {
     precondition(view.string==sample.source)
     let heading=view.textStorage?.attribute(.font,at:2,effectiveRange:nil) as? NSFont
     precondition((heading?.pointSize ?? 0)>16)
+    let cursor=NoteCursor()
+    cursor.view=view
+    view.setSelectedRange(NSRange(location:2,length:2))
+    cursor.format("**","**")
+    precondition(view.string.hasPrefix("# **孔子**") && view.selectedRange()==NSRange(location:4,length:2))
     print("Notebook live editor and layout checks passed")
     let picker=NSHostingView(rootView:SchedulePicker(task:Todo(title:"测试日期")){_ in})
     precondition(picker.fittingSize==NSSize(width:332,height:550))

@@ -80,7 +80,7 @@ struct Workspace:View {
                     Button("重做数据操作",systemImage:"arrow.uturn.forward"){store.stepHistory(true)}.disabled(store.history.forward.isEmpty)
                     Button("随手记 · ⌥⌘K",systemImage:"square.and.pencil"){QuickPanel.shared.show()}
                     Button("新增任务",systemImage:"plus"){store.taskAction="new";store.module = .tasks}.keyboardShortcut("n")
-                    Button("搜索",systemImage:"magnifyingglass"){store.taskAction="search";store.module = .tasks}.keyboardShortcut("f")
+                    if store.module != .notes {Button("搜索",systemImage:"magnifyingglass"){store.taskAction="search";store.module = .tasks}.keyboardShortcut("f")}
                     Button("全局搜索",systemImage:"text.magnifyingglass"){globalSearch=true}.keyboardShortcut("f",modifiers:[.command,.shift])
                     Button("检查更新",systemImage:"arrow.down.circle"){AppUpdateWindow.shared.show()}
                 }
