@@ -20,7 +20,7 @@ struct DeskCommand:Identifiable {
                       Self(.capture,"随手记","square.and.pencil","⌥⌘K","速记 记录")]
         commands+=Module.allCases.map{Self(.module($0),$0.rawValue,$0.symbol,"⌘"+String($0.shortcut).uppercased(),$0 == .academic ? "学术 导航":$0 == .goals ? "项目管理 导航":"导航")}
         for row in navigation {commands.append(Self(.list(row.0),row.1,row.2,"清单","任务"))}
-        for (index,title,alias) in [(0,"课程表","学期课表"),(6,"寒暑假","假期"),(7,"登记成果","成果档案 聘期考核 年度汇编")] {
+        for (index,title,alias) in [(0,"课程表","学期课表"),(6,"寒暑假","假期"),(7,"登记成果","成果档案 聘期考核 年度汇编 年度总结")] {
             commands.append(Self(.academic(index),title,"graduationcap","教学与成果",alias))
         }
         for tool in ProjectTool.allCases where tool != .desk {

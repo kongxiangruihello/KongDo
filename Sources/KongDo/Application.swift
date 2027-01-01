@@ -72,6 +72,7 @@ import SwiftUI
         try dossierChecks()
         try journalChecks()
         try portfolioChecks()
+        try facultyChecks()
         try mergeChecks()
         try driveChecks()
         try anniversaryChecks()

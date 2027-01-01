@@ -1,13 +1,15 @@
 import Foundation
 
 enum OutputType:String,Codable,CaseIterable {
-    case paper="论文",book="著作",project="科研项目",teaching="教学成果",event="学术活动"
+    case paper="论文",book="著作",project="科研项目",teaching="教学成果",event="学术活动",service="社会服务",prize="科研及其他奖励"
     var stages:[String] {
         switch self {
         case .paper:return ["选题","撰写","投稿","审稿","返修","录用","发表","退稿"]
         case .book:return ["规划","撰写","修订","签约","校样","出版"]
         case .project:return ["申报","立项","在研","中期检查","结项","未立项"]
         case .teaching:return ["筹备","实施","验收","完成","获奖"]
+        case .prize:return ["申报","入围","获奖"]
+        case .service:return ["计划","受邀","进行中","完成"]
         case .event:return ["筹备","受邀","参加","主讲","主持"]
         }
     }
@@ -17,6 +19,8 @@ enum OutputType:String,Codable,CaseIterable {
         case .book:return ["专著","合著","编著","译著"]
         case .project:return ["纵向课题","横向课题","校级课题"]
         case .teaching:return ["课程建设","教材","教学改革","教学获奖"]
+        case .prize:return ["科研奖励","其他奖励"]
+        case .service:return ["咨询","评审","公益讲座","社会实践","其他服务"]
         case .event:return ["学术会议","讲座","学术交流"]
         }
     }
@@ -26,6 +30,8 @@ enum OutputType:String,Codable,CaseIterable {
         case .book:return "出版社与版次"
         case .project:return "资助单位与项目级别"
         case .teaching:return "课程、授予单位或奖项等级"
+        case .prize:return "授予单位与奖项等级"
+        case .service:return "服务对象与地点"
         case .event:return "主办单位与地点"
         }
     }
@@ -54,7 +60,7 @@ struct OutputRecord:Identifiable,Codable,Equatable {
             let chapters=(b.chapters ?? []).map{"\($0.name) \($0.words)/\($0.target) 字"}
             return (["\(b.name) · \(b.total)/\(b.target) 字"]+chapters).joined(separator:"　")
         }
-        if kind == .project,let g=a.objectives.first(where:{$0.id==link}) {
+        if let g=a.objectives.first(where:{$0.id==link}) {
             let tasks=g.tasks(a.items)
             return "\(g.name) · 完成 \(tasks.filter{$0.completed != nil}.count)/\(tasks.count) 项任务"
         }
@@ -62,6 +68,16 @@ struct OutputRecord:Identifiable,Codable,Equatable {
     }
 }
 
+enum OutputDetail:String,CaseIterable {
+    case textbook="教材",award="获奖",meeting="学术会议"
+    func matches(_ record:OutputRecord)->Bool {
+        switch self {
+        case .textbook:return record.subtype=="教材"
+        case .award:return record.stage=="获奖" || record.subtype=="教学获奖" && record.stage=="完成"
+        case .meeting:return record.subtype=="学术会议"
+        }
+    }
+}
 struct AppointmentPlan:Identifiable,Codable,Equatable {
     var id=UUID()
     var name="聘期考核"
@@ -69,7 +85,7 @@ struct AppointmentPlan:Identifiable,Codable,Equatable {
     var last=Habit.key(Civil.plus(Civil.cal.date(byAdding:.year,value:3,to:Date()) ?? Date(),-1))
     var targets=[String:Int]()
     var valid:Bool {
-        !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && first<=last && Recess.date(first) != nil && Recess.date(last) != nil && targets.allSatisfy{OutputType(rawValue:$0.key) != nil && (0...9999).contains($0.value)}
+        !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && first<=last && Recess.date(first) != nil && Recess.date(last) != nil && targets.allSatisfy{(OutputType(rawValue:$0.key) != nil || OutputDetail(rawValue:$0.key) != nil) && (0...9999).contains($0.value)}
     }
 }
 struct Portfolio:Codable,Equatable {
@@ -95,20 +111,30 @@ struct OutputReport {
     let title:String
     let entries:[OutputRecord]
     let targets:[String:Int]
-    init(_ a:Archive,year:Int,plan:AppointmentPlan?){
+    let load:TeachingLoad
+    init(_ a:Archive,year:Int,plan:AppointmentPlan?,minutes:Int=45){
         let first=plan?.first ?? year*10000+101
         let last=plan?.last ?? year*10000+1231
+        load=TeachingLoad(a,days:first...last,minutes:minutes)
         title=(plan?.name ?? "\(year) 年度教学科研总结")+" · "+dayTitle(first)+" 至 "+dayTitle(last)
         targets=plan?.targets ?? [:]
         entries=a.records.filter{$0.credited && (first...last).contains($0.day)}.sorted{$0.day>$1.day}
     }
     func count(_ k:OutputType)->Int {entries.filter{$0.kind==k}.count}
-    func summary(_ k:OutputType)->String {
-        let n=count(k),goal=targets[k.rawValue] ?? 0
-        return "\(k.rawValue) \(n) 项"+(goal>0 ? " / 目标 \(goal) 项 · "+(n>=goal ? "已达标":"还差 \(goal-n) 项"):"")
+    func metric(_ name:String,_ n:Int)->String {
+        let goal=targets[name] ?? 0
+        guard goal>0 else{return name+" "+String(n)+" 项"}
+        return name+" "+String(n)+" / "+String(goal)+" 项 · "+String(n*100/goal)+"% · "+(n>=goal ? "已达标":"还差 "+String(goal-n)+" 项")
     }
+    var details:[String] {
+        OutputDetail.allCases.map{k in metric(k.rawValue,entries.filter{k.matches($0)}.count)}
+    }
+    func summary(_ k:OutputType)->String {metric(k.rawValue,count(k))}
     var document:String {
         var lines=["# "+title,"共计入 \(entries.count) 项成果。"+OutputType.allCases.map{summary($0)}.joined(separator:"，")+"。"]
+        if load.total.sessions>0 {lines.append(load.document)}
+        lines.append("## 成果分项（已包含在分类统计中）")
+        lines.append(details.joined(separator:"，"))
         for kind in OutputType.allCases where count(kind)>0 {
             lines.append("## "+summary(kind))
             for (i,r) in entries.filter({$0.kind==kind}).enumerated(){

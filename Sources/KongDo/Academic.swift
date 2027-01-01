@@ -30,6 +30,7 @@ struct SemesterPage:View {
     @State private var selected:UUID?
     @State private var newTerm=false
     @State private var adding=false
+    @State private var workload:Term?
     @State private var move:Todo?
     @State private var details:Todo?
     @State private var week=0
@@ -50,6 +51,7 @@ struct SemesterPage:View {
                         ForEach(1...t.weeks,id:\.self){n in Text("第 \(n) 周").tag(n)}
                         Text("学期外").tag(-1)
                     }.frame(width:175)
+                    Button("教学工作量"){workload=t}
                     Button("排课",systemImage:"plus"){adding=true}.buttonStyle(.borderedProminent)
                 }
             }
@@ -86,6 +88,7 @@ struct SemesterPage:View {
         .onChange(of:store.searchTarget,initial:true){
             if let t=terms.first(where:{$0.id==store.searchTarget}){selected=t.id;week=0;store.searchTarget=nil}
         }
+        .sheet(item:$workload){term in TeachingSheet(store:store,term:term)}
         .sheet(isPresented:$newTerm){TermForm{t in store.data.school.terms.insert(t,at:0);selected=t.id;week=0}}
         .sheet(isPresented:$adding){if let t=active {LessonForm(term:t,store:store){week=0}}}
         .sheet(item:$details){item in TaskSheet(store:store,original:item)}
@@ -110,6 +113,9 @@ struct SemesterPage:View {
                 Button("恢复"){store.data.resumeLesson(task.id,term:term.id);week=0}
                 Button("补课"){move=task}
             } else {
+                Button(task.completed==nil ? "标记已授课":"撤销已授课"){
+                    store.data.setCompleted([task.id],task.completed==nil)
+                }
                 if task.steps.isEmpty {
                     Button("建立备课清单"){
                         if let i=store.data.items.firstIndex(where:{$0.id==task.id}){store.data.items[i].steps=Todo.prep.map{StepItem(title:$0)}}

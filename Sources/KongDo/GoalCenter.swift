@@ -83,6 +83,7 @@ struct GoalDetail:View {
                     Spacer()
                     Text(summary.status).font(.callout.bold()).foregroundStyle(goal.projectColor)
                         .padding(.horizontal,12).padding(.vertical,5).background(goal.projectColor.opacity(0.1),in:Capsule())
+                    ProjectOutputMenu(store:store,goal:goal)
                     Button("编辑项目",action:edit)
                 }
                 Picker("项目视图",selection:$viewMode){
