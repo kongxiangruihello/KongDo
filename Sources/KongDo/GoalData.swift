@@ -12,6 +12,11 @@ struct LongGoal:Identifiable,Codable,Equatable {
     var phases=[GoalPhase(title:"主要任务")]
     var archived=false
     var research:Bool?
+    func matchesProject(_ query:String)->Bool {
+        let key=query.trimmingCharacters(in:.whitespacesAndNewlines)
+        return key.isEmpty || name.localizedStandardContains(key) || note.localizedStandardContains(key)
+            || phases.contains{$0.title.localizedStandardContains(key)}
+    }
     func tasks(_ items:[Todo])->[Todo] {
         let ids=Set(phases.map(\.id))
         return items.filter{!$0.trashed && ($0.phase.map{ids.contains($0)} ?? false)}
@@ -115,7 +120,7 @@ struct WorkReport {
         lines+=categories.map{"- "+$0+" · "+clockText(byList[$0] ?? 0)}
         lines+=["","## 科研项目专注",""]+projectTime.map{"- "+$0}
         lines+=["","## 学术成果",""]+outputs.map{"- "+$0}
-        lines+=["","## 目标进展",""]+byGoal.map{"- "+$0}
+        lines+=["","## 项目进展",""]+byGoal.map{"- "+$0}
         lines+=["","## 本期完成",""]+finished.map{"- [x] "+$0.title}
         lines+=["","## 本期到期且当前未完成",""]+pending.map{"- [ ] "+$0.title}
         return lines.joined(separator:"\n")
@@ -136,6 +141,14 @@ func goalChecks() throws {
     let copy=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(a)).validated()
     precondition(copy==a)
     var updated=goal
+    updated.research=true
+    updated.archived=true
+    updated.note="完成定稿"
+    a.updateGoal(updated)
+    let restored=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(a)).validated()
+    precondition(restored.objectives==[updated] && updated.tasks(restored.items)==[t])
+    precondition(updated.matchesProject(" 定稿 ") && updated.matchesProject("修订") && !updated.matchesProject("教学"))
+    updated.archived=false
     updated.phases.removeFirst()
     a.updateGoal(updated)
     precondition(a.items[0].phase==nil && a.items.count==3 && a.validGoals)

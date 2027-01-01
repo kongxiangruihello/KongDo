@@ -38,7 +38,7 @@ struct ArchiveMerge {
         out.smart=try list(base.smart ?? [],local.smart ?? [],other.smart ?? []){_ in "智能清单"}
         out.stages=try list(base.stages ?? [],local.stages ?? [],other.stages ?? []){"旧版分组 · "+$0.title}
         out.habits=try list(base.habits ?? [],local.habits ?? [],other.habits ?? []){"习惯 · "+$0.name}
-        out.goals=try list(base.objectives,local.objectives,other.objectives){"目标 · "+$0.name}
+        out.goals=try list(base.objectives,local.objectives,other.objectives){"项目 · "+$0.name}
         var school=local.school
         school.books=try list(base.school.books,local.school.books,other.school.books){"书稿 · "+$0.name}
         school.terms=try list(base.school.terms,local.school.terms,other.school.terms){"学期 · "+$0.name}

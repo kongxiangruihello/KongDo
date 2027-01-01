@@ -126,7 +126,7 @@ struct DeskLayoutEditor:View {
                     HStack(spacing:12){
                         Image(systemName:"line.3.horizontal").foregroundStyle(.secondary)
                         Image(systemName:block.symbol).frame(width:20).foregroundStyle(Color.accentColor)
-                        Toggle(block.rawValue,isOn:visible(block))
+                        Toggle(block == .writing ? "项目与写作" : block.rawValue,isOn:visible(block))
                         Spacer()
                         Button{move(block,-1)}label:{Image(systemName:"arrow.up")}.disabled(block==blocks.first).help("上移")
                         Button{move(block,1)}label:{Image(systemName:"arrow.down")}.disabled(block==blocks.last).help("下移")

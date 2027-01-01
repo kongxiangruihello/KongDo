@@ -256,7 +256,7 @@ final class Storage {
                 snapshot=prior
             }
             if let raw=UserDefaults.standard.string(forKey:"landing"){
-                module=Module(rawValue:raw) ?? .overview
+                module=raw=="目标" ? .goals : (Module(rawValue:raw) ?? .overview)
                 if folder==Storage.root,raw != module.rawValue {
                     UserDefaults.standard.set(module.rawValue,forKey:"landing")
                 }
@@ -291,9 +291,9 @@ final class Storage {
         do{
             let alert = NSAlert()
             alert.messageText = "恢复 \(next.items.count) 条任务？"
-            alert.informativeText = "将先备份现有数据，再替换纪念日、成果档案、聘期目标、日志、任务、学期课表、写作记录、模板、长期目标、习惯打卡、计时状态和专注历史。"
+            alert.informativeText = "将先备份现有数据，再替换纪念日、成果档案、聘期目标、日志、任务、学期课表、写作记录、模板、项目与目标、习惯打卡、计时状态和专注历史。"
             let lines=next.items.prefix(6).map{$0.title}.joined(separator:"\n")
-            alert.informativeText+="\n\n当前 \(data.items.count) 项 → 备份 \(next.items.count) 项\n清单 \(next.groups.filter{!$0.isFolder}.count) · 目标 \(next.objectives.count) · 习惯 \(next.habits?.count ?? 0) · 专注 \(next.focus?.history.count ?? 0) · 寒暑假 \(next.school.breaks.count) · 学期 \(next.school.terms.count) · 写作 \(next.school.books.count) · 成果 \(next.records.count) · 纪念日 \(next.specialDays.count) · 日志 \(next.journals?.count ?? 0)\n\n"+String(lines.prefix(260))
+            alert.informativeText+="\n\n当前 \(data.items.count) 项 → 备份 \(next.items.count) 项\n清单 \(next.groups.filter{!$0.isFolder}.count) · 项目 \(next.objectives.count) · 习惯 \(next.habits?.count ?? 0) · 专注 \(next.focus?.history.count ?? 0) · 寒暑假 \(next.school.breaks.count) · 学期 \(next.school.terms.count) · 写作 \(next.school.books.count) · 成果 \(next.records.count) · 纪念日 \(next.specialDays.count) · 日志 \(next.journals?.count ?? 0)\n\n"+String(lines.prefix(260))
             alert.addButton(withTitle:"恢复")
             alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else {return}

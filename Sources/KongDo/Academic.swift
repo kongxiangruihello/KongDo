@@ -13,22 +13,21 @@ struct Academic:View {
                     Text("寒暑假").tag(6)
                     Text("写作进度").tag(1)
                     Text("任务模板").tag(2)
-                    Text("科研项目").tag(3)
                     Text("文献阅读").tag(4)
                     Text("成果档案").tag(7)
                     Text("工作回顾").tag(5)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:730)
+                }.labelsHidden().pickerStyle(.segmented).frame(width:650)
             }.padding(20)
             Divider()
             if tab==0 {SemesterPage(store:store)}
             else if tab==6 {RecessPage(store:store)}
             else if tab==1 {WritingPage(store:store)}
-            else if tab==3 {ResearchPage(store:store)}
             else if tab==4 {ReadingDesk(store:store)}
             else if tab==7 {PortfolioPage(store:store)}
             else if tab==5 {ReportPage(store:store)}
             else {TemplatesPage(store:store)}
         }.onChange(of:store.searchTarget,initial:true){
+            if tab==3 {tab=0;store.module = .goals;return}
             if let id=store.searchTarget {tab=store.data.records.contains{$0.id==id} ? 7:store.data.school.books.contains{$0.id==id} ? 1:0}
         }
     }

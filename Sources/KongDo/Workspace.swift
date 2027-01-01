@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Module:String,CaseIterable,Identifiable {
-    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="目标",academic="学术",transfer="数据",journal="日志"
+    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="项目管理",academic="学术",transfer="数据",journal="日志"
     var id:String {rawValue}
     // Keep navigation shortcuts independent of the sidebar order.
     var shortcut:Character {
@@ -24,7 +24,7 @@ enum Module:String,CaseIterable,Identifiable {
         case .calendar:return "calendar"
         case .focus:return "timer"
         case .habits:return "leaf"
-        case .goals:return "target"
+        case .goals:return "folder.badge.gearshape"
         case .journal:return "book.pages"
         case .transfer:return "arrow.left.arrow.right"
         case .academic:return "graduationcap"

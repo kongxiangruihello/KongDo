@@ -34,47 +34,6 @@ extension WorkReport {
     }
 }
 
-struct ResearchPage:View {
-    @ObservedObject var store:Store
-    @State private var selection:UUID?
-    @State private var editing:LongGoal?
-    @State private var archived=false
-    var projects:[LongGoal]{store.data.objectives.filter{$0.research==true && $0.archived==archived}}
-    var body:some View {
-        HStack(spacing:0){
-            VStack(alignment:.leading,spacing:14){
-                Button("新建科研项目",systemImage:"plus"){
-                    editing=LongGoal(phases:["选题与立项","资料整理","研究与撰写","审校与结项"].map{GoalPhase(title:$0)},research:true)
-                }.buttonStyle(.borderedProminent)
-                Toggle("查看归档",isOn:$archived)
-                ScrollView{
-                    ForEach(projects){g in
-                        let rows=g.tasks(store.data.items)
-                        let n=rows.filter{$0.completed != nil}.count
-                        Button{selection=g.id}label:{
-                            VStack(alignment:.leading,spacing:8){
-                                Text(g.name).font(.folio(17)).lineLimit(2)
-                                ProgressView(value:Double(n),total:Double(max(1,rows.count)))
-                                Text("已完成 \(n) / \(rows.count) 项").font(.caption).foregroundStyle(.secondary)
-                            }.padding(12).background((projects.first{$0.id==selection} ?? projects.first)?.id==g.id ? Color.accentColor.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:8))
-                        }.buttonStyle(.plain)
-                    }
-                }
-            }.padding(18).frame(width:230)
-            Divider()
-            if let g=projects.first(where:{$0.id==selection}) ?? projects.first {
-                GoalDetail(store:store,goal:g,edit:{editing=g}).id(g.id)
-            } else {
-                ContentUnavailableView("科研项目",systemImage:"books.vertical",description:Text("新建项目，或在已有目标的编辑页勾选「列入科研项目」。"))
-            }
-        }.sheet(item:$editing){g in
-            GoalEditor(goal:g,existing:store.data.objectives.contains{$0.id==g.id}){value in
-                store.data.updateGoal(value);selection=value.id;archived=value.archived
-            }
-        }
-    }
-}
-
 struct ProjectChart:View {
     @ObservedObject var store:Store
     let tasks:[Todo]

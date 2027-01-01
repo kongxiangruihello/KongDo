@@ -99,7 +99,7 @@ struct Inspector:View {
                         ForEach(store.data.groups.filter{!$0.isFolder}){group in Text(group.name).tag(Optional(group.id))}
                     }
                     if !store.data.objectives.isEmpty {
-                        Picker("目标阶段",selection:$item.phase){
+                        Picker("项目阶段",selection:$item.phase){
                             Text("未关联").tag(nil as UUID?)
                             ForEach(store.data.objectives){goal in
                                 ForEach(goal.phases){phase in

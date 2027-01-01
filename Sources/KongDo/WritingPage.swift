@@ -132,12 +132,12 @@ extension Dashboard {
         let books=store.data.school.books.filter{!$0.archived}
         return VStack(alignment:.leading,spacing:12){
             HStack{
-                Label("目标与写作",systemImage:"book.closed").font(.folio(19))
+                Label("项目与写作",systemImage:"book.closed").font(.folio(19))
                 Spacer()
-                Button("目标"){store.module = .goals}
+                Button("项目管理"){store.module = .goals}
                 Button("写作"){academicTab=1;store.module = .academic}
             }
-            if goals.isEmpty && books.isEmpty {Text("设置长期目标或写作项目后可在这里查看进度。").foregroundStyle(.secondary)}
+            if goals.isEmpty && books.isEmpty {Text("设置项目目标或写作项目后可在这里查看进度。").foregroundStyle(.secondary)}
             ForEach(Array(goals.prefix(3))){g in
                 let tasks=g.tasks(store.data.items)
                 let done=tasks.filter{$0.completed != nil}.count

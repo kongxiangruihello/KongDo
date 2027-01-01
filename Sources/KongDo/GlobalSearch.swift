@@ -32,7 +32,7 @@ struct SearchEntry:Identifiable {
         }
         for r in data.records {add(r.id,r.title,"成果",.academic,r.searchText)}
         let names=Dictionary(uniqueKeysWithValues:data.groups.map{($0.id,$0.name)})
-        for g in data.objectives {add(g.id,g.name,"目标",.goals,g.note+" "+g.phases.map(\.title).joined(separator:" "))}
+        for g in data.objectives {add(g.id,g.name,"项目",.goals,g.note+" "+g.phases.map(\.title).joined(separator:" "))}
         for h in data.habits ?? [] {add(h.id,h.name,"习惯",.habits,h.rhythm.rawValue)}
         for b in data.school.books {add(b.id,b.name,"写作",.academic,"\(b.total) 字 "+(b.chapters ?? []).map(\.name).joined(separator:" "))}
         for t in data.school.terms {add(t.id,t.name,"学期",.academic,"\(t.weeks) 周")}
@@ -60,7 +60,7 @@ struct GlobalSearch:View {
         VStack{
             HStack{
                 Image(systemName:"magnifyingglass")
-                TextField("搜索任务、附件、日志、成果、书稿、目标和习惯",text:$text).textFieldStyle(.plain).focused($input)
+                TextField("搜索任务、附件、日志、成果、书稿、项目和习惯",text:$text).textFieldStyle(.plain).focused($input)
                 Button("关闭"){dismiss()}.keyboardShortcut(.cancelAction)
             }.font(.title3)
             Divider()
@@ -70,7 +70,7 @@ struct GlobalSearch:View {
                 Text("含附件").tag(2)
                 Text("学术").tag(3)
                 Text("日志").tag(4)
-                Text("目标与习惯").tag(5)
+                Text("项目与习惯").tag(5)
             }.pickerStyle(.segmented).labelsHidden()
             let visible=results.filter{r in scope==0 || r.matches(scope)}
             List(visible){r in

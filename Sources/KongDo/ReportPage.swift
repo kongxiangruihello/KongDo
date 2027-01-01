@@ -50,8 +50,8 @@ struct ReportPage:View {
                         }.frame(maxWidth:.infinity,alignment:.leading)
                         Divider()
                         VStack(alignment:.leading,spacing:12){
-                            Text("目标进展").font(.title3.bold())
-                            if report.byGoal.isEmpty {Text("本期暂无关联目标的已完成任务").foregroundStyle(.secondary)}
+                            Text("项目进展").font(.title3.bold())
+                            if report.byGoal.isEmpty {Text("本期暂无关联项目的已完成任务").foregroundStyle(.secondary)}
                             ForEach(report.byGoal.indices,id:\.self){i in Text(report.byGoal[i])}
                         }.frame(maxWidth:.infinity,alignment:.leading)
                     }.padding(18).background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:14))
