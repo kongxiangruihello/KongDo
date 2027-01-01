@@ -104,6 +104,7 @@ struct Archive: Codable, Equatable {
     var goals:[LongGoal]?
     var projectFolders:[ProjectFolder]?
     var projectTemplates:[ProjectPattern]?
+    var projectResources:[ProjectResource]?
     var academy:Academy?
     var journals:[Int:DayLog]?
     var portfolio:Portfolio?
@@ -114,7 +115,7 @@ struct Archive: Codable, Equatable {
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
         let habitsList=habits ?? []
         let allIDs=items.map(\.id)+school.terms.flatMap{$0.suspended.map(\.id)}
-        guard items.allSatisfy({$0.validRepeatPlan}),validDays,registry.valid,validJournals,school.valid,validGoals,validBlocks,
+        guard items.allSatisfy({$0.validRepeatPlan}),validDays,registry.valid,validJournals,school.valid,validGoals,validResources,validBlocks,
               items.allSatisfy({$0.validReading && $0.validDossier}) && school.templates.allSatisfy({$0.validDossier}) && school.terms.flatMap({$0.suspended}).allSatisfy({$0.validDossier}),
               Set((smart ?? []).map(\.id)).count==(smart ?? []).count,
               items.allSatisfy({ (1...99).contains($0.interval ?? 1) && (0...525600).contains($0.lead ?? 0) }),

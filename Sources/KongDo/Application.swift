@@ -59,6 +59,7 @@ import SwiftUI
         try captureChecks()
         try researchChecks()
         try ganttChecks()
+        try resourceChecks()
         try revisionChecks()
         try deskChecks()
         try recessChecks()

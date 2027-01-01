@@ -42,6 +42,7 @@ struct GoalDetail:View {
     @ObservedObject var store:Store
     let goal:LongGoal
     @State private var viewMode=0
+    @State private var libraryPhase:UUID?
     @State private var pendingOnly=false
     @State private var folded=Set<UUID>()
     @State private var draft:Todo?
@@ -68,6 +69,7 @@ struct GoalDetail:View {
                     Text("概览").tag(0)
                     Text("任务列表").tag(1)
                     Text("时间线").tag(2)
+                    Text("资料库").tag(3)
                 }.pickerStyle(.segmented).labelsHidden()
                 if viewMode==0 {
                     Text("项目目标").font(.folio(18))
@@ -97,6 +99,8 @@ struct GoalDetail:View {
                                 return true
                             }
                     }
+                } else if viewMode==3 {
+                    ProjectLibrary(store:store,goal:goal,phase:$libraryPhase)
                 } else if tasks.isEmpty {
                     Button("先在任务列表中添加任务"){viewMode=1}
                 } else {
@@ -196,6 +200,7 @@ struct GoalDetail:View {
                 Text("\(tasks.filter{$0.completed != nil}.count) / \(tasks.count)").foregroundStyle(.secondary)
                 Spacer()
                 if !goal.archived {
+                    Button("资料",systemImage:"folder"){libraryPhase=p.id;viewMode=3}
                     Button("里程碑",systemImage:"diamond"){draft=Todo(title:"",due:goal.deadline ?? Date(),phase:p.id,milestone:true)}
                 }
                 if !goal.archived {Button("添加任务",systemImage:"plus"){title="";query="";phase=p}}

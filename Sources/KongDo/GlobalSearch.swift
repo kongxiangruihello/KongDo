@@ -33,6 +33,7 @@ struct SearchEntry:Identifiable {
         for r in data.records {add(r.id,r.title,"成果",.academic,r.searchText)}
         let names=Dictionary(uniqueKeysWithValues:data.groups.map{($0.id,$0.name)})
         for g in data.objectives {add(g.id,g.name,"项目",.goals,g.note+" "+g.phases.map(\.title).joined(separator:" "))}
+        for r in data.libraryRows {add(r.id,r.title,"项目资料",.goals,r.searchText,true)}
         for h in data.habits ?? [] {add(h.id,h.name,"习惯",.habits,h.rhythm.rawValue)}
         for b in data.school.books {add(b.id,b.name,"写作",.academic,"\(b.total) 字 "+(b.chapters ?? []).map(\.name).joined(separator:" "))}
         for t in data.school.terms {add(t.id,t.name,"学期",.academic,"\(t.weeks) 周")}
@@ -54,6 +55,7 @@ struct GlobalSearch:View {
     @State private var results=[SearchEntry]()
     @State private var scope=0
     @State private var item:Todo?
+    @State private var resourceHit:ProjectResource?
     @FocusState private var input:Bool
     @Environment(\.dismiss) var dismiss
     var body:some View {
@@ -76,6 +78,7 @@ struct GlobalSearch:View {
             List(visible){r in
                 Button{
                     if r.target == .tasks {item=store.data.items.first{$0.id==r.id}}
+                    else if let row=store.data.libraryRows.first(where:{$0.id==r.id}) {resourceHit=row}
                     else {
                         store.searchTarget=r.id
                         store.module=r.target
@@ -103,6 +106,7 @@ struct GlobalSearch:View {
             let matches=await withTaskCancellationHandler(operation:{await job.value},onCancel:{job.cancel()})
             if !Task.isCancelled {results=matches}
         }
+        .sheet(item:$resourceHit){ResourceEditor(store:store,row:$0)}
         .sheet(item:$item){t in TaskSheet(store:store,original:t)}
     }
 }

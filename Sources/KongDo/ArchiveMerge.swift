@@ -44,6 +44,8 @@ struct ArchiveMerge {
         out.clearMissingFolders()
         let patterns=try list(base.patterns,local.patterns,other.patterns){"项目模板 · "+$0.name}
         out.projectTemplates=patterns.isEmpty ? nil:patterns
+        let resources=try list(base.libraryRows,local.libraryRows,other.libraryRows){"项目资料 · "+$0.title}
+        out.projectResources=resources.isEmpty ? nil:resources
         var school=local.school
         school.books=try list(base.school.books,local.school.books,other.school.books){"书稿 · "+$0.name}
         school.terms=try list(base.school.terms,local.school.terms,other.school.terms){"学期 · "+$0.name}

@@ -10,6 +10,7 @@ struct TaskMaterials:View {
     @State private var busy=false
     @State private var hover=false
     @State private var confirm:MaterialRef?
+    @State private var projectRow:ProjectResource?
     var body:some View {
         ScrollView{
             VStack(alignment:.leading,spacing:14){
@@ -36,15 +37,48 @@ struct TaskMaterials:View {
                 }
                 if !notice.isEmpty {Text(notice).font(.caption).foregroundStyle(.orange).textSelection(.enabled)}
                 Divider()
+                if let project=store.data.objectives.first(where:{$0.phases.contains(where:{$0.id==task.phase})}) {
+                    projectLinks(project)
+                }
                 ForEach(task.materials){r in row(r)}
                 Text("移除仅解除关联。复制件保存在本机 Attachments 文件夹，JSON 备份仅含文件引用和网页地址，迁移时需另存该文件夹。").font(.caption).foregroundStyle(.secondary)
                 Button("打开附件文件夹"){revealLibrary()}.buttonStyle(.borderless)
             }.padding(14)
         }.disabled(task.trashed)
+        .sheet(item:$projectRow){ResourceEditor(store:store,row:$0)}
         .alert("移除这条资料关联？",isPresented:Binding(get:{confirm != nil},set:{if !$0{confirm=nil}}),presenting:confirm){r in
             Button("取消",role:.cancel){}
             Button("移除",role:.destructive){task.resources=task.materials.filter{$0.id != r.id}}
         }message:{r in Text(r.name+" · 原件与本机复制件均保留。")}
+    }
+    private func projectLinks(_ project:LongGoal)->some View {
+        let rows=store.data.resourcesFor(project.id)
+        return VStack(alignment:.leading,spacing:8){
+            HStack{
+                Text("项目资料").font(.folio(17))
+                Spacer()
+                Menu("关联资料"){
+                    Button("新建项目笔记"){projectRow=ProjectResource(project:project.id,kind:.note,phase:task.phase,task:task.id)}
+                    ForEach(rows.filter{$0.task==nil}){row in
+                        Button(row.title){
+                            var v=row;v.phase=task.phase;v.task=task.id
+                            store.data.putResource(v)
+                        }
+                    }
+                }.fixedSize()
+            }
+            ForEach(rows.filter{$0.task==task.id}){row in
+                HStack{
+                    Button{projectRow=row}label:{Label(row.title,systemImage:row.kind.symbol).lineLimit(2)}.buttonStyle(.link)
+                    Spacer()
+                    Button{
+                        var v=row;v.task=nil;v.phase=task.phase
+                        store.data.putResource(v)
+                    }label:{Image(systemName:"minus.circle")}.help("解除任务关联，保留项目资料")
+                }
+            }
+            Divider()
+        }
     }
     func revealLibrary(){
         guard let dir=store.database?.folder.appending(path:"Attachments") else{return}
