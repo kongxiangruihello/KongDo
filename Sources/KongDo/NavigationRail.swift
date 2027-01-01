@@ -26,10 +26,13 @@ struct NavigationRail:View {
                 }.padding(.horizontal,10).frame(maxWidth:.infinity).frame(height:32)
                     .background(.white.opacity(0.10),in:RoundedRectangle(cornerRadius:9))
             }.keyboardShortcut("k",modifiers:.command).help("快速命令 · ⌘K")
-            VStack(spacing:3){
-                ForEach(Module.rail(order,hidden,current:current)){m in railItem(m)}
-                Spacer(minLength:0)
-            }.padding(.top,8)
+            ScrollViewReader{proxy in
+                ScrollView(.vertical,showsIndicators:false){
+                    VStack(spacing:3){
+                        ForEach(Module.rail(order,hidden,current:current)){m in railItem(m).id(m)}
+                    }
+                }.onChange(of:current,initial:true){proxy.scrollTo(current,anchor:.center)}
+            }.padding(.top,6)
             Button{customize=true}label:{
                 HStack{
                     Image(systemName:"slider.horizontal.3")

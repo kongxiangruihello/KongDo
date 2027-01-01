@@ -58,6 +58,8 @@ struct ArchiveMerge {
         out.anniversaries=dates.isEmpty ? nil:dates
         let pin=one(base.pinnedDay,local.pinnedDay,other.pinnedDay,"纪念日置顶")
         out.pinnedDay=dates.contains{$0.id==pin} ? pin:nil
+        let notes=try list(base.notesList,local.notesList,other.notesList){"笔记 · "+$0.name}
+        out.markdownNotes=notes.isEmpty ? nil:notes
         var days=local.logs
         for k in Set(base.logs.keys).union(other.logs.keys).sorted(){
             days[k]=one(base.logs[k],local.logs[k],other.logs[k],"日志 · "+dayTitle(k))

@@ -15,6 +15,7 @@ import SwiftUI
             do {try Self.check();exit(0)} catch {print(error);exit(1)}
         }
         Alerts.shared.prepare()
+        if CountdownClock.shared.run.finish != nil {CountdownClock.shared.schedule()}
     }
     var body:some Scene {
         Window("KongDo",id:"home"){
@@ -75,6 +76,7 @@ import SwiftUI
         try flowChecks()
         try projectWorkspaceChecks()
         try projectAgendaChecks()
+        try notebookCountdownChecks()
         workloadChecks()
         try revisionChecks()
         try deskChecks()

@@ -12,7 +12,7 @@ struct SearchEntry:Identifiable {
         case 1:return target == .tasks
         case 2:return hasMaterials
         case 3:return target == .academic || type=="课程"
-        case 4:return target == .journal
+        case 4:return target == .journal || target == .notes
         case 5:return target == .goals || target == .habits || type=="文献"
         default:return true
         }
@@ -27,6 +27,7 @@ struct SearchEntry:Identifiable {
         func add(_ id:UUID,_ title:String,_ type:String,_ target:Module,_ detail:String,_ attached:Bool=false){
             hits.append(Self(id:id,title:title,type:type,target:target,details:detail,hasMaterials:attached))
         }
+        for note in data.notesList {add(note.id,note.name,"笔记",.notes,note.source)}
         for d in data.logs.keys.sorted(by:>) {
             if let log=data.logs[d] {add(log.id,dayTitle(d),"日志",.journal,log.lines(true).joined(separator:" "))}
         }
@@ -92,7 +93,7 @@ struct GlobalSearch:View {
         VStack{
             HStack{
                 Image(systemName:"magnifyingglass")
-                TextField("搜索任务、附件、日志、成果、书稿、项目和习惯",text:$text).textFieldStyle(.plain).focused($input)
+                TextField("搜索任务、附件、笔记、日志、成果、书稿、项目和习惯",text:$text).textFieldStyle(.plain).focused($input)
                 if searching {ProgressView().controlSize(.small)}
                 if !text.isEmpty {Button{ text="";input=true }label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).help("清空搜索")}
                 Button("关闭"){dismiss()}.keyboardShortcut(.cancelAction)
@@ -103,7 +104,7 @@ struct GlobalSearch:View {
                 Text("任务").tag(1)
                 Text("含附件").tag(2)
                 Text("教学与成果").tag(3)
-                Text("日志").tag(4)
+                Text("日志与笔记").tag(4)
                 Text("项目与习惯").tag(5)
             }.pickerStyle(.segmented).labelsHidden()
             let visible=results.filter{r in scope==0 || r.matches(scope)}

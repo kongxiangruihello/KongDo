@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Module:String,CaseIterable,Identifiable {
-    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="项目",academic="教学与成果",transfer="数据",journal="日志"
+    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="项目",academic="教学与成果",transfer="数据",journal="日志",notes="笔记",countdown="倒计时"
     static func landing(_ raw:String)->Module {
         if ["目标","项目管理"].contains(raw){return .goals}
         if raw=="学术" {return .academic}
@@ -20,6 +20,8 @@ enum Module:String,CaseIterable,Identifiable {
         case .academic:return "8"
         case .transfer:return "9"
         case .journal:return "j"
+        case .notes:return "3"
+        case .countdown:return "4"
         }
     }
     var symbol:String {
@@ -31,6 +33,8 @@ enum Module:String,CaseIterable,Identifiable {
         case .habits:return "leaf"
         case .goals:return "folder.badge.gearshape"
         case .journal:return "book.pages"
+        case .notes:return "note.text"
+        case .countdown:return "hourglass"
         case .transfer:return "arrow.left.arrow.right"
         case .academic:return "graduationcap"
         }
@@ -108,6 +112,8 @@ struct Workspace:View {
         case .habits:Habits(store:store)
         case .goals:GoalCenter(store:store)
         case .journal:JournalDesk(store:store)
+        case .notes:MarkdownDesk(store:store)
+        case .countdown:CountdownDesk(store:store)
         case .transfer:DataCenter(store:store)
         case .academic:Academic(store:store)
         }
@@ -172,7 +178,7 @@ func checkDashboard(){
     let deleted=Todo(title:"删除",due:now,trashed:true)
     let plan=TodayPlan(Archive(items:[old,scheduled,done,deleted],habits:[Habit(name:"读书",start:day)]),now:now)
     precondition(plan.due.count==2 && plan.ratio==0.5 && plan.overdue==[old] && plan.timeline==[scheduled] && plan.habits.count==1)
-    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==9)
+    precondition(TodayPlan(Archive(),now:now).ratio==0 && Module.allCases.count==11)
     var course=Todo(title:"经学史",termID:UUID())
     course.schedule(day.addingTimeInterval(3800),minutes:40)
     var tomorrow=Todo(title:"课程",termID:course.termID)
@@ -188,7 +194,7 @@ func checkDashboard(){
 }
 
 func navigationChecks() throws {
-    precondition(String(Module.allCases.map(\.shortcut))=="01256789j")
+    precondition(String(Module.allCases.map(\.shortcut))=="01256789j34")
     for retired in ["四象限","看板"] {
         precondition((Module(rawValue:retired) ?? .overview) == .overview)
     }

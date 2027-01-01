@@ -94,7 +94,7 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
                 try Task.checkCancellation()
                 let existing=Dictionary(pending.map{($0.identifier,$0)},uniquingKeysWith:{a,_ in a})
                 let wanted=Set(future.map{$0.id})
-                let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && !$0.hasPrefix("habit.") && !wanted.contains($0)}
+                let obsolete=pending.map(\.identifier).filter{$0 != "KongDo.Focus" && $0 != "KongDo.Countdown" && !$0.hasPrefix("habit.") && !wanted.contains($0)}
                 if !obsolete.isEmpty {center.removePendingNotificationRequests(withIdentifiers:obsolete)}
                 issue=""
                 guard !future.isEmpty else{lastPlan=plan;return}

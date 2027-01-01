@@ -16,6 +16,9 @@ struct EditHistory {
         if matchingArchive==after {
             let dates=Set(before.logs.keys).union(after.logs.keys).filter{before.logs[$0] != after.logs[$0]}
             if dates.count==1,let d=dates.first {key=after.logs[d]?.id}
+        } else if before.markdownNotes != after.markdownNotes && before.notesList.count==after.notesList.count {
+            let changed=zip(before.notesList,after.notesList).filter{$0.0 != $0.1}
+            if changed.count==1 {key=changed.first?.1.id}
         } else if before.items.count==after.items.count {
             let changed=before.items.indices.filter{before.items[$0] != after.items[$0]}
             if changed.count==1,let index=changed.first {

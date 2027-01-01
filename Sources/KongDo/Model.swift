@@ -115,12 +115,13 @@ struct Archive: Codable, Equatable {
     var portfolio:Portfolio?
     var anniversaries:[Anniversary]?
     var pinnedDay:UUID?
+    var markdownNotes:[MarkdownNote]?
     func validated() throws -> Self {
         let folders = Set(groups.filter(\.isFolder).map(\.id))
         let lists = Set(groups.filter{!$0.isFolder}.map(\.id))
         let habitsList=habits ?? []
         let allIDs=items.map(\.id)+school.terms.flatMap{$0.suspended.map(\.id)}
-        guard items.allSatisfy({$0.validRepeatPlan}),validDays,registry.valid,validJournals,school.valid,validGoals,validResources,validBlocks,
+        guard Set(notesList.map(\.id)).count==notesList.count,items.allSatisfy({$0.validRepeatPlan}),validDays,registry.valid,validJournals,school.valid,validGoals,validResources,validBlocks,
               items.allSatisfy({$0.validReading && $0.validDossier}) && school.templates.allSatisfy({$0.validDossier}) && school.terms.flatMap({$0.suspended}).allSatisfy({$0.validDossier}),
               Set((smart ?? []).map(\.id)).count==(smart ?? []).count,
               items.allSatisfy({ (1...99).contains($0.interval ?? 1) && (0...525600).contains($0.lead ?? 0) && $0.validAlarms }),
@@ -309,7 +310,7 @@ final class Storage {
         do{
             let alert = NSAlert()
             alert.messageText = "恢复 \(next.items.count) 条任务？"
-            alert.informativeText = "将先备份现有数据，再替换纪念日、成果档案、聘期目标、日志、任务、学期课表、写作记录、模板、项目与目标、习惯打卡、计时状态和专注历史。"
+            alert.informativeText = "将先备份现有数据，再替换纪念日、成果档案、聘期目标、笔记、日志、任务、学期课表、写作记录、模板、项目与目标、习惯打卡、计时状态和专注历史。"
             let lines=next.items.prefix(6).map{$0.title}.joined(separator:"\n")
             alert.informativeText+="\n\n当前 \(data.items.count) 项 → 备份 \(next.items.count) 项\n清单 \(next.groups.filter{!$0.isFolder}.count) · 项目 \(next.objectives.count) · 习惯 \(next.habits?.count ?? 0) · 专注 \(next.focus?.history.count ?? 0) · 寒暑假 \(next.school.breaks.count) · 学期 \(next.school.terms.count) · 写作 \(next.school.books.count) · 成果 \(next.records.count) · 纪念日 \(next.specialDays.count) · 日志 \(next.journals?.count ?? 0)\n\n"+String(lines.prefix(260))
             alert.informativeText+="\n\n当前："+data.countsForTransfer()+"\n备份："+next.countsForTransfer()+"\n附件只恢复文件引用。"

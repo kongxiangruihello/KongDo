@@ -19,6 +19,8 @@ extension Module {
         case .calendar:return "安排时间块，查看冲突"
         case .academic:return "课程表、寒暑假和成果登记"
         case .goals:return "管理阶段、任务、书稿和项目资料"
+        case .notes:return "编辑、预览和检索 Markdown 笔记"
+        case .countdown:return "按时长或指定时间倒计时"
         case .journal:return "记录当天工作与反思"
         case .habits:return "打卡和回顾习惯"
         case .focus:return "计时与专注记录"
