@@ -134,8 +134,8 @@ extension Dashboard {
             HStack{
                 Label("项目与写作",systemImage:"book.closed").font(.folio(19))
                 Spacer()
-                Button("项目管理"){store.module = .goals}
-                Button("写作"){academicTab=1;store.module = .academic}
+                Button("项目"){store.module = .goals}
+                Button("写作"){store.projectTool = .writing;store.module = .goals}
             }
             if goals.isEmpty && books.isEmpty {Text("设置项目目标或写作项目后可在这里查看进度。").foregroundStyle(.secondary)}
             DashboardProjects(store:store,now:now)

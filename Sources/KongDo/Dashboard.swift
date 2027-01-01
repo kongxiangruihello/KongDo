@@ -12,7 +12,6 @@ struct Dashboard:View {
     @AppStorage("showToday") private var today=true
     @AppStorage("showDone") private var showDone=false
     @AppStorage("showAcademic") var showAcademic=true
-    @AppStorage("academicTab") var academicTab=0
     @AppStorage("deskOrder") private var order=""
     @AppStorage("deskYear") private var yearVisible=true
     @AppStorage("deskHours") private var hoursVisible=true

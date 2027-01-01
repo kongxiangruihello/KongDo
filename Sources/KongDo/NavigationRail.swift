@@ -37,7 +37,7 @@ struct NavigationRail:View {
                 if !compact {Spacer();collapse}
             }.padding(.horizontal,8).frame(height:31)
             if compact {collapse.frame(height:30)}
-        }.padding(.horizontal,compact ? 7:11).padding(.vertical,10).frame(width:compact ? 58:154)
+        }.padding(.horizontal,compact ? 7:11).padding(.vertical,10).frame(width:compact ? 58:168)
             .foregroundStyle(.white).buttonStyle(.plain)
             .background(LinearGradient(colors:[Color(red:0.09,green:0.23,blue:0.23),Color(red:0.05,green:0.12,blue:0.16)],startPoint:.topLeading,endPoint:.bottomTrailing))
     }

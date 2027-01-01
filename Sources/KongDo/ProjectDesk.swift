@@ -40,13 +40,15 @@ struct ProjectOptions:View {
     }
 }
 
+enum ProjectTool:String,CaseIterable {
+    case desk="项目总览",writing="写作进度",reading="文献阅读",templates="任务模板",review="工作回顾"
+}
 struct GoalCenter:View {
     @ObservedObject var store:Store
     @AppStorage("projectListMode") private var compact=false
     @State private var pattern:ProjectPattern?
     @State private var savingPattern=false
     @State private var deletePattern:ProjectPattern?
-    @State private var review=false
     @State private var search=""
     @State private var research=false
     @State private var editing:LongGoal?
@@ -61,13 +63,16 @@ struct GoalCenter:View {
     private var active:LongGoal? {store.data.objectives.first{$0.id==selected}}
     var body:some View {
         VStack(spacing:0){
+            if !store.projectRoom {
             HStack(spacing:18){
-                StudyHeading("项目管理","PROJECTS")
+                StudyHeading("项目","PROJECTS")
                 Spacer()
-                Picker("工作区",selection:$review){
-                    Text("项目总览").tag(false)
-                    Text("工作回顾").tag(true)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:230)
+                Button("项目总览"){store.projectTool = .desk;selected=nil}
+                Picker("项目工具",selection:$store.projectTool){
+                    ForEach(ProjectTool.allCases,id:\.self){tool in
+                        Text(tool == .desk ? "项目工具":tool.rawValue).tag(tool)
+                    }
+                }.labelsHidden().frame(width:145)
                 Spacer()
                 Menu {
                     Button("空白项目"){create(false)}
@@ -91,12 +96,23 @@ struct GoalCenter:View {
                 }label:{Label("新建项目",systemImage:"plus")}.fixedSize()
             }.studyHeader()
             Divider()
-            if review {ReportPage(store:store)}
+            }
+            if store.projectTool == .review {ReportPage(store:store)}
+            else if store.projectTool == .writing {WritingPage(store:store)}
+            else if store.projectTool == .reading {ReadingDesk(store:store)}
+            else if store.projectTool == .templates {TemplatesPage(store:store)}
             else if let g=active {
                 HStack{
+                    if store.projectRoom {
+                        Button("退出沉浸",systemImage:"arrow.down.right.and.arrow.up.left"){store.projectRoom=false}
+                            .keyboardShortcut("i",modifiers:[.command,.shift])
+                        Spacer()
+                    } else {
                     Button("返回总览",systemImage:"chevron.left"){selected=nil}.keyboardShortcut("[",modifiers:.command)
                     Text(folderName(g)).foregroundStyle(.secondary)
                     Spacer()
+                    Button("沉浸",systemImage:"arrow.up.left.and.arrow.down.right"){store.projectRoom=true}
+                        .keyboardShortcut("i",modifiers:[.command,.shift])
                     Button("复制项目",systemImage:"doc.on.doc"){
                         var value=ProjectPattern(g,store.data.items)
                         value.name+=" · 副本";savingPattern=false;pattern=value
@@ -106,6 +122,7 @@ struct GoalCenter:View {
                     }
                     if g.archived {Text("已归档")}
                     if g.featured==true {Image(systemName:"pin.fill").foregroundStyle(.orange)}
+                    }
                 }.padding(.horizontal,24).padding(.top,14)
                 GoalDetail(store:store,goal:g,viewMode:$page,edit:{editing=g}).id(g.id)
             } else {
@@ -114,10 +131,11 @@ struct GoalCenter:View {
                 }
             }
         }
-        .onChange(of:review){if review {selected=nil}}
+        .onChange(of:store.projectTool){if store.projectTool != .desk {store.projectRoom=false;selected=nil}}
+        .onChange(of:active?.id){if active==nil {store.projectRoom=false}}
         .onChange(of:store.searchTarget,initial:true){
             if let id=store.searchTarget,store.data.objectives.contains(where:{$0.id==id}){
-                review=false;page=0;selected=id;store.searchTarget=nil
+                store.projectTool = .desk;page=0;selected=id;store.searchTarget=nil
             }
         }
         .onChange(of:folders){
@@ -125,7 +143,7 @@ struct GoalCenter:View {
         }
         .sheet(item:$pattern){value in
             PatternForm(store:store,pattern:value,saving:savingPattern,folder:active?.folderID ?? UUID(uuidString:folder)){id in
-                review=false;page=0;selected=id;filter="全部项目";folder="all";search="";research=false
+                store.projectTool = .desk;page=0;selected=id;filter="全部项目";folder="all";search="";research=false
             }
         }
         .alert("删除此模板？",isPresented:Binding(get:{deletePattern != nil},set:{if !$0 {deletePattern=nil}}),presenting:deletePattern){entry in
@@ -136,7 +154,7 @@ struct GoalCenter:View {
             GoalEditor(goal:g,existing:store.data.objectives.contains{$0.id==g.id},folders:folders){v in
                 store.data.updateGoal(v)
                 if selected != v.id {page=0}
-                selected=v.id;review=false
+                selected=v.id;store.projectTool = .desk
                 search="";research=false;folder="all";filter=v.archived ? "已归档":"全部项目"
             }
         }

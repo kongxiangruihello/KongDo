@@ -50,6 +50,7 @@ struct GoalEditor:View {
 }
 
 struct GoalDetail:View {
+    @State private var scheduling:Todo?
     @State private var rename:TitleTarget?
     @ObservedObject var store:Store
     let goal:LongGoal
@@ -108,6 +109,9 @@ struct GoalDetail:View {
                             .foregroundStyle(summary.late ? Color.orange:.secondary)
                     }
                 }.padding(18).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:14))
+                    if !goal.archived {
+                        ProjectWarnings(goal:goal,tasks:tasks,open:{scheduling=$0},edit:edit)
+                    }
                     overview(tasks,totals)
                 } else if viewMode==1 {
                     taskList(tasks,totals)
@@ -123,6 +127,7 @@ struct GoalDetail:View {
                 }.padding(.bottom,22).frame(maxWidth:.infinity,alignment:.leading)
                 }.id(viewMode)
         }.padding(.horizontal,24).padding(.top,14)
+        .sheet(item:$scheduling){t in ProjectSchedule(store:store,task:t,tasks:tasks)}
         .sheet(item:$newChild){parent in
             SubphaseForm(parent:parent){name in
                 var current=goal
@@ -210,6 +215,19 @@ struct GoalDetail:View {
             }
         }.padding(18).background(Color(nsColor:.controlBackgroundColor),in:RoundedRectangle(cornerRadius:14))
     }
+    private func regroup(_ id:UUID,_ parent:UUID?)->Bool {
+        var db=store.data
+        guard var current=db.objectives.first(where:{$0.id==goal.id}),
+              current.reparent(id,under:parent) else {
+            store.feedback("请选择不同的主阶段，带子阶段的主阶段不能降级")
+            return false
+        }
+        db.updateGoal(current)
+        guard store.commit(db) else{return false}
+        if let parent {folded.remove(parent)}
+        folded.remove(id)
+        return true
+    }
     private func taskList(_ tasks:[Todo],_ totals:[UUID:[Todo]])->some View {
         let result=PhaseResults(goal:goal,tasks:tasks,scope:scope,query:taskQuery,folded:folded)
         let parents=Dictionary(uniqueKeysWithValues:tasks.map{($0.id,$0)})
@@ -222,6 +240,19 @@ struct GoalDetail:View {
                 Text("\(result.count) / \(tasks.count)").monospacedDigit().foregroundStyle(.secondary)
                 Button(folded.isEmpty ? "全部折叠":"全部展开"){
                     folded=folded.isEmpty ? Set(goal.phases.map(\.id)):[]
+                }
+            }
+            if !goal.archived {
+                HStack{
+                    Text("拖动阶段至").foregroundStyle(.secondary)
+                    PhaseDestination(label:"升为主阶段"){regroup($0,nil)}
+                    ScrollView(.horizontal,showsIndicators:true){
+                        HStack{
+                            ForEach(goal.phases.filter{$0.parentID==nil}){root in
+                                PhaseDestination(label:"归入 "+root.title){regroup($0,root.id)}
+                            }
+                        }.padding(2)
+                    }
                 }
             }
             if result.visible.isEmpty {
@@ -238,6 +269,9 @@ struct GoalDetail:View {
                         .dropDestination(for:String.self){values,_ in
                             guard !goal.archived,let key=values.first,key.hasPrefix("phase:"),let source=UUID(uuidString:String(key.dropFirst(6))) else{return false}
                             var g=goal
+                            if let row=g.phases.first(where:{$0.id==source}),row.parentID != nil,row.parentID != p.parentID {
+                                return regroup(source,p.parentID ?? p.id)
+                            }
                             guard g.movePhase(source,to:p.id) else{return false}
                             store.data.updateGoal(g)
                             return true
@@ -251,7 +285,7 @@ struct GoalDetail:View {
             HStack{
                 if !goal.archived {
                     Image(systemName:"line.3.horizontal").padding(5).contentShape(Rectangle())
-                        .draggable("phase:"+p.id.uuidString).help("拖至同级阶段排序，父阶段携带子阶段移动")
+                        .draggable("phase:"+p.id.uuidString).help("拖至同级排序，拖至上方更改层级，主阶段携带子阶段移动")
                 }
                 Button{
                     if folded.contains(p.id){folded.remove(p.id)}else{folded.insert(p.id)}
@@ -267,6 +301,14 @@ struct GoalDetail:View {
                         scope = .all;taskQuery="";folded.remove(p.id);writing=p.id
                     }.buttonStyle(.borderedProminent)
                     Menu{
+                        if p.parentID != nil {Button("升为主阶段"){_=regroup(p.id,nil)}}
+                        if !goal.phases.contains(where:{$0.parentID==p.id}) {
+                            Menu("移至主阶段"){
+                                ForEach(goal.phases.filter{$0.parentID==nil && $0.id != p.id && $0.id != p.parentID}){root in
+                                    Button(root.title){_=regroup(p.id,root.id)}
+                                }
+                            }
+                        }
                         Button("批量添加或关联已有任务"){title="";batchError="";query="";phase=p}
                         Button("阶段资料"){libraryPhase=p.id;viewMode=3}
                         Button("添加里程碑"){draft=Todo(title:"",due:goal.deadline ?? Date(),phase:p.id,milestone:true)}
@@ -290,6 +332,12 @@ struct GoalDetail:View {
                     }
                     Spacer()
                     if let due=t.due {Text(due.formatted(date:.abbreviated,time:.omitted)).foregroundStyle(TaskScope.late.includes(t,Date()) ? Color.red:Color.secondary)}
+                    if !goal.archived {
+                        Button{scheduling=t}label:{
+                            Image(systemName:t.predecessor==nil ? "calendar.badge.clock":"link")
+                                .frame(width:22,height:22)
+                        }.help(t.predecessor.flatMap{parents[$0]}.map{"前置任务 · "+$0.title} ?? "设置排期与前置任务")
+                    }
                     ProjectTaskActions(store:store,row:t)
                     if !goal.archived && t.projectParent==nil && t.milestone != true {
                         Button{draft=Todo(title:"",due:t.due ?? Date(),phase:p.id,projectParent:t.id)}label:{Image(systemName:"plus.circle")}.help("添加独立子任务")

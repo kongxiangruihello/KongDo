@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DeskRoute:Hashable {
-    case module(Module),list(String),academic(Int),project(UUID),task(UUID)
+    case module(Module),list(String),academic(Int),tool(ProjectTool),project(UUID),task(UUID)
     case add,search,capture,toggleRail,update
 }
 struct DeskCommand:Identifiable {
@@ -18,10 +18,13 @@ struct DeskCommand:Identifiable {
         var commands=[Self(.add,"新增任务","plus.circle","⌘N","新建 添加"),
                       Self(.search,"全局搜索","text.magnifyingglass","⇧⌘F","查找 文件 资料"),
                       Self(.capture,"随手记","square.and.pencil","⌥⌘K","速记 记录")]
-        commands+=Module.allCases.map{Self(.module($0),$0.rawValue,$0.symbol,"⌘"+String($0.shortcut).uppercased(),"导航")}
+        commands+=Module.allCases.map{Self(.module($0),$0.rawValue,$0.symbol,"⌘"+String($0.shortcut).uppercased(),$0 == .academic ? "学术 导航":$0 == .goals ? "项目管理 导航":"导航")}
         for row in navigation {commands.append(Self(.list(row.0),row.1,row.2,"清单","任务"))}
-        for (index,title) in [(0,"学期课表"),(6,"寒暑假"),(1,"写作进度"),(2,"任务模板"),(4,"文献阅读"),(7,"成果档案"),(5,"工作回顾")] {
-            commands.append(Self(.academic(index),title,"graduationcap","学术"))
+        for (index,title,alias) in [(0,"课程表","学期课表"),(6,"寒暑假","假期"),(7,"登记成果","成果档案 聘期考核 年度汇编")] {
+            commands.append(Self(.academic(index),title,"graduationcap","教学与成果",alias))
+        }
+        for tool in ProjectTool.allCases where tool != .desk {
+            commands.append(Self(.tool(tool),tool.rawValue,"folder","项目"))
         }
         commands.append(Self(.toggleRail,"切换精简导航","sidebar.left","外观","展开 收起 侧栏"))
         commands.append(Self(.update,"检查更新","arrow.down.circle","KongDo"))
@@ -131,6 +134,7 @@ extension Workspace {
         case .project(let id):store.showProject(id)
         case .list(let filter):
             store.listSelection=nil;store.listSearch="";store.listFilter=filter;store.module = .tasks
+        case .tool(let tool):store.projectTool=tool;store.module = .goals
         case .academic(let tab):
             UserDefaults.standard.set(tab,forKey:"academicTab");store.module = .academic
         case .add:store.taskAction="new";store.module = .tasks
@@ -156,7 +160,7 @@ func commandChecks() throws {
     precondition(DeskCommand.choices(db,"核对 引文").map(\.id)==[.task(pinned.id)])
     precondition(DeskCommand.choices(db,"古籍").first?.id == .project(goal.id))
     precondition(DeskCommand.choices(db,"今天").first?.id == .list("today"))
-    precondition(DeskCommand.choices(db,"文献阅读").first?.id == .academic(4))
+    precondition(DeskCommand.choices(db,"文献阅读").first?.id == .tool(.reading))
     let a=db.renameTitle(.phase(goal.id,child),from:"古籍校勘",to:" 校订 ")
     let b=db.renameTitle(.project(goal.id),from:goal.name,to:"书稿")
     let c=db.renameTitle(.task(pinned.id),from:pinned.title,to:"校对")

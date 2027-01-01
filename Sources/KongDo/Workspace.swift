@@ -1,7 +1,12 @@
 import SwiftUI
 
 enum Module:String,CaseIterable,Identifiable {
-    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="项目管理",academic="学术",transfer="数据",journal="日志"
+    case overview="首页",tasks="清单",calendar="日历",focus="专注",habits="习惯",goals="项目",academic="教学与成果",transfer="数据",journal="日志"
+    static func landing(_ raw:String)->Module {
+        if ["目标","项目管理"].contains(raw){return .goals}
+        if raw=="学术" {return .academic}
+        return Module(rawValue:raw) ?? .overview
+    }
     var id:String {rawValue}
     // Keep navigation shortcuts independent of the sidebar order.
     var shortcut:Character {
@@ -43,13 +48,13 @@ struct Workspace:View {
     @State var taskJump=0
     var body:some View {
         HStack(spacing:0){
-            if !store.immersive {
+            if !store.immersive && !store.projectRoom {
                 NavigationRail(current:store.module,compact:$compact,palette:palette,reduce:reduce,
                                navigate:{store.module=$0},commands:{commandOpen=true})
                 Divider()
             }
             content.frame(maxWidth:.infinity,maxHeight:.infinity).background(StudyPaper())
-        }.frame(minWidth:compact ? 1070:1104,minHeight:680)
+        }.frame(minWidth:compact ? 1070:1118,minHeight:680)
         .overlay(alignment:.bottom){
             if let note=store.toast {
                 Label(note,systemImage:"checkmark.circle.fill").font(.callout.weight(.medium))
@@ -61,7 +66,7 @@ struct Workspace:View {
         .preferredColorScheme(store.immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
         .navigationTitle("KongDo · "+store.module.rawValue)
         .toolbar {
-            if !store.immersive {
+            if !store.immersive && !store.projectRoom {
                 ToolbarItemGroup {
                     Button("撤销数据操作",systemImage:"arrow.uturn.backward"){store.stepHistory(false)}.disabled(store.history.back.isEmpty)
                     Button("重做数据操作",systemImage:"arrow.uturn.forward"){store.stepHistory(true)}.disabled(store.history.forward.isEmpty)
@@ -84,7 +89,8 @@ struct Workspace:View {
         .onOpenURL{url in
             if store.incoming==nil,let row=Exchange.deepLink(url){store.incoming=Batch(rows:[row])}
         }
-        .onChange(of:store.module){if store.module != .focus {store.immersive=false}}
+        .onChange(of:store.module){if store.module != .focus {store.immersive=false}
+            if store.module != .goals {store.projectRoom=false;store.projectTool = .desk}}
         .alert("KongDo",isPresented:Binding(get:{store.message != nil},set:{if !$0{store.message=nil}})){
             Button("好"){}
         } message:{Text(store.message ?? "")}

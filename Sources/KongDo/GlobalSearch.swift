@@ -11,9 +11,9 @@ struct SearchEntry:Identifiable {
         switch scope {
         case 1:return target == .tasks
         case 2:return hasMaterials
-        case 3:return target == .academic || type=="课程" || type=="文献"
+        case 3:return target == .academic || type=="课程"
         case 4:return target == .journal
-        case 5:return target == .goals || target == .habits
+        case 5:return target == .goals || target == .habits || type=="文献"
         default:return true
         }
     }
@@ -35,7 +35,7 @@ struct SearchEntry:Identifiable {
         for g in data.objectives {add(g.id,g.name,"项目",.goals,g.note+" "+g.phases.map(\.title).joined(separator:" "))}
         for r in data.libraryRows {add(r.id,r.title,"项目资料",.goals,r.searchText,true)}
         for h in data.habits ?? [] {add(h.id,h.name,"习惯",.habits,h.rhythm.rawValue)}
-        for b in data.school.books {add(b.id,b.name,"写作",.academic,"\(b.total) 字 "+(b.chapters ?? []).map(\.name).joined(separator:" "))}
+        for b in data.school.books {add(b.id,b.name,"写作",.goals,"\(b.total) 字 "+(b.chapters ?? []).map(\.name).joined(separator:" "))}
         for t in data.school.terms {add(t.id,t.name,"学期",.academic,"\(t.weeks) 周")}
         for t in data.items where !t.trashed {
             if Task.isCancelled {return []}
@@ -70,7 +70,7 @@ struct GlobalSearch:View {
                 Text("全部").tag(0)
                 Text("任务").tag(1)
                 Text("含附件").tag(2)
-                Text("学术").tag(3)
+                Text("教学与成果").tag(3)
                 Text("日志").tag(4)
                 Text("项目与习惯").tag(5)
             }.pickerStyle(.segmented).labelsHidden()
@@ -81,6 +81,7 @@ struct GlobalSearch:View {
                     else if let row=store.data.libraryRows.first(where:{$0.id==r.id}) {resourceHit=row}
                     else {
                         store.searchTarget=r.id
+                        if r.type=="写作" {store.projectTool = .writing}
                         store.module=r.target
                         dismiss()
                     }

@@ -217,6 +217,8 @@ final class Storage {
     @Published var incoming:Batch?
     @Published var module=Module.overview
     @Published var immersive=false
+    @Published var projectRoom=false
+    @Published var projectTool=ProjectTool.desk
     @Published var listFilter="today"
     @Published var listSelection:UUID?
     @Published var listDraft=""
@@ -262,7 +264,7 @@ final class Storage {
                 snapshot=prior
             }
             if let raw=UserDefaults.standard.string(forKey:"landing"){
-                module=raw=="目标" ? .goals : (Module(rawValue:raw) ?? .overview)
+                module=Module.landing(raw)
                 if folder==Storage.root,raw != module.rawValue {
                     UserDefaults.standard.set(module.rawValue,forKey:"landing")
                 }

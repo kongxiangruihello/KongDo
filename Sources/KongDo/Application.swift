@@ -64,6 +64,7 @@ import SwiftUI
         try subphaseChecks()
         try quickEntryChecks()
         try commandChecks()
+        try flowChecks()
         try revisionChecks()
         try deskChecks()
         try recessChecks()
