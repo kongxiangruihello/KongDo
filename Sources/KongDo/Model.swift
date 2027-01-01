@@ -66,6 +66,8 @@ struct Todo: Codable, Identifiable, Equatable {
     // Remaining slots include the current due date. Explicit dates store only later slots.
     var occurrencesLeft:Int?
     var followingDays:[Int]?
+    var projectParent:UUID?
+    var milestone:Bool?
     var tags:[String] { labels.split(whereSeparator: { " ,，#、\n".contains($0) }).map(String.init) }
     func matches(_ filter:String, _ query:String, now:Date) -> Bool {
         guard trashed == (filter == "trash") else { return false }
@@ -101,6 +103,7 @@ struct Archive: Codable, Equatable {
     var habits:[Habit]?
     var goals:[LongGoal]?
     var projectFolders:[ProjectFolder]?
+    var projectTemplates:[ProjectPattern]?
     var academy:Academy?
     var journals:[Int:DayLog]?
     var portfolio:Portfolio?

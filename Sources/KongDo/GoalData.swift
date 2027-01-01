@@ -44,6 +44,7 @@ extension Archive {
     var validGoals:Bool {
         let ids=objectives.flatMap{$0.phases.map(\.id)}
         let known=Set(ids)
+        guard Set(patterns.map(\.id)).count==patterns.count,patterns.allSatisfy({$0.valid}) else{return false}
         guard Set(folders.map(\.id)).count==folders.count else{return false}
         return known.count==ids.count && Set(objectives.map(\.id)).count==objectives.count &&
           objectives.allSatisfy{!$0.phases.isEmpty} && items.allSatisfy{$0.phase.map{known.contains($0)} ?? true}
@@ -135,6 +136,7 @@ struct WorkReport {
 }
 func goalChecks() throws {
     try projectDeskChecks()
+    try projectPatternChecks()
     let p=GoalPhase(title:"校勘")
     let goal=LongGoal(name:"书稿",phases:[p,GoalPhase(title:"修订")])
     let s=Civil.week(Date())

@@ -43,6 +43,9 @@ struct ProjectOptions:View {
 struct GoalCenter:View {
     @ObservedObject var store:Store
     @AppStorage("projectListMode") private var compact=false
+    @State private var pattern:ProjectPattern?
+    @State private var savingPattern=false
+    @State private var deletePattern:ProjectPattern?
     @State private var review=false
     @State private var search=""
     @State private var research=false
@@ -68,6 +71,22 @@ struct GoalCenter:View {
                 Menu {
                     Button("空白项目"){create(false)}
                     Button("科研项目"){create(true)}
+                    Divider()
+                    Menu("内置项目模板"){
+                        ForEach(ProjectPattern.library){entry in
+                            Button(entry.name){savingPattern=false;pattern=entry}
+                        }
+                    }
+                    if !store.data.patterns.isEmpty {
+                        Menu("我的模板"){
+                            ForEach(store.data.patterns){entry in
+                                Button(entry.name){savingPattern=false;pattern=entry}
+                            }
+                        }
+                        Menu("删除模板"){
+                            ForEach(store.data.patterns){entry in Button(entry.name){deletePattern=entry}}
+                        }
+                    }
                 }label:{Label("新建项目",systemImage:"plus")}.fixedSize()
             }.padding(18)
             Divider()
@@ -77,6 +96,13 @@ struct GoalCenter:View {
                     Button("返回总览",systemImage:"chevron.left"){selected=nil}
                     Text(folderName(g)).foregroundStyle(.secondary)
                     Spacer()
+                    Button("复制项目",systemImage:"doc.on.doc"){
+                        var value=ProjectPattern(g,store.data.items)
+                        value.name+=" · 副本";savingPattern=false;pattern=value
+                    }
+                    Button("保存为模板",systemImage:"square.on.square"){
+                        savingPattern=true;pattern=ProjectPattern(g,store.data.items)
+                    }
                     if g.archived {Text("已归档")}
                     if g.featured==true {Image(systemName:"pin.fill").foregroundStyle(.orange)}
                 }.padding(.horizontal,24).padding(.top,14)
@@ -96,6 +122,15 @@ struct GoalCenter:View {
         .onChange(of:folders){
             if let id=UUID(uuidString:folder),!folders.contains(where:{$0.id==id}) {folder="all"}
         }
+        .sheet(item:$pattern){value in
+            PatternForm(store:store,pattern:value,saving:savingPattern,folder:active?.folderID ?? UUID(uuidString:folder)){id in
+                review=false;selected=id;filter="全部项目";folder="all";search="";research=false
+            }
+        }
+        .alert("删除此模板？",isPresented:Binding(get:{deletePattern != nil},set:{if !$0 {deletePattern=nil}}),presenting:deletePattern){entry in
+            Button("删除模板",role:.destructive){store.data.projectTemplates=store.data.patterns.filter{$0.id != entry.id}}
+            Button("取消",role:.cancel){}
+        } message:{entry in Text("删除「\(entry.name)」不会影响已创建的项目。")}
         .sheet(item:$editing){g in
             GoalEditor(goal:g,existing:store.data.objectives.contains{$0.id==g.id},folders:folders){v in
                 store.data.updateGoal(v)

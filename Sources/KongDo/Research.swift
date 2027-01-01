@@ -40,7 +40,7 @@ struct ProjectChart:View {
     @State private var editing:Todo?
     @State private var expanded=true
     var body:some View {
-        let start=tasks.compactMap{$0.plannedDay}.min() ?? Civil.cal.startOfDay(for:Date())
+        let start=tasks.compactMap{$0.milestone==true ? $0.finalDay:$0.plannedDay}.min() ?? Civil.cal.startOfDay(for:Date())
         let end=max(start,tasks.compactMap{$0.finalDay}.max() ?? start)
         let span=max(1,days(start,end)+1)
         return DisclosureGroup(isExpanded:$expanded){
@@ -74,7 +74,15 @@ struct ProjectChart:View {
                     if t.predecessor != nil {Text("前置 · "+(previous?.title ?? "已移出项目")).lineLimit(1).font(.caption).foregroundStyle(.secondary)}
                 }.frame(width:180,alignment:.leading)
                 }.buttonStyle(.plain)
-                if let a=t.plannedDay,let b=t.finalDay,a<=b {
+                if t.milestone==true,let date=t.finalDay {
+                    GeometryReader{geo in
+                        let step=geo.size.width/CGFloat(span)
+                        let x=min(max(8,geo.size.width-8),max(8,(CGFloat(days(origin,date))+0.5)*step))
+                        Button{editing=t}label:{Image(systemName:"diamond.fill").foregroundStyle(t.completed==nil ? Color.orange:Color.teal)}
+                            .buttonStyle(.plain).help(date.formatted(date:.abbreviated,time:.omitted))
+                            .position(x:x,y:geo.size.height/2)
+                    }.frame(height:22)
+                } else if let a=t.plannedDay,let b=t.finalDay,a<=b {
                     ShiftBar(store:store,task:t,origin:origin,span:span,tone:tone,open:{editing=t})
                 } else {Button("设置排期"){editing=t};Spacer()}
         }
@@ -98,7 +106,7 @@ struct ProjectSchedule:View {
     var body:some View {
         VStack(alignment:.leading,spacing:16){
             Text(task.title).font(.folio(20)).lineLimit(2)
-            DatePicker("计划开始",selection:$start,displayedComponents:.date)
+            if task.milestone != true {DatePicker("计划开始",selection:$start,displayedComponents:.date)}
             DatePicker("截止日期",selection:$end,displayedComponents:.date).disabled(task.termID != nil)
             Picker("前置任务",selection:$previous){
                 Text("无").tag(nil as UUID?)
@@ -106,7 +114,7 @@ struct ProjectSchedule:View {
             }
             Text("截止日期同步到清单和日历。定时任务保留原截止时刻与时长，课程请在课表调课。").font(.caption).foregroundStyle(.secondary)
             let cycle = !task.allows(previous,in:store.data.items)
-            let reversed=Civil.cal.startOfDay(for:start)>Civil.cal.startOfDay(for:end)
+            let reversed=task.milestone != true && Civil.cal.startOfDay(for:start)>Civil.cal.startOfDay(for:end)
             if cycle || reversed {Text(cycle ? "请避免循环依赖":"开始日期不能晚于截止日期").foregroundStyle(.orange)}
             HStack{
                 Spacer()
@@ -114,7 +122,7 @@ struct ProjectSchedule:View {
                 Button("保存"){
                     var next=store.data
                     guard let i=next.items.firstIndex(where:{$0.id==task.id}) else{return}
-                    next.items[i].projectStart=Civil.cal.startOfDay(for:start)
+                    next.items[i].projectStart=task.milestone==true ? nil:Civil.cal.startOfDay(for:start)
                     next.items[i].predecessor=previous
                     if task.termID==nil {
                         let shift=Civil.cal.dateComponents([.day],from:task.finalDay ?? Civil.cal.startOfDay(for:end),to:Civil.cal.startOfDay(for:end)).day ?? 0

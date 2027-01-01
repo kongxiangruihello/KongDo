@@ -110,6 +110,15 @@ struct Inspector:View {
                             }
                         }
                     }
+                    if item.phase != nil {
+                        Toggle("项目里程碑",isOn:Binding(get:{item.milestone==true},set:{item.milestone=$0}))
+                        if let parent=store.data.items.first(where:{$0.id==item.projectParent && $0.phase==item.phase && !$0.trashed}){
+                            HStack{
+                                Text("上级任务 · "+parent.title).lineLimit(1)
+                                Button("独立为主任务"){item.projectParent=nil}
+                            }
+                        }
+                    }
                     Picker("优先级",selection:$item.priority){
                         Text("P1 · 高").tag(1)
                         Text("P2 · 中").tag(2)
