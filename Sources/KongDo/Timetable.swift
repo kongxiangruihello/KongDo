@@ -179,6 +179,7 @@ struct CourseGrid:View {
                     if clash {Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)}
                     Text(t.title).font(.system(size:13,weight:.semibold)).lineLimit(2)
                 }
+                if !continuation,!t.subject.isEmpty {Text(t.subject).font(.caption).lineLimit(3)}
                 if !continuation,let a=t.blockStart,let b=t.due {
                     Text(BellPeriod.clock(BellPeriod.minute(a))+"–"+BellPeriod.clock(BellPeriod.minute(b))).font(.caption.monospacedDigit())
                 }
@@ -187,9 +188,9 @@ struct CourseGrid:View {
                 .background(t.classColor.opacity(continuation ? 0.075:0.15),in:RoundedRectangle(cornerRadius:8))
                 .overlay(alignment:.leading){Capsule().fill(t.classColor).frame(width:3).padding(.vertical,6)}
                 .contentShape(Rectangle())
-        }.buttonStyle(.plain).help(t.title+" · "+t.classPlace+"　右键管理课程")
+        }.buttonStyle(.plain).help(t.title+" · "+t.subject+" · "+t.classPlace+"　右键管理课程")
         .contextMenu{
-            Button("课程详情"){edit(t)}
+            Button("课程档案"){edit(t)}
             Button("校区、教室与颜色"){place(t)}
             Button(t.completed==nil ? "标记已授课":"撤销已授课"){complete(t)}
             if t.completed==nil {

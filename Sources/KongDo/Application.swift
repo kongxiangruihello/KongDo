@@ -74,6 +74,7 @@ import SwiftUI
         try portfolioChecks()
         try facultyChecks()
         try timetableChecks()
+        try courseFileChecks()
         try mergeChecks()
         try driveChecks()
         try anniversaryChecks()

@@ -34,7 +34,7 @@ struct ProjectPattern:Identifiable,Codable,Equatable {
         tasks=project.tasks(items).map{source in
             var t=source
             t.completed=nil;t.todayPin=nil;t.later=nil;t.changes=nil;t.blocks=nil
-            t.termID=nil;t.classInfo=nil;t.readPages=nil;t.resources=nil
+            t.termID=nil;t.classInfo=nil;t.lessonPlan=nil;t.readPages=nil;t.resources=nil
             t.steps=source.steps.map{$0.fresh}
             return t
         }

@@ -37,6 +37,8 @@ struct SemesterPage:View {
     @State private var seedDay=1
     @State private var seedSlot=0
     @State private var workload:Term?
+    @State private var copying:Term?
+    @State private var archiveLesson:Todo?
     @State private var move:Todo?
     @State private var details:Todo?
     @State private var week=0
@@ -79,6 +81,7 @@ struct SemesterPage:View {
                     }
                 }.fixedSize()
             }
+            CourseActions(store:store,term:t,week:n,copy:{copying=t})
             Button("节次设置"){configuring=t}
         }.onChange(of:useGrid){if !useGrid {week=0}}
     }
@@ -116,7 +119,7 @@ struct SemesterPage:View {
                     Text("备课完成 \(all.filter{$0.prepared}.count) 次")
                 }.font(.callout).foregroundStyle(.secondary)
                 if useGrid {
-                    CourseGrid(term:t,grid:WeekSchedule(t,visibleWeek(t),all),edit:{details=$0},change:{move=$0},
+                    CourseGrid(term:t,grid:WeekSchedule(t,visibleWeek(t),all),edit:{archiveLesson=$0},change:{move=$0},
                                suspend:{store.data.suspendLesson($0.id)},complete:{store.data.setCompleted([$0.id],$0.completed==nil)},
                                place:{place=$0},add:{day,slot in seedWeek=visibleWeek(t);seedDay=day;seedSlot=slot;adding=true})
                 } else {
@@ -139,6 +142,8 @@ struct SemesterPage:View {
         }
         .sheet(item:$configuring){t in BellEditor(store:store,term:t,rows:t.bells)}
         .sheet(item:$place){t in CoursePlace(store:store,item:t,info:t.classInfo ?? LessonInfo(room:t.classPlace))}
+        .sheet(item:$archiveLesson){row in CourseFile(store:store,initial:row)}
+        .sheet(item:$copying){t in CopyCourseSheet(store:store,target:t)}
         .sheet(item:$workload){term in TeachingSheet(store:store,term:term)}
         .sheet(isPresented:$newTerm){TermForm{t in store.data.school.terms.insert(t,at:0);selected=t.id;week=0}}
         .sheet(isPresented:$adding){if let t=active {LessonForm(term:t,store:store,seedDay:seedDay,seedSlot:seedSlot,seedWeek:seedWeek){n in week=useGrid ? n:0}}}
@@ -158,6 +163,7 @@ struct SemesterPage:View {
             VStack(alignment:.leading,spacing:4){
                 if let v=store.data.school.breaks.first(where:{$0.containsClass(task)}){Text(v.season.rawValue+"期间").foregroundStyle(v.season.color).font(.caption)}
                 Text(task.title).font(.headline).strikethrough(task.completed != nil)
+                if !task.subject.isEmpty {Text(task.subject).lineLimit(2).foregroundStyle(.secondary)}
                 if !task.classPlace.isEmpty{Text(task.classPlace).lineLimit(1).foregroundStyle(.secondary)}
             }
             Spacer()
@@ -177,7 +183,7 @@ struct SemesterPage:View {
                     }
                 } else {Button("备课 \(task.steps.filter{$0.done}.count)/\(task.steps.count)"){details=task}}
                 Button{place=task}label:{Image(systemName:"paintpalette").foregroundStyle(task.classColor)}.help("校区、教室与颜色")
-                Button("详情"){details=task}
+                Button("课程档案"){archiveLesson=task}
                 if task.completed==nil {
                     if task.due != nil {Button("查看周历"){store.teachingTarget=task.id;store.module = .calendar}}
                     Button("调课"){move=task}

@@ -39,10 +39,11 @@ struct SearchEntry:Identifiable {
         for t in data.school.terms {add(t.id,t.name,"学期",.academic,"\(t.weeks) 周")}
         for t in data.items where !t.trashed {
             if Task.isCancelled {return []}
-            let kind=t.completed != nil ? "已完成":t.pages != nil ? "文献":t.termID==nil ? "待办":"课程"
+            let kind=t.termID != nil ? "课程":t.completed != nil ? "已完成":t.pages != nil ? "文献":"待办"
             let detail=[t.list.flatMap{names[$0]} ?? "收集箱",t.labels,t.notes,t.steps.map(\.title).joined(separator:" ")].joined(separator:" ")
             let refs=t.materials.map{$0.name+" "+$0.address}.joined(separator:" ")
-            add(t.id,t.title,kind,.tasks,detail+" "+(t.outputKind ?? "")+" "+refs,!t.materials.isEmpty)
+            let lesson=[t.subject,t.lessonPlan?.outline ?? "",t.classInfo?.location ?? ""].joined(separator:" ")
+            add(t.id,t.title,kind,.tasks,lesson+" "+detail+" "+(t.outputKind ?? "")+" "+refs,!t.materials.isEmpty)
         }
         let exact=query.trimmingCharacters(in:.whitespacesAndNewlines)
         return hits.filter{$0.title.localizedStandardContains(exact)}+hits.filter{!$0.title.localizedStandardContains(exact)}
@@ -108,7 +109,9 @@ struct GlobalSearch:View {
             if !Task.isCancelled {results=matches}
         }
         .sheet(item:$resourceHit){ResourceEditor(store:store,row:$0)}
-        .sheet(item:$item){t in TaskSheet(store:store,original:t)}
+        .sheet(item:$item){t in
+            if t.termID != nil {CourseFile(store:store,initial:t)} else {TaskSheet(store:store,original:t)}
+        }
     }
 }
 

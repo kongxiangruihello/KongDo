@@ -4,6 +4,7 @@ struct Dashboard:View {
     @ObservedObject var store:Store
     @AppStorage("palette") private var palette=Palette.jade
     @State var now=Date()
+    @State private var course:Todo?
     @State private var editing:Todo?
     @AppStorage("showSchedule") private var schedule=true
     @AppStorage("showFocus") private var focus=true
@@ -55,6 +56,7 @@ struct Dashboard:View {
             VStack(spacing:18){
                 if let d=store.data.pinned {DayRibbon(entry:d,compact:false){dayManager=true}}
                 banner(plan)
+                if schedule {LessonRibbon(agenda:LessonAgenda(store.data,now),now:now){course=$0}}
                 HStack(spacing:0){
                     summary("待办",String(plan.due.count-plan.complete),"checklist",palette.tint){list("today")}
                     Divider().frame(height:26)
@@ -88,6 +90,7 @@ struct Dashboard:View {
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
         .sheet(isPresented:$dayManager){DayManager(store:store){dayManager=false}.frame(width:380,height:480)}
         .sheet(isPresented:$arranging){DeskLayoutEditor(order:$order,visible:visibility,done:$showDone,reset:reset)}
+        .sheet(item:$course){row in CourseFile(store:store,initial:row)}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
     }
     private func summary(_ label:String,_ value:String,_ symbol:String,_ tone:Color,_ action:@escaping ()->Void)->some View {
