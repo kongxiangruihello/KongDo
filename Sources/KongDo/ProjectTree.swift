@@ -55,7 +55,9 @@ struct ProjectTree:View {
     let open:(Todo)->Void
     let library:(GoalPhase)->Void
     @State private var collapsed=Set<UUID>()
+    @State private var phaseOnly=false
     @State private var target:UUID?
+    private var foldKey:String {"projectTreeFold."+goal.id.uuidString}
     var body:some View {
         let totals=goal.totalsByPhase(tasks)
         let own=Dictionary(grouping:tasks,by:{$0.phase})
@@ -68,8 +70,9 @@ struct ProjectTree:View {
                 ProjectMark(goal:goal)
                 Text(goal.name).font(.folio(20))
                 Spacer()
-                Button("全部展开"){collapsed=[]}
-                Button("只看主阶段"){collapsed=Set(goal.phases.map(\.id))}
+                Button("全部展开"){collapsed=[];phaseOnly=false}
+                Button("只看阶段"){collapsed=Set(goal.phases.filter{$0.parentID != nil || !roots.contains($0.id)}.map(\.id));phaseOnly=true}
+                Button("只看主阶段"){phaseOnly=false;collapsed=Set(goal.phases.map(\.id))}
             }
             if !goal.archived {Text("拖动任务左侧的四点图标到阶段标题，或右键选择阶段。单独移动子任务后，它将成为独立任务。").font(.callout).foregroundStyle(.secondary)}
             if !collapsed.contains(goal.id) {
@@ -82,7 +85,10 @@ struct ProjectTree:View {
                             if !rows.isEmpty || roots.contains(p.id){disclosure(p.id)}
                             else {Color.clear.frame(width:20,height:18)}
                             Image(systemName:"folder.fill").foregroundStyle(goal.projectColor)
-                            Text(p.title).font(.headline)
+                            Text(p.title).font(.headline).lineLimit(2)
+                            if !all.isEmpty {
+                                ProgressView(value:Double(all.filter{$0.completed != nil}.count),total:Double(all.count)).frame(width:86).tint(goal.projectColor)
+                            }
                             Spacer()
                             Text("\(all.filter{$0.completed != nil}.count) / \(all.count)").monospacedDigit().foregroundStyle(.secondary)
                             Button("资料"){library(p)}
@@ -90,11 +96,11 @@ struct ProjectTree:View {
                             .dropDestination(for:String.self){values,_ in
                                 guard let key=values.first,key.hasPrefix("project-task:"),let id=UUID(uuidString:String(key.dropFirst(13))),
                                       store.moveProjectTask(id,goal,p) else{return false}
-                                collapsed.remove(p.id)
+                                phaseOnly=false;collapsed.remove(p.id)
                                 return true
                             } isTargeted:{over in if over {target=p.id}else if target==p.id {target=nil}}
                             .padding(.leading,depth)
-                        if !collapsed.contains(p.id){
+                        if !phaseOnly && !collapsed.contains(p.id){
                             ForEach(Todo.projectRows(rows)){t in
                                 let child=t.projectParent.map{idsByPhase[p.id]?.contains($0)==true} ?? false
                                 if !child || !collapsed.contains(t.projectParent ?? t.id) {
@@ -119,9 +125,22 @@ struct ProjectTree:View {
                 }
             }
         }
+        .onAppear{
+            let saved=UserDefaults.standard.stringArray(forKey:foldKey) ?? []
+            let valid=Set(goal.phases.map(\.id)+tasks.map(\.id)+[goal.id])
+            collapsed=Set(saved.compactMap{UUID(uuidString:$0)}).intersection(valid)
+            phaseOnly=saved.contains("phases")
+        }
+        .onChange(of:collapsed){saveFold()}
+        .onChange(of:phaseOnly){saveFold()}
+    }
+    private func saveFold(){
+        let keys=collapsed.map(\.uuidString).sorted()+(phaseOnly ? ["phases"]:[])
+        UserDefaults.standard.set(keys,forKey:foldKey)
     }
     private func disclosure(_ id:UUID)->some View{
         Button{
+            phaseOnly=false
             if collapsed.contains(id){collapsed.remove(id)}else{collapsed.insert(id)}
         }label:{Image(systemName:collapsed.contains(id) ? "chevron.right":"chevron.down").frame(width:20,height:18)}
             .buttonStyle(.plain).help(collapsed.contains(id) ? "展开":"折叠")

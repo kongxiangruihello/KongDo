@@ -45,7 +45,7 @@ enum GanttZoom:String,CaseIterable {
         }
     }
 }
-enum GanttEdge {case left,body,right}
+enum GanttEdge:Equatable {case left,body,right}
 extension Todo {
     func rescheduled(_ edge:GanttEdge,_ days:Int)->Todo? {
         guard days != 0,completed==nil,termID==nil,let plan=GanttPlan(self),let due else{return nil}
@@ -60,6 +60,7 @@ extension Todo {
             t.projectStart=plan.start
             let actual=max(days,GanttGrid.days(plan.end,plan.start))
             t.due=Civil.plus(due,actual);t.anchor=nil
+            if actual != 0 {t.readThrough=nil}
         }
         if let end=t.finalDay,end != plan.end {
             if let next=followingDays?.first.flatMap({Recess.date($0)}),end>=next{return nil}
@@ -132,5 +133,16 @@ struct GanttGrid {
         }
         rows=lines
         positions=Dictionary(lines.enumerated().map{($0.element.id,$0.offset)},uniquingKeysWith:{a,_ in a})
+    }
+}
+
+extension GanttGrid {
+    func risk(_ row:Todo)->String?{
+        guard let plan=GanttPlan(row) else{return nil}
+        if let limit=goal.deadline,plan.end>Civil.cal.startOfDay(for:limit) {return "超出项目期限"}
+        if let id=row.predecessor,let previous=tasks[id],previous.completed==nil,
+           let due=previous.finalDay,due>plan.start {return "前置任务尚未结束"}
+        if plan.end<today {return "早于今天"}
+        return nil
     }
 }

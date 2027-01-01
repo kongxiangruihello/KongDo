@@ -130,7 +130,7 @@ struct GoalCenter:View {
                 GoalDetail(store:store,goal:g,viewMode:$page,edit:{editing=g}).id(g.id)
             } else {
                 TimelineView(.periodic(from:.now,by:60)){context in
-                    desk(store.data.projectIndex(now:context.date))
+                    desk(store.data.projectIndex(now:context.date),now:context.date)
                 }
             }
         }
@@ -195,7 +195,7 @@ struct GoalCenter:View {
         default:return row.status==key
         }
     }
-    private func desk(_ all:[ProjectSummary])->some View {
+    private func desk(_ all:[ProjectSummary],now:Date)->some View {
         let scope=all.filter{row in
             let g=row.goal
             return (folder=="all" || folder==(g.folderID?.uuidString ?? "none")) &&
@@ -240,6 +240,9 @@ struct GoalCenter:View {
                     }
                 } else {
                     ScrollView{
+                        if !["已完成","已归档","已暂停"].contains(filter) {
+                            ProjectAgendaStrip(store:store,summaries:shown,now:now){id in page=0;selected=id}.padding(.bottom,10)
+                        }
                         LazyVGrid(columns:compact ? [GridItem(.flexible())]:[GridItem(.adaptive(minimum:330),spacing:14)],spacing:compact ? 6:14){
                             ForEach(shown){row in
                                 entry(row,ids)
@@ -269,7 +272,12 @@ struct GoalCenter:View {
                 Text("任务进度").font(.caption)
                 Text(total==0 ? "—":"\(100*done/total)%").font(.title2.bold()).foregroundStyle(.teal)
             }.frame(maxWidth:.infinity).help("当前范围内未归档项目共完成 \(done) / \(total) 项任务")
-        }.padding(6).background(.regularMaterial,in:RoundedRectangle(cornerRadius:14))
+        }.padding(8).studySurface()
+        .overlay(alignment:.bottom){
+            if total>0 {
+                ProgressView(value:Double(done),total:Double(total)).tint(Color.accentColor).padding(.horizontal,12)
+            }
+        }
     }
     private func sidebar(_ all:[ProjectSummary])->some View {
         ScrollView{
@@ -395,6 +403,7 @@ struct ProjectTile:View {
     }
     private var shortcuts:some View {
         HStack(spacing:5){
+            jump("list.bullet.indent","导航树",5)
             jump("checklist","任务列表",1)
             jump("chart.bar.xaxis","时间线",2)
             jump("books.vertical","资料库",3)

@@ -125,12 +125,35 @@ private struct GanttControl:View {
     let t:Todo
     let plan:GanttPlan
     let open:()->Void
-    @GestureState private var drag:DragGesture.Value?
-    private var movable:Bool {t.completed==nil && t.termID==nil}
+    @State private var hovering=false
+    private struct DragStep:Equatable {let days:Int;let side:GanttEdge}
+    @GestureState private var drag:DragStep?
+    private var movable:Bool {!grid.goal.archived && t.completed==nil && t.termID==nil}
     private var length:CGFloat {max(12,grid.x(plan.end)+grid.unit-grid.x(plan.start))}
     private func edge(_ x:CGFloat)->GanttEdge {
         if length<28 || t.milestone==true {return .body}
         return x<10 ? .left:x>length-10 ? .right:.body
+    }
+    @ViewBuilder private var preview:some View {
+        if let step=drag,step.days != 0 {
+            if let moved=t.rescheduled(step.side,step.days),let p=GanttPlan(moved) {
+                let w=max(12,grid.x(p.end)+grid.unit-grid.x(p.start))
+                let warning=grid.risk(moved)
+                let text=ProjectReview.date(p.start)+(p.start==p.end ? "":" — "+ProjectReview.date(p.end))
+                let dx=(grid.x(p.start)+grid.x(p.end)-grid.x(plan.start)-grid.x(plan.end))/2
+                let center=(grid.x(plan.start)+grid.x(plan.end)+grid.unit)/2
+                let labelX=min(max(0,grid.width-132),max(132,center+dx))
+                Capsule().fill((warning==nil ? Color.accentColor:Color.orange).opacity(0.75))
+                    .frame(width:w,height:19).offset(x:dx)
+                VStack(spacing:1){
+                    Text(text+" · "+String(GanttGrid.days(p.start,p.end)+1)+" 天")
+                    if let warning {Text(warning).foregroundStyle(.orange)}
+                }.font(.caption.bold()).monospacedDigit().fixedSize().padding(5)
+                    .background(.regularMaterial,in:RoundedRectangle(cornerRadius:6)).offset(x:labelX-center,y:-28)
+            } else {
+                Text("排期不可用").fixedSize().padding(5).background(.regularMaterial).offset(y:-24)
+            }
+        }
     }
     private func apply(_ edge:GanttEdge,_ n:Int){
         guard n != 0,movable else{return}
@@ -138,25 +161,31 @@ private struct GanttControl:View {
         guard let i=data.items.firstIndex(where:{$0.id==t.id}),data.items[i]==t else{return}
         guard let value=t.rescheduled(edge,n) else{store.feedback("未改期，请检查起止日期与重复规则");return}
         data.items[i]=value
-        if store.commit(data){store.feedback("排期已调整 · ⌥⌘Z 撤销")}
+        if store.commit(data){store.feedback((grid.risk(value) ?? "排期已调整")+" · ⌥⌘Z 撤销")}
     }
     var body:some View {
-        let delta=Int(((drag?.translation.width ?? 0)/grid.unit).rounded())
-        let side=edge(drag?.startLocation.x ?? 12)
         let x=grid.x(plan.start)+(grid.x(plan.end)+grid.unit-grid.x(plan.start)-length)/2
         return Color.clear.frame(width:length,height:32).contentShape(Rectangle())
             .overlay{
-                if delta != 0,movable,let v=t.rescheduled(side,delta),let p=GanttPlan(v){
-                    let w=max(12,grid.x(p.end)+grid.unit-grid.x(p.start))
-                    Capsule().fill(Color.accentColor.opacity(0.55)).frame(width:w,height:19)
-                        .overlay{Text("\(delta) 天").font(.caption.bold()).fixedSize().background(.regularMaterial)}
-                        .offset(x:grid.x(p.start)-grid.x(plan.start)+(w-length)/2)
-                        .allowsHitTesting(false)
+                if movable && hovering && length>=28 && t.milestone != true {
+                    HStack{
+                        Capsule().fill(.primary).frame(width:3,height:14)
+                        Spacer()
+                        Capsule().fill(.primary).frame(width:3,height:14)
+                    }.padding(.horizontal,3).allowsHitTesting(false)
                 }
             }
+            .overlay{preview.allowsHitTesting(false)}
+            .zIndex(drag==nil ? 0:1)
+            .onHover{hovering=$0}
             .onTapGesture(perform:open)
             .gesture(DragGesture(minimumDistance:4,coordinateSpace:.local)
-                .updating($drag){v,state,_ in state=v}
+                .updating($drag){v,state,transaction in
+                    guard movable else{return}
+                    transaction.disablesAnimations=true
+                    let change=DragStep(days:Int((v.translation.width/grid.unit).rounded()),side:edge(v.startLocation.x))
+                    if state != change {state=change}
+                }
                 .onEnded{v in apply(edge(v.startLocation.x),Int((v.translation.width/grid.unit).rounded()))})
             .contextMenu{
                 Button("编辑排期",action:open)

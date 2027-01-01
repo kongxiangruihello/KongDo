@@ -4,6 +4,8 @@ struct WritingPage:View {
     @ObservedObject var store:Store
     @State private var editing:Manuscript?
     @State private var chapters:Manuscript?
+    @State private var chapterMode=false
+    @State private var output:OutputRecord?
     @State private var selected:UUID?
     @State private var day=Date()
     @State private var amount=0
@@ -20,12 +22,20 @@ struct WritingPage:View {
                 }.frame(width:300)
                 Toggle("查看归档",isOn:$archived)
                 Spacer()
-                if let book=active {Button("章节规划"){chapters=book};Button("编辑"){editing=book}}
+                if let book=active {
+                    Menu("登记成果"){
+                        ForEach(store.data.records.filter{$0.link==book.id}){r in
+                            Button("编辑 · "+r.title){output=r}
+                        }
+                        Button("新建著作成果"){output=book.outputDraft()}
+                    }.fixedSize()
+                    Button("章节规划"){chapters=book};Button("编辑"){editing=book}}
                 Button("新建写作项目"){editing=Manuscript()}.buttonStyle(.borderedProminent)
             }
             if let book=active {
                 VStack(alignment:.leading,spacing:12){
-                    Text(book.name).font(.title.bold())
+                    Text(book.name).font(.folio(24)).lineLimit(2)
+                    WritingStats(book:book)
                     ProgressView(value:Double(min(book.target,book.total)),total:Double(book.target))
                     HStack {
                         Text("\(book.total) / \(book.target) 字").font(.title3.bold())
@@ -39,6 +49,7 @@ struct WritingPage:View {
                 if !archived {
                     HStack{
                         DatePicker("记录日期",selection:$day,in:...Date(),displayedComponents:.date)
+                        if !chapterMode {
                         TextField("当日字数",value:$amount,format:.number).frame(width:110)
                         Text("字 · 每日目标 \(book.daily) 字")
                         Spacer()
@@ -47,9 +58,21 @@ struct WritingPage:View {
                                 store.data.school.books[i].log[Habit.key(day)]=amount==0 ? nil:amount
                             }
                         }.disabled(!(0...1000000).contains(amount))
+                        }
                     }
-                    Text("保存将替换所选日期的记录，填 0 可清除。").font(.caption)
                 }
+                HStack{
+                    Picker("进度",selection:$chapterMode){
+                        Text("每日记录").tag(false)
+                        Text("章节进度").tag(true)
+                    }.labelsHidden().pickerStyle(.segmented).frame(width:190)
+                    if !archived {
+                        Text(chapterMode ? "「记字数」同时增加章节与当日总量。":"保存会替换所选日期的总量，填 0 可清除。章节数字不变。").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if chapterMode {
+                    ChapterProgress(store:store,book:book,date:day,saved:reload)
+                } else {
                 List(book.log.keys.sorted(by:>),id:\.self){key in
                     let n=book.log[key] ?? 0
                     HStack{
@@ -59,6 +82,7 @@ struct WritingPage:View {
                         if n>=book.daily {Image(systemName:"checkmark.seal.fill").foregroundStyle(.teal)}
                     }.padding(.vertical,7)
                 }
+                }
             } else {ContentUnavailableView("暂无写作项目",systemImage:"book.closed",description:Text("为书稿、论文设置总字数和每日目标。"))}
         }.padding(20)
         .onChange(of:active?.id,initial:true){reload()}
@@ -66,6 +90,8 @@ struct WritingPage:View {
         .onChange(of:store.searchTarget,initial:true){
             if let b=store.data.school.books.first(where:{$0.id==store.searchTarget}) {archived=b.archived;selected=b.id;store.searchTarget=nil}
         }
+        .onChange(of:active?.log[Habit.key(day)]){reload()}
+        .sheet(item:$output){record in OutputEditor(store:store,value:record)}
         .sheet(item:$chapters){b in ChapterPlanner(store:store,book:b)}
         .sheet(item:$editing){book in
             BookEditor(book:book){v in

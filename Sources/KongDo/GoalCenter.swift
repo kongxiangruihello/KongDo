@@ -83,7 +83,7 @@ struct GoalDetail:View {
                     Spacer()
                     Text(summary.status).font(.callout.bold()).foregroundStyle(goal.projectColor)
                         .padding(.horizontal,12).padding(.vertical,5).background(goal.projectColor.opacity(0.1),in:Capsule())
-                    ProjectOutputMenu(store:store,goal:goal)
+                    if summary.status != "已完成" || viewMode != 0 {ProjectOutputMenu(store:store,goal:goal)}
                     Button("编辑项目",action:edit)
                 }
                 Picker("项目视图",selection:$viewMode){
@@ -98,6 +98,7 @@ struct GoalDetail:View {
                 ScrollView {
                 VStack(alignment:.leading,spacing:16){
                 if viewMode==0 {
+                    if summary.status=="已完成" {ProjectFinish(store:store,goal:goal)}
                     Text("项目目标").font(.folio(18))
                     Text(goal.note.isEmpty ? "点击「编辑项目」填写预期成果与说明。" : goal.note).textSelection(.enabled)
                     ProjectMetrics(store:store,goal:goal,summary:summary){viewMode=4}

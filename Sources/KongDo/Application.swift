@@ -74,6 +74,7 @@ import SwiftUI
         try commandChecks()
         try flowChecks()
         try projectWorkspaceChecks()
+        try projectAgendaChecks()
         workloadChecks()
         try revisionChecks()
         try deskChecks()

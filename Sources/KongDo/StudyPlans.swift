@@ -12,7 +12,7 @@ struct ChapterPlanner:View {
         VStack(alignment:.leading,spacing:14){
             StudyHeading("章节规划","MANUSCRIPT")
             Text("已写 \(rows.filter{$0.valid}.reduce(0){$0+$1.words}) 字  /  计划 \(rows.filter{$0.valid}.reduce(0){$0+$1.target}) 字").font(.title3)
-            Text("章节记录独立核对，不重复计入每日字数。拖动列表行调整章节顺序。").foregroundStyle(.secondary)
+            Text("在这里修改章节不改变每日总量。要同时增加两处字数，请到「章节进度」记字数。拖动列表行调整章节顺序。").foregroundStyle(.secondary)
             HStack{Text("章节名称");Spacer();Text("计划字数").frame(width:90);Text("已写字数").frame(width:90);Text("进度").frame(width:110)}.padding(.horizontal,20)
             List {
                 ForEach($rows){$r in
