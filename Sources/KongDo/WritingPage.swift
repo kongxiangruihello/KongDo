@@ -158,11 +158,12 @@ extension Dashboard {
         let books=store.data.school.books.filter{!$0.archived}
         return VStack(alignment:.leading,spacing:12){
             HStack{
-                Label("项目与写作",systemImage:"book.closed").font(.folio(19))
+                HStack{Image(systemName:"book.closed").foregroundStyle(Color.accentColor).frame(width:30,height:30).background(Color.accentColor.opacity(0.1),in:RoundedRectangle(cornerRadius:9));Text("项目与写作").font(.folio(19))}
                 Spacer()
                 Button("项目"){store.module = .goals}
                 Button("写作"){store.projectTool = .writing;store.module = .goals}
             }
+            Divider()
             if goals.isEmpty && books.isEmpty {Text("设置项目目标或写作项目后可在这里查看进度。").foregroundStyle(.secondary)}
             DashboardProjects(store:store,now:now)
             ForEach(Array(books.prefix(3))){b in

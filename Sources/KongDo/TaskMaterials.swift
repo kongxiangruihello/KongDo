@@ -182,6 +182,7 @@ struct TaskRelations:View {
         let linked=store.data.items.filter{ids.contains($0.id) && !$0.trashed}
         let results=store.data.items.lazy.filter{$0.id != task.id && !$0.trashed && !ids.contains($0.id) && $0.title.localizedStandardContains(query)}
         return VStack(alignment:.leading,spacing:10){
+            TaskNotebook(store:store,task:task)
             TextField("搜索任务标题以建立双向关联",text:$query)
             List{
                 if !query.isEmpty {

@@ -85,6 +85,8 @@ struct GlobalSearch:View {
     @State private var searching=false
     @State private var results=[SearchEntry]()
     @State private var scope=0
+    @State private var project:UUID?
+    @State private var kind=""
     @State private var item:Todo?
     @State private var resourceHit:ProjectResource?
     @FocusState private var input:Bool
@@ -107,7 +109,19 @@ struct GlobalSearch:View {
                 Text("日志与笔记").tag(4)
                 Text("项目与习惯").tag(5)
             }.pickerStyle(.segmented).labelsHidden()
-            let visible=results.filter{r in scope==0 || r.matches(scope)}
+            HStack{
+                Picker("项目",selection:$project){
+                    Text("所有项目及未关联内容").tag(nil as UUID?)
+                    ForEach(store.data.orderedProjects){g in Text(g.name).tag(Optional(g.id))}
+                }
+                Picker("类型",selection:$kind){
+                    Text("所有类型").tag("")
+                    ForEach(["笔记","项目","项目资料","待办","已完成","成果","课程","文献","写作","学期","日志","习惯"],id:\.self){name in Text(name).tag(name)}
+                }
+                Button("重置筛选"){project=nil;kind="";scope=0}
+            }
+            let keys=project.map{store.data.projectKeys($0)}
+            let visible=results.filter{r in r.matches(scope) && (kind.isEmpty || kind==r.type) && (keys?.contains(r.id) ?? true)}
             List(visible){r in
                 Button{
                     if r.target == .tasks {item=store.data.items.first{$0.id==r.id}}

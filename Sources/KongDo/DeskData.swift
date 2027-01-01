@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DeskBlock:String,CaseIterable,Identifiable {
-    case today="今日任务",schedule="今日时间轴",writing="项目与写作",late="已逾期",focus="今日专注",habits="今日习惯",year="年度足迹",hours="专注分布"
+    case today="今日任务",schedule="今日时间轴",writing="项目与写作",recent="最近笔记",late="已逾期",focus="今日专注",habits="今日习惯",year="年度足迹",hours="专注分布"
     var id:String {rawValue}
     static func order(_ value:String)->[Self]{
         var list=[Self]()
@@ -20,6 +20,7 @@ enum DeskBlock:String,CaseIterable,Identifiable {
         case .year:return "calendar"
         case .habits:return "leaf"
         case .schedule:return "clock"
+        case .recent:return "note.text"
         case .late:return "exclamationmark.circle"
         }
     }
@@ -94,7 +95,7 @@ struct YearRecord {
 
 func deskChecks()throws{
     let initial=DeskBlock.order("今日专注|今日专注|无效")
-    precondition(initial.first == .focus && initial.count==8 && DeskBlock.order(DeskBlock.encode(initial))==initial)
+    precondition(initial.first == .focus && initial.count==DeskBlock.allCases.count && DeskBlock.order(DeskBlock.encode(initial))==initial)
     let date=Civil.cal.date(from:DateComponents(year:2024,month:2,day:29))!
     let t=Todo(title:"课程",completed:date,termID:UUID())
     let read=Todo(title:"阅读",completed:date,pages:20)

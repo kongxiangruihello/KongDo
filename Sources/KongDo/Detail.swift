@@ -100,6 +100,7 @@ struct Inspector:View {
                     if !item.notes.isEmpty {
                         Text(item.formattedPreview).lineLimit(5).textSelection(.enabled)
                     }
+                    TaskNotebook(store:store,task:item)
                     Button(item.notes.isEmpty ? "写备注":"编辑富文本备注",systemImage:"textformat"){writeNote=true}
                 }
                 if item.completed==nil && item.termID==nil {

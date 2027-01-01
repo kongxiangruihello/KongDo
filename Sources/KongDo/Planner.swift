@@ -45,6 +45,7 @@ struct Planner:View {
     }
     private func index(_ t:Todo)->Int? {store.data.items.firstIndex{$0.id==t.id}}
     private func color(_ t:Todo)->Color{
+        if t.projectMark {return .orange}
         if kinds {
             switch t.calendarKind {
             case .lesson:return t.classColor
@@ -199,7 +200,7 @@ struct Planner:View {
     }
     private func chip(_ t:Todo,_ date:Date)->some View {
         HStack(spacing:4){
-            Image(systemName:t.calendarKind.icon).font(.caption2).foregroundStyle(color(t))
+            Image(systemName:t.projectMark ? "diamond.fill":t.calendarKind.icon).font(.caption2).foregroundStyle(color(t))
             Text((t.timed && (t.blockStart ?? date)<date ? "↳ ":"")+t.calendarTitle+(t.timed && (t.due ?? date)>Civil.plus(date,1) ? " →":"")).font(.caption).lineLimit(1)
             Spacer(minLength:0)
         }.padding(4).background(color(t).opacity(0.13),in:RoundedRectangle(cornerRadius:5))
@@ -233,7 +234,7 @@ struct Planner:View {
                 if let recess {Text(recess.season.rawValue).font(.caption.bold()).foregroundStyle(recess.season.color)}
                 if lunar {Text(Civil.label(date)).lineLimit(1).minimumScaleFactor(0.65).font(.caption2).foregroundStyle(.secondary)}
             }.onTapGesture{focus=date;mode=0}
-            ForEach(Array(list.prefix(2))){t in chip(t,date)}
+            ForEach(Todo.monthHighlights(list)){t in chip(t,date)}
             if list.count>2 {Button("另有 \(list.count-2) 项"){focus=date;mode=0}.buttonStyle(.plain).font(.caption).foregroundStyle(Color.accentColor)}
             Spacer(minLength:0)
         }.padding(5).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
@@ -347,7 +348,7 @@ struct TimeTile:View {
         let w=max(1,width-2)
         let prefix=(item.blockStart ?? date)<date ? "↳ " : ""
         let suffix=(item.due ?? date)>Civil.plus(date,1) ? " →" : ""
-        let title=prefix+item.calendarTitle+suffix
+        let title=(item.projectMark ? "◆ ":"")+prefix+item.calendarTitle+suffix
         return VStack(alignment:.leading,spacing:2){
             if h>=13 {
                 HStack(spacing:3){

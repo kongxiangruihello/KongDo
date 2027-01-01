@@ -264,6 +264,7 @@ struct MarkdownLeaf:View {
     @State private var finding=false
     @State private var versionSheet=false
     @State private var settings=false
+    @State private var converting=false
     @State private var citing=false
     @AppStorage("notes.family") private var family="系统字体"
     @AppStorage("notes.size") private var size=16.0
@@ -291,6 +292,16 @@ struct MarkdownLeaf:View {
         db.putNote(row)
         if store.commit(db){failed=false;base=row.id==note.id ? row:note;draft=base}
         else {failed=true}
+    }
+    private func convert(_ block:MarkdownBlock,_ phase:UUID?){
+        var db=store.data
+        guard !dirty,let task=db.promote(base,block,phase:phase),let updated=db.activeNotes.first(where:{$0.id==base.id}) else{
+            store.message="笔记或项目已变化，请重新选择待办。";return
+        }
+        if store.commit(db){
+            draft=updated;base=updated
+            store.feedback("已创建任务 · "+task.title)
+        }
     }
     private func recover(_ version:NoteRevision){
         var db=store.data
@@ -352,6 +363,8 @@ struct MarkdownLeaf:View {
                     }
                 }
             }.fixedSize()
+            Button{save();if !failed {converting=true}}label:{Image(systemName:"checklist")}.help("待办转任务与关联任务")
+                .popover(isPresented:$converting){NoteToTask(store:store,note:base,convert:convert)}
             Button{photo()}label:{Image(systemName:"photo")}.help("插入图片")
             Button{insert("\n"+MarkdownNote.table+"\n");if mode==0 {mode=1}}label:{Image(systemName:"tablecells")}.help("插入表格")
             Spacer()
@@ -451,6 +464,7 @@ func notebookChecks()throws{
     precondition(Module.landing("倒计时") == .anniversary && Module.anniversary.shortcut=="4")
     precondition(ClockKind.allCases.contains(.down))
     try noteArchiveChecks()
+    try deskLinkChecks()
     try noteActionChecks()
     try writingChecks()
     print("Notebook checks passed: Markdown, UTF-8, archive, search, merge, folders, tags, links, images, tables and anniversary routing")

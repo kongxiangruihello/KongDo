@@ -27,7 +27,7 @@ extension Todo {
         return left+"–"+right
     }
     func cardHelp(_ day:Date)->String {
-        var lines=[calendarKind.rawValue+" · "+title,segment(day)]
+        var lines=[(projectMark ? "项目里程碑":calendarKind.rawValue)+" · "+title,segment(day)]
         if let start=blockStart,let finish=due,timed,!Civil.cal.isDate(start,inSameDayAs:finish){
             lines.append(start.formatted(date:.abbreviated,time:.shortened)+" – "+finish.formatted(date:.abbreviated,time:.shortened))
         }

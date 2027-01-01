@@ -143,7 +143,9 @@ struct DashboardProjects:View {
         let risk=rows.filter{$0.signal.rank>=2}.sorted{$0.signal.rank>$1.signal.rank}
         let ids=Set(risk.map(\.id))
         let normals=rows.filter{!ids.contains($0.id)}
-        let shown=expanded ? risk+normals:Array(risk.prefix(3))+Array(normals.prefix(max(0,3-risk.count)))
+        let ranked=risk+normals
+        let ordered=ranked.filter{$0.goal.featured==true}+ranked.filter{$0.goal.featured != true}
+        let shown=expanded ? ordered:Array(ordered.prefix(3))
         return VStack(alignment:.leading,spacing:10){
             if !risk.isEmpty {
                 Label("\(risk.count) 个项目需关注",systemImage:"exclamationmark.circle").font(.callout.bold()).foregroundStyle(.orange)
@@ -154,6 +156,7 @@ struct DashboardProjects:View {
                         ProjectMark(goal:row.goal)
                         VStack(alignment:.leading,spacing:6){
                             HStack{
+                                if row.goal.featured==true {Image(systemName:"pin.fill").foregroundStyle(.orange)}
                                 Text(row.goal.name).font(.headline).lineLimit(1)
                                 Spacer()
                                 Text("\(row.done)/\(row.total)").font(.caption.monospacedDigit())

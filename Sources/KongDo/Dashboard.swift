@@ -22,6 +22,7 @@ struct Dashboard:View {
     @State private var entryText=""
     @State private var entryProject:UUID?
     @State private var entryPhase:UUID?
+    @AppStorage("showRecentNotes") private var recent=true
     @State private var dayManager=false
     private func visibility(_ block:DeskBlock)->Binding<Bool>{
         switch block {
@@ -32,6 +33,7 @@ struct Dashboard:View {
         case .hours:return $hoursVisible
         case .habits:return $habits
         case .schedule:return $schedule
+        case .recent:return $recent
         case .late:return $overdue
         }
     }
@@ -47,6 +49,7 @@ struct Dashboard:View {
         case .year:CompletionMap(items:store.data.items,now:now,open:{editing=$0})
         case .hours:TimeBalance(archive:store.data,now:now)
         case .habits:habitPanel(plan)
+        case .recent:recentPanel
         case .late:latePanel(plan)
         }
     }
@@ -56,6 +59,15 @@ struct Dashboard:View {
         return ScrollView {
             VStack(spacing:14){
                 if let d=store.data.pinned {DayRibbon(entry:d,compact:false){dayManager=true}}
+                else if let d=store.data.nextSpecialDay(now) {
+                    Button{dayManager=true}label:{
+                        HStack{
+                            Label(d.name,systemImage:"calendar.badge.clock").lineLimit(1)
+                            Spacer()
+                            Text(d.distance(now)).foregroundStyle(palette.tint).bold()
+                        }.padding(12).contentShape(Rectangle())
+                    }.buttonStyle(.plain).studySurface()
+                }
                 banner(plan)
                 HStack(spacing:0){
                     summary("待办",String(plan.due.count-plan.complete),"checklist",palette.tint){list("today")}
@@ -95,7 +107,7 @@ struct Dashboard:View {
             }.padding(15).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
-    private func reset(){order="";yearVisible=true;hoursVisible=true;showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
+    private func reset(){recent=true;order="";yearVisible=true;hoursVisible=true;showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
     private func banner(_ plan:TodayPlan)->some View {
         DeskMasthead(date:now,season:store.data.school.vacation(now)?.season.rawValue ?? Civil.label(now),completed:plan.complete,total:plan.due.count,tint:palette.tint)
         .overlay(alignment:.trailing){
@@ -155,6 +167,25 @@ struct Dashboard:View {
             if tasks.count>6 {Button("查看其余 \(tasks.count-6) 项"){list("today")}.buttonStyle(.borderless)}
         }
     }
+    private var recentPanel:some View {
+        let rows=store.data.activeNotes.sorted{$0.modified>$1.modified}
+        return panel("最近笔记","note.text",palette.tint,{store.module = .notes}){
+            if rows.isEmpty {Button("打开笔记本"){store.module = .notes}}
+            ForEach(Array(rows.prefix(4))){n in
+                Button{store.openNotebook(n.id)}label:{
+                    HStack(spacing:10){
+                        Image(systemName:n.favorite==true ? "star.fill":"doc.text").foregroundStyle(palette.tint)
+                        VStack(alignment:.leading,spacing:3){
+                            Text(n.name).lineLimit(1)
+                            if !n.path.isEmpty {Text(n.path).font(.caption).foregroundStyle(.secondary).lineLimit(1)}
+                        }
+                        Spacer()
+                        Text(n.modified,style:.relative).font(.caption).foregroundStyle(.secondary)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }
+    }
     private func latePanel(_ plan:TodayPlan)->some View {
         panel("已逾期 · \(plan.overdue.count)","clock.badge.exclamationmark",.orange,{list("late")}){
             if plan.overdue.isEmpty {Text("没有逾期任务").foregroundStyle(.secondary)}
@@ -164,7 +195,8 @@ struct Dashboard:View {
     private func timePanel(_ plan:TodayPlan)->some View {
         let rows=plan.timeline
         let next=plan.upcomingCourse
-        return panel("今日时间轴","calendar",palette.tint,{store.module = .calendar}){
+        let lessons=rows.filter{$0.termID != nil}.count
+        return panel(lessons==0 ? "今日时间轴":"今日时间轴 · 课程 \(lessons) 节","calendar",palette.tint,{store.module = .calendar}){
             if rows.isEmpty {Text("今天没有定时日程").foregroundStyle(.secondary)}
             ForEach(rows){t in
                 Button{
@@ -189,7 +221,7 @@ struct Dashboard:View {
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
-            if let next {
+            if let next,!rows.contains(where:{$0.id==next.id}) {
                 Divider()
                 Button{course=next}label:{
                     HStack{Text("下次课").foregroundStyle(.secondary);Text(next.title).lineLimit(1);Spacer();Text(next.blockStart!.formatted(.dateTime.month().day().hour().minute()))}

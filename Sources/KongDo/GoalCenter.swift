@@ -102,7 +102,7 @@ struct GoalDetail:View {
                     Text("项目目标").font(.folio(18))
                     Text(goal.note.isEmpty ? "点击「编辑项目」填写预期成果与说明。" : goal.note).textSelection(.enabled)
                     ProjectMetrics(store:store,goal:goal,summary:summary){viewMode=4}
-                    ProjectNotes(store:store,goal:goal)
+                    ProjectConnections(store:store,goal:goal,page:$viewMode)
                     if let date=goal.deadline {Label("项目截止日 "+ProjectReview.date(date),systemImage:"calendar")}
                     if !goal.archived {
                         ProjectWarnings(goal:goal,tasks:tasks,open:{scheduling=$0},edit:edit)
