@@ -64,14 +64,14 @@ struct NoteShelves:View {
             Button("重命名或移动"){prompt(path,true)}
         }
         .draggable("KongDoFolder:"+path)
-        .dropDestination(for:String.self){values,_ in drop(values,path)}
+        .deskDrop(.accentColor){values,_ in drop(values,path)}
     }
     var body:some View {
         let counts=notes.reduce(into:Dictionary(uniqueKeysWithValues:store.data.directoryPaths.map{($0,0)})){map,note in for key in note.parents {map[key,default:0]+=1}}
         VStack(alignment:.leading,spacing:8){
             Text("笔记本").font(.folio(20)).padding(.horizontal,6)
             row("全部笔记","books.vertical",notes.count,folder.isEmpty && !stars){select("")}
-                .dropDestination(for:String.self){values,_ in drop(values,"")}
+                .deskDrop(.accentColor){values,_ in drop(values,"")}
             row("我的收藏","star",notes.filter{$0.favorite==true}.count,stars){select("",true)}
             Divider()
             HStack{

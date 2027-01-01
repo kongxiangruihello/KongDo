@@ -130,6 +130,7 @@ struct MarkdownPreview:View {
 
 struct MarkdownDesk:View {
     @ObservedObject var store:Store
+    @Environment(\.narrowDesk) private var compactDesk
     @AppStorage("noteDisplay") private var display=0
     @State private var selected:UUID?
     @State private var query=""
@@ -186,15 +187,15 @@ struct MarkdownDesk:View {
         HSplitView{
             if !store.noteRoom {
             if tree {
-                NoteShelves(store:store,folder:$folder,stars:$stars,tag:$tag,trash:{bin=true})
+                NoteShelves(store:store,folder:$folder,stars:$stars,tag:$tag,trash:{bin=true}).frame(maxWidth:compactDesk ? 168:235)
             }
             VStack(alignment:.leading,spacing:12){
                 HStack{
-                    Button{tree.toggle()}label:{Image(systemName:"sidebar.left")}.buttonStyle(.plain).help("显示或隐藏文件夹")
+                    Button{tree.toggle()}label:{Image(systemName:"sidebar.left")}.buttonStyle(.plain).help("显示或隐藏文件夹 · ⌥⌘S").keyboardShortcut("s",modifiers:[.option,.command])
                     Text("笔记").font(.folio(23))
                     Spacer()
                     Button{load()}label:{Image(systemName:"square.and.arrow.down")}.help("导入 Markdown 副本")
-                    Button{add(MarkdownNote())}label:{Image(systemName:"plus")}.buttonStyle(.borderedProminent).help("新建笔记")
+                    Button{add(MarkdownNote())}label:{Image(systemName:"plus")}.buttonStyle(.borderedProminent).help("新建笔记 · ⌘N").keyboardShortcut("n")
                 }
                 TextField("搜索标题、正文、标签",text:$query)
                 filters
@@ -221,7 +222,7 @@ struct MarkdownDesk:View {
                         Button("删除笔记",role:.destructive){deleting=note}
                     }
                 }.scrollContentBackground(.hidden)
-            }.padding(12).frame(minWidth:222,idealWidth:248,maxWidth:340)
+            }.padding(12).frame(minWidth:222,idealWidth:248,maxWidth:compactDesk ? 258:340)
             }
             if let active {
                 MarkdownLeaf(store:store,note:active,visit:visit).id(active.id)
@@ -280,18 +281,15 @@ struct MarkdownLeaf:View {
     private func save(){
         guard dirty else{return}
         var db=store.data
-        guard var row=db.notesList.first(where:{$0.id==draft.id}) else{return}
-        var expected=base
-        if expected.folder != row.folder && draft.folder==expected.folder {expected.folder=row.folder}
-        expected.pinned=row.pinned;expected.deletedAt=row.deletedAt
-        if row != expected {
-            row=draft;row.id=UUID();row.title=draft.name+" · 本地副本"
-            store.message="笔记已在其他位置更新，编辑内容另存为本地副本。"
-        } else {row=draft;if draft.folder==base.folder {row.folder=expected.folder};row.pinned=expected.pinned;row.deletedAt=expected.deletedAt}
-        row.recordChange(from:expected)
-        db.putNote(row)
-        if store.commit(db){failed=false;base=row.id==note.id ? row:note;draft=base}
-        else {failed=true}
+        let row=db.saveDraft(draft,base:base)
+        if store.commit(db){
+            failed=false
+            if row.id != note.id {
+                store.message="笔记已被更改或移除，未保存的内容已另存为本地副本。"
+                base=db.notesList.first{$0.id==note.id} ?? note
+            } else {base=row}
+            draft=base
+        }else{failed=true}
     }
     private func convert(_ block:MarkdownBlock,_ phase:UUID?){
         var db=store.data
@@ -368,7 +366,7 @@ struct MarkdownLeaf:View {
             Button{photo()}label:{Image(systemName:"photo")}.help("插入图片")
             Button{insert("\n"+MarkdownNote.table+"\n");if mode==0 {mode=1}}label:{Image(systemName:"tablecells")}.help("插入表格")
             Spacer()
-            Button("沉浸写作"){mode=3;store.noteRoom=true}
+            Button("沉浸写作"){mode=3;store.noteRoom=true}.keyboardShortcut("i",modifiers:[.command,.shift])
         }
     }
     var body:some View {
@@ -414,8 +412,7 @@ struct MarkdownLeaf:View {
                 if mode==1 || mode==2 {MarkdownPreview(source:draft.source,pictures:draft.pictures ?? [:],widths:$draft.pictureWidths,replaceTable:replaceTable,target:target,visit:visit)}
             }.studySurface()
             HStack{
-                let words=NoteWriting.count(draft.source)
-                Text("\(words) 字 · 约 \((words+299)/300) 分钟").help("中文按字、外文按词，按每分钟 300 字估算")
+                NoteWordStatus(source:draft.source)
                 Spacer()
                 Text(failed ? "保存失败":dirty ? "等待自动保存":"已保存 "+base.modified.formatted(date:.omitted,time:.standard))
                 Button("保存"){save()}.keyboardShortcut("s").disabled(!dirty)

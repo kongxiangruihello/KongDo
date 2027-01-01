@@ -83,6 +83,19 @@ struct LiveMarkdownEditor:NSViewRepresentable {
             guard let view=notice.object as? NSTextView,!painting,view.bounds.width != width else{return}
             line=nil;paint(view)
         }
+        private var edit:NSRange?
+        private var oldLength=0
+        private var patterns=[String:NSRegularExpression]()
+        private(set) var lastRegion=NSRange(location:0,length:0)
+        func textView(_ textView:NSTextView,shouldChangeTextIn affectedCharRange:NSRange,replacementString:String?)->Bool {
+            edit=nil
+            guard let replacementString,!textView.hasMarkedText(),line != nil,plates.isEmpty,tables.isEmpty else{return true}
+            let old=textView.string as NSString
+            guard NSMaxRange(affectedCharRange)<=old.length else{return true}
+            oldLength=old.length-affectedCharRange.length+replacementString.utf16.count
+            edit=NSRange(location:affectedCharRange.location,length:replacementString.utf16.count)
+            return true
+        }
         var painting=false
         var styled:Bool?
         init(_ parent:LiveMarkdownEditor){self.parent=parent}
@@ -90,12 +103,14 @@ struct LiveMarkdownEditor:NSViewRepresentable {
             guard let v=notification.object as? NSTextView,!painting,!v.hasMarkedText() else{return}
             parent.text=v.string
             line=nil
-            paint(v)
+            let change=edit
+            edit=nil
+            paint(v,change:change)
         }
         func textViewDidChangeSelection(_ notification:Notification){
             if let v=notification.object as? NSTextView,line==nil {paint(v)}
         }
-        func paint(_ v:NSTextView){
+        func paint(_ v:NSTextView,change:NSRange?=nil){
             guard !painting,!v.hasMarkedText(),let storage=v.textStorage else{return}
             let s=v.string as NSString
             let selection=v.selectedRange()
@@ -108,7 +123,13 @@ struct LiveMarkdownEditor:NSViewRepresentable {
             painting=true
             defer{painting=false}
             let full=NSRange(location:0,length:s.length)
-            let region=full
+            var region=full
+            if let change,s.length==oldLength,NSMaxRange(change)<=s.length,plates.isEmpty,tables.isEmpty {
+                let start=max(0,change.location-1)
+                let end=min(s.length,NSMaxRange(change)+1)
+                region=s.lineRange(for:NSRange(location:start,length:end-start))
+            }
+            lastRegion=region
             styled=live
             line=active
             let style=NSMutableParagraphStyle()
@@ -124,7 +145,8 @@ struct LiveMarkdownEditor:NSViewRepresentable {
                     storage.addAttributes([.foregroundColor:NSColor.clear,.font:NSFont.systemFont(ofSize:0.1)],range:r)
                 }
                 func apply(_ pattern:String,_ handler:(NSTextCheckingResult)->Void){
-                    guard let re=try? NSRegularExpression(pattern:pattern,options:.anchorsMatchLines) else{return}
+                    guard let re=patterns[pattern] ?? (try? NSRegularExpression(pattern:pattern,options:.anchorsMatchLines)) else{return}
+                    patterns[pattern]=re
                     for m in re.matches(in:v.string,options:.withTransparentBounds,range:region){handler(m)}
                 }
                 apply("^(#{1,6} )[^\\r\\n]*"){m in
@@ -156,7 +178,8 @@ struct LiveMarkdownEditor:NSViewRepresentable {
                     mark(m.range(at:1));mark(m.range(at:3))
                 }
             }
-            let placements=place(v,storage,style)
+            let rebuild=region==full || (live && (!parent.images.isEmpty || s.substring(with:region).contains("|")))
+            let placements=rebuild ? place(v,storage,style):[]
             storage.endEditing()
             show(placements,in:v)
             v.typingAttributes=normal

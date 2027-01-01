@@ -57,7 +57,7 @@ struct Dashboard:View {
         let plan=TodayPlan(store.data,now:now)
         let blocks=DeskBlock.order(order).filter{visibility($0).wrappedValue}
         return ScrollView {
-            VStack(spacing:14){
+            VStack(spacing:16){
                 if let d=store.data.pinned {DayRibbon(entry:d,compact:false){dayManager=true}}
                 else if let d=store.data.nextSpecialDay(now) {
                     Button{dayManager=true}label:{
@@ -83,7 +83,7 @@ struct Dashboard:View {
                 else {
                     HStack(alignment:.top,spacing:18){
                         ForEach(0..<2,id:\.self){side in
-                            VStack(spacing:16){
+                            LazyVStack(spacing:16){
                                 ForEach(blocks.indices.filter{$0%2==side}.map{blocks[$0]}){block in card(block,plan)}
                             }.frame(minWidth:0,maxWidth:.infinity)
                         }
@@ -100,16 +100,20 @@ struct Dashboard:View {
     private func summary(_ label:String,_ value:String,_ symbol:String,_ tone:Color,_ action:@escaping ()->Void)->some View {
         Button(action:action){
             HStack(spacing:10){
-                Image(systemName:symbol).font(.title3).foregroundStyle(tone)
-                Text(label).foregroundStyle(.secondary)
-                Spacer()
-                Text(value).font(.system(size:19,weight:.semibold,design:.serif)).monospacedDigit()
-            }.padding(15).contentShape(Rectangle())
+                Image(systemName:symbol).font(.system(size:17,weight:.medium)).foregroundStyle(tone)
+                    .frame(width:36,height:36).background(tone.opacity(0.10),in:Circle())
+                VStack(alignment:.leading,spacing:3){
+                    Text(label).font(.caption).foregroundStyle(.secondary)
+                    Text(value).font(.system(size:21,weight:.medium,design:.serif)).monospacedDigit().lineLimit(1)
+                }
+                Spacer(minLength:0)
+                Image(systemName:"chevron.right").font(.caption2).foregroundStyle(.tertiary)
+            }.padding(.vertical,13).padding(.horizontal,18).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
     private func reset(){recent=true;order="";yearVisible=true;hoursVisible=true;showAcademic=true;today=true;schedule=true;focus=true;habits=true;overdue=true;showDone=false}
     private func banner(_ plan:TodayPlan)->some View {
-        DeskMasthead(date:now,season:store.data.school.vacation(now)?.season.rawValue ?? Civil.label(now),completed:plan.complete,total:plan.due.count,tint:palette.tint)
+        DeskMasthead(date:now,season:store.data.school.vacation(now)?.season.rawValue ?? Civil.label(now),completed:plan.complete,total:plan.due.count,tint:palette.tint,highlight:plan.deskHighlight(now))
         .overlay(alignment:.trailing){
             VStack(alignment:.trailing,spacing:22){
                 HStack(spacing:16){
@@ -304,6 +308,7 @@ struct DeskMasthead:View {
     let completed:Int
     let total:Int
     let tint:Color
+    var highlight:String?=nil
     var body:some View {
         HStack(spacing:22){
             VStack(spacing:1){
@@ -314,10 +319,13 @@ struct DeskMasthead:View {
             Rectangle().fill(.white.opacity(0.32)).frame(width:1,height:90)
             VStack(alignment:.leading,spacing:10){
                 HStack{
-                    Text("今日案头").font(.folio(31)).tracking(3)
-                    Text("日课").font(.folio(12)).padding(5).background(Color(red:0.68,green:0.23,blue:0.14),in:RoundedRectangle(cornerRadius:4))
+                    Text("今日案头").font(.folio(29)).tracking(4)
+                    Text("日程").font(.folio(12)).padding(5).background(Color(red:0.68,green:0.23,blue:0.14),in:RoundedRectangle(cornerRadius:4))
                 }
-                Text(date.formatted(.dateTime.year())+"   ·   "+season).font(.callout)
+                Text(date.formatted(.dateTime.year())+"   ·   "+season).font(.callout).foregroundStyle(.white.opacity(0.85))
+                if let highlight {
+                    Text(highlight).font(.headline).lineLimit(1).frame(maxWidth:385,alignment:.leading).help(highlight)
+                }
                 HStack(spacing:12){
                     GeometryReader{g in
                         Capsule().fill(.white.opacity(0.24)).overlay(alignment:.leading){
@@ -328,7 +336,7 @@ struct DeskMasthead:View {
                 }
             }
             Spacer()
-        }.padding(.horizontal,24).frame(height:154).foregroundStyle(.white)
+        }.padding(.horizontal,26).frame(height:164).foregroundStyle(.white)
         .background(MountainScroll(tint:tint)).clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
     }
 }

@@ -28,7 +28,7 @@ struct NavigationRail:View {
             }.keyboardShortcut("k",modifiers:.command).help("快速命令 · ⌘K")
             ScrollViewReader{proxy in
                 ScrollView(.vertical,showsIndicators:false){
-                    VStack(spacing:3){
+                    VStack(spacing:4){
                         ForEach(Module.rail(order,hidden,current:current)){m in railItem(m).id(m)}
                     }
                 }.onChange(of:current,initial:true){proxy.scrollTo(current,anchor:.center)}
@@ -67,7 +67,7 @@ struct NavigationRail:View {
         let active=current==m
         return Button{navigate(m)}label:{
             HStack(spacing:9){
-                Image(systemName:m.symbol).font(.system(size:16,weight:active ? .semibold:.regular)).frame(width:20)
+                Image(systemName:m.symbol).symbolVariant(active ? .fill:.none).font(.system(size:16,weight:active ? .semibold:.regular)).frame(width:20)
                 if !compact {
                     Text(m.rawValue).font(.system(size:14,weight:active ? .semibold:.regular)).lineLimit(1)
                     Spacer(minLength:0)
@@ -75,7 +75,7 @@ struct NavigationRail:View {
                 }
             }.padding(.horizontal,compact ? 0:10).frame(maxWidth:.infinity).frame(height:39)
                 .foregroundStyle(.white.opacity(active ? 1:0.84))
-                .background(active ? palette.tint:hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
+                .background(active ? palette.tint.opacity(0.62):hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
                 .overlay(alignment:.leading){if active {Capsule().fill(Color(red:0.98,green:0.79,blue:0.48)).frame(width:3,height:18)}}
                 .contentShape(Rectangle())
         }.help(m.rawValue+" · ⌘"+String(m.shortcut).uppercased()).accessibilityLabel(m.rawValue)

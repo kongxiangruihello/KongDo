@@ -90,6 +90,7 @@ import SwiftUI
         try courseFileChecks()
         try mergeChecks()
         try driveChecks()
+        try editionChecks()
         try anniversaryChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}

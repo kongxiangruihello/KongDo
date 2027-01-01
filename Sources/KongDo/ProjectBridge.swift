@@ -6,7 +6,7 @@ extension Archive {
         return objectives.first{$0.phases.contains{$0.id==phase}}
     }
     func countsForTransfer()->String {
-        "项目 \(objectives.count) · 模板 \(patterns.count) · 项目资料 \(libraryRows.count) · 甘特图原计划 \(objectives.filter{$0.ganttPlan != nil}.count)"
+        "笔记 \(activeNotes.count) · 回收站笔记 \(discardedNotes.count) · 项目 \(objectives.count) · 模板 \(patterns.count) · 项目资料 \(libraryRows.count) · 甘特图原计划 \(objectives.filter{$0.ganttPlan != nil}.count)"
     }
 }
 extension Todo {

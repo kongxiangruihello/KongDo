@@ -39,9 +39,24 @@ struct DriveIndex {
         guard parents.values.joined().allSatisfy({parents[$0] != nil}),parents.isEmpty || !heads.isEmpty else{
             throw Failure("版本链尚不完整，请等待云盘下载，勿删除历史文件。")
         }
-        var seen=Set<UUID>()
-        for id in heads {seen.formUnion(ancestors(id))}
-        guard seen.count==parents.count else{throw Failure("版本关系异常，未修改本机数据。")}
+        guard Self.acyclic(parents) else{throw Failure("版本关系异常，未修改本机数据。")}
+    }
+    static func acyclic(_ links:[UUID:[UUID]])->Bool{
+        var counts=links.mapValues{_ in 0}
+        for parent in links.values.joined(){
+            guard let n=counts[parent] else{return false}
+            counts[parent]=n+1
+        }
+        var stack=counts.compactMap{$0.value==0 ? $0.key:nil}
+        var visited=0
+        while let id=stack.popLast(){
+            visited+=1
+            for parent in links[id] ?? [] {
+                counts[parent,default:0]-=1
+                if counts[parent]==0 {stack.append(parent)}
+            }
+        }
+        return visited==links.count
     }
     func ancestors(_ id:UUID)->Set<UUID>{
         var result=Set<UUID>(),todo=[id]

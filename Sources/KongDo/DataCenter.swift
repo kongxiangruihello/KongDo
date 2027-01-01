@@ -55,7 +55,7 @@ struct DataCenter:View {
                     }
                 }.formStyle(.grouped)
             } else if page==4 {DrivePage(store:store)} else if page==3 {MaterialCenter(store:store)} else if page==2 {VersionShelf(store:store)} else {
-                Text("JSON 仅保存附件引用。迁移时请另行复制 Attachments 文件夹，并保留原件路径或重新关联。").font(.caption).foregroundStyle(.secondary).padding(.top,12)
+                Text("JSON 包含笔记内嵌图片、历史版本与回收站。外部附件仅保留引用，迁移时请另行复制 Attachments 文件夹。").font(.caption).foregroundStyle(.secondary).padding(.top,12)
                 HStack{
                     Button("立即备份"){store.backup();refresh()}
                     Button("打开备份文件夹"){store.reveal()}
@@ -67,6 +67,16 @@ struct DataCenter:View {
                     HStack{
                         Label(url.lastPathComponent,systemImage:"doc.badge.clock")
                         Spacer()
+                        Button("校验"){
+                            busy=true;notice="正在校验…"
+                            Task {
+                                defer{busy=false}
+                                do {
+                                    let info=try await Task.detached(priority:.utility){try Archive.backupReport(url)}.value
+                                    notice=info
+                                }catch{notice="校验失败 · "+error.localizedDescription}
+                            }
+                        }
                         Button("预览与恢复"){store.previewRestore(url);refresh()}
                     }.padding(.vertical,7)
                 }.onAppear{refresh()}
