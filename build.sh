@@ -1,5 +1,5 @@
 set -euo pipefail
-version=4.4.0
+version=4.5.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -45,7 +45,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>440</string>
+<key>CFBundleVersion</key><string>450</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>读取所选日期范围的日程供您预览并导入 KongDo。</string>
@@ -72,6 +72,11 @@ for ext,part in [("docx","word/document.xml"),("xlsx","xl/worksheets/sheet1.xml"
         assert "版本 <甲> & 校勘" in content and "新著" in content
         assert "内部意见" not in content and "待认定" not in content
 print("Portfolio DOCX and XLSX XML verified")
+with zipfile.ZipFile("project-close.docx") as z:
+    content="".join(ET.fromstring(z.read("word/document.xml")).itertext())
+    assert all(s in content for s in ["项目完成报告","核对","关联论文","初稿","未完成事项"])
+    assert not any(s in content for s in ["不公开","修改后","example.org"])
+print("Project archived Word report verified")
 with zipfile.ZipFile("course-test.xlsx") as z:
     for name in z.namelist():
         if not name.endswith("/"):ET.fromstring(z.read(name))
@@ -104,8 +109,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v4.3.0/KongDo-4.3.0.dmg -o "$qa/previous.dmg"
-echo "a70932519116ea20cca36b8da87877238a669608849b74478555dba600e82c72  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v4.4.0/KongDo-4.4.0.dmg -o "$qa/previous.dmg"
+echo "c6a2c42b31d9f9c2e0033c88e9ec4bb315496e25eed8ce3a94ce7723e5b63f37  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -123,7 +128,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='4.3.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='4.4.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

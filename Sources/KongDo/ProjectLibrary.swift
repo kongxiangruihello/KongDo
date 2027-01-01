@@ -35,6 +35,8 @@ struct ProjectLibrary:View {
     var body:some View {
         let rows=visible
         let list=tasks
+        let attachments=category.isEmpty ? ProjectAttachment.collect(list,goal:goal,phase:phase,query:query,kind:kind):[]
+
         return VStack(alignment:.leading,spacing:13){
             HStack{
                 StudyHeading("项目资料库","LIBRARY")
@@ -47,7 +49,26 @@ struct ProjectLibrary:View {
             dropArea
             filters
             if !notice.isEmpty {Text(notice).foregroundStyle(.orange).textSelection(.enabled)}
-            if rows.isEmpty {
+            if !attachments.isEmpty {
+                DisclosureGroup("任务附件与网页 · "+String(attachments.count)){
+                    LazyVStack(spacing:6){
+                        ForEach(attachments){entry in
+                            HStack{
+                                Button{
+                                    let r=ProjectResource(project:goal.id,kind:entry.kind,title:entry.ref.name,address:entry.ref.address,file:entry.ref)
+                                    access(r,false)
+                                }label:{Label(entry.ref.name,systemImage:entry.kind.symbol).lineLimit(1)}.buttonStyle(.link)
+                                Spacer()
+                                if let p=goal.phases.first(where:{$0.id==entry.task.phase}){
+                                    Text(goal.phaseName(p)).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Button(entry.task.title){related=entry.task}.lineLimit(1).help("打开关联任务")
+                            }.padding(8)
+                        }
+                    }
+                }
+            }
+            if rows.isEmpty && attachments.isEmpty {
                 ContentUnavailableView(all.isEmpty ? "还没有项目资料":"没有匹配的资料",systemImage:"tray",description:Text(all.isEmpty ? "拖入文件，或新建笔记、网页与参考文献。":"请检查关键词、分类或阶段筛选。"))
             } else {
                 LazyVStack(spacing:7){
@@ -161,5 +182,27 @@ struct ProjectLibrary:View {
             }
             if n<urls.count {notice="有 \(urls.count-n) 项重复、格式不支持或无法读取。"}
         }
+    }
+}
+
+struct ProjectAttachment:Identifiable {
+    let task:Todo
+    let ref:MaterialRef
+    let kind:ResourceKind
+    var id:String {task.id.uuidString+ref.id.uuidString}
+    static func collect(_ tasks:[Todo],goal:LongGoal,phase:UUID?,query:String,kind:ResourceKind?)->[Self] {
+        let phases=Set(goal.phases.filter{$0.id==phase || $0.parentID==phase}.map(\.id))
+        let words=query.split(whereSeparator:{$0.isWhitespace}).map(String.init)
+        var result=[Self]()
+        for t in tasks where phase==nil || t.phase.map({phases.contains($0)})==true {
+            for ref in t.materials {
+                let type:ResourceKind=MaterialRef.website(ref.address)==nil ? .file:.web
+                let text=t.title+" "+ref.name+" "+ref.address
+                if (kind==nil || kind==type) && words.allSatisfy({text.localizedStandardContains($0)}) {
+                    result.append(Self(task:t,ref:ref,kind:type))
+                }
+            }
+        }
+        return result
     }
 }

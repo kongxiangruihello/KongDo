@@ -29,7 +29,7 @@ struct ProjectPattern:Identifiable,Codable,Equatable {
     }
     init(_ project:LongGoal,_ items:[Todo]){
         goal=project
-        goal.ganttPlan=nil
+        goal.ganttPlan=nil;goal.closingReport=nil
         name=project.name
         tasks=project.tasks(items).map{source in
             var t=source
@@ -46,7 +46,7 @@ struct ProjectPattern:Identifiable,Codable,Equatable {
     func instantiate(in data:inout Archive,title:String,offset:Int,folder:UUID?,alerts:Bool)->UUID {
         var result=goal
         result.id=UUID();result.name=title;result.folderID=folder
-        result.archived=false;result.stateName=nil;result.featured=nil;result.position=nil
+        result.archived=false;result.closingReport=nil;result.stateName=nil;result.featured=nil;result.position=nil
         result.deadline=goal.deadline.map{Civil.plus($0,offset)}
         var phases=[UUID:UUID]()
         result.phases=goal.phases.map{old in

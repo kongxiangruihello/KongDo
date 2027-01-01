@@ -152,7 +152,7 @@ struct GoalCenter:View {
         } message:{entry in Text("删除「\(entry.name)」不会影响已创建的项目。")}
         .sheet(item:$editing){g in
             GoalEditor(goal:g,existing:store.data.objectives.contains{$0.id==g.id},folders:folders){v in
-                store.data.updateGoal(v)
+                store.data.saveProject(v)
                 if selected != v.id {page=0}
                 selected=v.id;store.projectTool = .desk
                 search="";research=false;folder="all";filter=v.archived ? "已归档":"全部项目"
@@ -317,7 +317,7 @@ struct GoalCenter:View {
                 ForEach(folders){f in Button(f.name){var v=g;v.folderID=f.id;store.data.updateGoal(v)}}
             }
             Button(g.archived ? "恢复项目":"归档项目"){
-                var v=g;v.archived.toggle();store.data.updateGoal(v)
+                var v=g;v.archived.toggle();store.data.saveProject(v)
             }
         }
         if sort=="手动排序" {

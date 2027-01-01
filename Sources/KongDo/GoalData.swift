@@ -20,6 +20,7 @@ struct LongGoal:Identifiable,Codable,Equatable {
     var featured:Bool?
     var position:Int?
     var ganttPlan:[GanttPlan]?
+    var closingReport:String?
     func matchesProject(_ query:String)->Bool {
         let key=query.trimmingCharacters(in:.whitespacesAndNewlines)
         return key.isEmpty || name.localizedStandardContains(key) || note.localizedStandardContains(key)

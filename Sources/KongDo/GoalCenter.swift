@@ -72,7 +72,6 @@ struct GoalDetail:View {
     var body:some View {
         let tasks=goal.tasks(store.data.items)
         let totals=goal.totalsByPhase(tasks)
-        let completed=tasks.filter{$0.completed != nil}.count
         let summary=ProjectSummary(goal,tasks,Civil.cal.startOfDay(for:Date()))
         return VStack(alignment:.leading,spacing:12){
                 HStack{
@@ -88,7 +87,9 @@ struct GoalDetail:View {
                 }
                 Picker("项目视图",selection:$viewMode){
                     Text("概览").tag(0)
+                    Text("导航树").tag(5)
                     Text("任务列表").tag(1)
+                    Text("项目日历").tag(6)
                     Text("时间线").tag(2)
                     Text("资料库").tag(3)
                     Text("统计与复盘").tag(4)
@@ -98,22 +99,16 @@ struct GoalDetail:View {
                 if viewMode==0 {
                     Text("项目目标").font(.folio(18))
                     Text(goal.note.isEmpty ? "点击「编辑项目」填写预期成果与说明。" : goal.note).textSelection(.enabled)
-                HStack{
-                    Text("\(100*completed/max(1,tasks.count))%").font(.largeTitle.bold()).foregroundStyle(.teal)
-                    VStack(alignment:.leading){
-                        Text("已完成 \(completed) / \(tasks.count) 项")
-                        ProgressView(value:summary.ratio).tint(goal.projectColor).frame(maxWidth:230)
-                    }
-                    Spacer()
-                    if let date=goal.deadline {
-                        Label(date.formatted(date:.abbreviated,time:.omitted),systemImage:"calendar")
-                            .foregroundStyle(summary.late ? Color.orange:.secondary)
-                    }
-                }.padding(18).background(.teal.opacity(0.09),in:RoundedRectangle(cornerRadius:14))
+                    ProjectMetrics(store:store,goal:goal,summary:summary){viewMode=4}
+                    if let date=goal.deadline {Label("项目截止日 "+ProjectReview.date(date),systemImage:"calendar")}
                     if !goal.archived {
                         ProjectWarnings(goal:goal,tasks:tasks,open:{scheduling=$0},edit:edit)
                     }
                     overview(tasks,totals)
+                } else if viewMode==5 {
+                    ProjectTree(store:store,goal:goal,tasks:tasks,open:{item=$0},library:{libraryPhase=$0.id;viewMode=3})
+                } else if viewMode==6 {
+                    ProjectCalendar(goal:goal,tasks:tasks,open:{item=$0},edit:edit)
                 } else if viewMode==1 {
                     taskList(tasks,totals)
                 } else if viewMode==4 {
@@ -268,6 +263,11 @@ struct GoalDetail:View {
                     section(p,result.rows[p.id] ?? [],totals[p.id] ?? [],parents)
                         .padding(.leading,p.parentID==nil ? 0:24)
                         .dropDestination(for:String.self){values,_ in
+                            if let key=values.first,key.hasPrefix("project-task:"),let id=UUID(uuidString:String(key.dropFirst(13))){
+                                guard store.moveProjectTask(id,goal,p) else{return false}
+                                folded.remove(p.id)
+                                return true
+                            }
                             guard !goal.archived,let key=values.first,key.hasPrefix("phase:"),let source=UUID(uuidString:String(key.dropFirst(6))) else{return false}
                             var g=goal
                             if let row=g.phases.first(where:{$0.id==source}),row.parentID != nil,row.parentID != p.parentID {
@@ -325,6 +325,7 @@ struct GoalDetail:View {
             ForEach(Todo.projectRows(tasks)){t in
                 let parent=t.projectParent.flatMap{parents[$0]}.flatMap{$0.phase==p.id ? $0:nil}
                 HStack{
+                    ProjectTaskGrip(store:store,goal:goal,row:t)
                     if let parent {Image(systemName:"arrow.turn.down.right").help(parent.title).padding(.leading,20)}
                     if t.milestone==true {Image(systemName:"diamond.fill").foregroundStyle(.orange)}
                     Button{store.data.setCompleted([t.id],t.completed==nil)}label:{Image(systemName:t.completed==nil ? "circle":"checkmark.circle.fill").foregroundStyle(.teal)}

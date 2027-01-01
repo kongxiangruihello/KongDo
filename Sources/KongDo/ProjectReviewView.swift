@@ -12,6 +12,7 @@ struct ProjectReviewView:View {
             let report=ProjectReview(goal,store.data,range,now:tick.date)
             VStack(alignment:.leading,spacing:16){
                 header(report)
+                ClosingReport(store:store,goal:goal)
                 HStack(spacing:10){
                     metric("实际完成","\(report.last.actual) / \(report.total) 项")
                     metric("计划完成","\(report.last.planned) 项")
