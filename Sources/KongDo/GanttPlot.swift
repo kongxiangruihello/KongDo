@@ -149,7 +149,7 @@ struct GanttPlot:View {
                     ink.text(t.finalDay?.formatted(date:.abbreviated,time:.omitted) ?? "未排期",indent,y+9,10,.secondary)
                 } else {
                     ink.fill(Path(CGRect(x:0,y:y-21,width:200,height:42)),.teal.opacity(0.10))
-                    ink.text(row.phase.title,6,y,14,.primary,188)
+                    ink.text(row.phase.outlineName,6,y,14,.primary,188)
                 }
             }
             cg.translateBy(x:200,y:0)

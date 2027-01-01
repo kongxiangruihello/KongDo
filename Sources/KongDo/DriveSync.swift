@@ -73,6 +73,8 @@ struct DriveIndex {
 
 struct DrivePreview {
     let index:DriveIndex
+    let ancestorID:UUID?
+    let ancestorData:Archive
     let original:Archive
     let base:UUID?
     let incoming:UUID?
@@ -89,7 +91,8 @@ struct DrivePreview {
         let next=heads.first{h in h != base && (base.map{graph.ancestors(h).contains($0)} ?? true)} ?? heads.first{$0 != base} ?? heads.first
         let ancestor=try next.flatMap{try graph.common(base,$0)}
         let from=try graph.read(ancestor)
-        let other=try graph.read(next)
+        ancestorID=ancestor;ancestorData=from
+        let other=ancestor==next ? from:try graph.read(next)
         var merge=ArchiveMerge(preferIncoming:preferIncoming)
         let result=try merge.combine(from,local,other)
         self.index=graph;self.base=base;self.incoming=next;self.original=local
@@ -106,6 +109,9 @@ struct DrivePreview {
     func publish()throws->UUID {
         let fresh=try DriveIndex(index.folder)
         guard fresh.parents==index.parents else{throw Failure("云盘版本已变化，请重新预览。")}
+        if let ancestorID,ancestorID != incoming {
+            guard try fresh.read(ancestorID)==ancestorData else{throw Failure("共同版本在预览后发生变化，已停止同步，请重新预览。")}
+        }
         if let incoming {
             guard try fresh.read(incoming)==remote else{throw Failure("同步文件已变化，请重新预览。")}
             if !willWrite {return incoming}
@@ -113,7 +119,9 @@ struct DrivePreview {
         let id=UUID()
         let key=([id]+parents).map(\.uuidString).joined(separator:"_")
         let url=index.folder.appendingPathComponent("KongDo3-"+key+".json")
-        let bytes=try JSONEncoder().encode(merged.portable)
+        let portable=try merged.portable.validated()
+        let bytes=try JSONEncoder().encode(portable)
+        guard try JSONDecoder().decode(Archive.self,from:bytes).validated()==portable else{throw Failure("同步数据无法完整还原，未发布。")}
         try bytes.write(to:url,options:.atomic)
         guard try Data(contentsOf:url)==bytes else{throw Failure("同步文件写入校验失败，请检查云盘。")}
         return id
@@ -145,6 +153,11 @@ func driveChecks()throws {
     do {_=try stale.publish();fatalError("stale preview accepted")}catch{}
     let join=try DrivePreview(folder:a,local:left,base:x,preferIncoming:false)
     precondition(join.parents.count==2 && join.conflicts.isEmpty && join.merged.logs.count==1 && join.merged.items.map(\.title)==["本机修订","另机修订"])
+    let commonFile=try DriveIndex(a).files[start]!
+    let prior=try Data(contentsOf:commonFile)
+    try JSONEncoder().encode(Archive()).write(to:commonFile,options:.atomic)
+    do {_=try join.publish();fatalError("changed common version accepted")}catch{}
+    try prior.write(to:commonFile,options:.atomic)
     let merged=try join.publish()
     let graph=try DriveIndex(a)
     precondition(graph.heads==[merged] && join.merged.focus?.active==local.focus?.active)

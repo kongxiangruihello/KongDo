@@ -3,7 +3,7 @@ import SwiftUI
 struct Dashboard:View {
     @ObservedObject var store:Store
     @AppStorage("palette") private var palette=Palette.jade
-    @State private var now=Date()
+    @State var now=Date()
     @State private var editing:Todo?
     @AppStorage("showSchedule") private var schedule=true
     @AppStorage("showFocus") private var focus=true

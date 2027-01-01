@@ -77,12 +77,12 @@ struct ProjectReview {
             }
         }
         seconds=Int(segments.reduce(0){$0+$1.duration})
-        let groups=Dictionary(grouping:items,by:{$0.phase})
+        let groups=g.totalsByPhase(items)
         phases=g.phases.map{phase in
             let rows=groups[phase.id] ?? []
             let done=rows.filter{$0.completed != nil}.count
             let time=rows.reduce(0.0){$0+(effort[$1.id] ?? 0)}
-            return "\(phase.title)  ·  \(done)/\(rows.count) 项  ·  "+Self.elapsed(Int(time))
+            return "\(phase.outlineName)  ·  \(done)/\(rows.count) 项  ·  "+Self.elapsed(Int(time))
         }
         var samples=[ReviewPoint]()
         for offset in -7...0 {
@@ -98,12 +98,13 @@ struct ProjectReview {
                 planned:planned,actual:actual.count,count:actual.filter{$0>=start}.count,seconds:Int(duration)))
         }
         points=samples
-        let completed=closed.filter{$0>=Civil.plus(today,-27)}
+        let windowStart=Civil.plus(today,-27)
+        let completed=closed.filter{$0>=windowStart}
         recent=completed.count
-        let activeDays=Set(completed.map{Civil.cal.startOfDay(for:$0)})
+
         let deadline=g.deadline.map{Civil.cal.startOfDay(for:$0)}
-        let canPredict=completed.count>=3 && activeDays.count>=2 && !open.isEmpty && !g.archived && g.stateName != "已暂停" && g.stateName != "已完成"
-        let predicted=canPredict ? Civil.plus(today,Int(ceil(28.0*Double(open.count)/Double(completed.count)))):nil
+        let canPredict=(!g.archived) && g.stateName != "已暂停" && g.stateName != "已完成"
+        let predicted=canPredict ? ProjectSignal.prediction(completed,remaining:open.count,today:today):nil
         estimate=predicted
         let delta=predicted.flatMap{end in deadline.map{GanttGrid.days($0,end)}}
         variance=delta
@@ -123,7 +124,7 @@ struct ProjectReview {
         "近 28 个自然日完成 \(recent) 项。至少完成 3 项且分布在 2 个不同日期，才按剩余任务数和近 28 日平均速度估算。任务等权，未计入未来新增任务。"
     }
     var scope:String {
-        "按当前关联的未删除任务回算，子任务与里程碑单独计数。计划采用\(basis)，\(unscheduled) 项无计划日期。仅计已保存的任务专注时段，排除休息和正在计时的部分。"
+        "按当前关联的未删除任务回算，子任务与里程碑单独计数，父阶段含子阶段，项目汇总不重复。计划采用\(basis)，\(unscheduled) 项无计划日期。仅计已保存的任务专注时段，排除休息和正在计时的部分。"
     }
     var markdown:String {
         var lines=["# "+goal.name+" · 项目复盘","截至 "+Self.date(now),"","## 项目健康度",health+" · "+reason,

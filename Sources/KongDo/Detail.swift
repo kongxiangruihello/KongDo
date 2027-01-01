@@ -53,6 +53,9 @@ struct Inspector:View {
     var body:some View {
         VStack(spacing:0){
             TaskMasthead(task:$item,toggle:{store.data.setCompleted([item.id],item.completed==nil)}).disabled(item.trashed)
+            if !item.trashed,let g=store.data.owner(of:item){
+                TaskProjectStrip(store:store,row:item,project:g)
+            }
             ScheduleButton(item:$item).padding(.horizontal,14).padding(.top,10).disabled(item.trashed)
             Picker("详情页",selection:$page){
                 Text("详情").tag(0)
@@ -104,7 +107,7 @@ struct Inspector:View {
                             ForEach(store.data.objectives){goal in
                                 ForEach(goal.phases){phase in
                                     if !goal.archived || item.phase==phase.id {
-                                        Text(goal.name+" · "+phase.title).tag(Optional(phase.id))
+                                        Text(goal.name+" · "+goal.phaseName(phase)).tag(Optional(phase.id))
                                     }
                                 }
                             }
@@ -160,6 +163,6 @@ struct TaskSheet:View {
             Inspector(item:Binding(get:{current ?? original},set:{v in
                 if let i=store.data.items.firstIndex(where:{$0.id==v.id}) {store.data.items[i]=v}
             }),store:store,erase:{dismiss()})
-        }.frame(width:460,height:620).onChange(of:current?.trashed){dismiss()}
+        }.frame(width:460,height:620).onChange(of:store.module){dismiss()}.onChange(of:store.searchTarget){if store.searchTarget != nil {dismiss()}}.onChange(of:current?.trashed){dismiss()}
     }
 }

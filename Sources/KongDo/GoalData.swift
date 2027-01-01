@@ -3,6 +3,7 @@ import Foundation
 struct GoalPhase:Identifiable,Codable,Equatable {
     var id=UUID()
     var title:String
+    var parentID:UUID?
 }
 struct LongGoal:Identifiable,Codable,Equatable {
     var id=UUID()
@@ -38,6 +39,12 @@ extension Archive {
             for j in items.indices {
                 if let p=items[j].phase,removed.contains(p){items[j].phase=nil}
             }
+            if !removed.isEmpty,var refs=projectResources {
+                for k in refs.indices where refs[k].project==g.id {
+                    if let id=refs[k].phase,removed.contains(id){refs[k].phase=nil;refs[k].task=nil}
+                }
+                projectResources=refs
+            }
             list[i]=g
         } else {list.append(g)}
         goals=list
@@ -48,7 +55,7 @@ extension Archive {
         guard Set(patterns.map(\.id)).count==patterns.count,patterns.allSatisfy({$0.valid}) else{return false}
         guard Set(folders.map(\.id)).count==folders.count else{return false}
         return known.count==ids.count && Set(objectives.map(\.id)).count==objectives.count &&
-          objectives.allSatisfy{!$0.phases.isEmpty} && items.allSatisfy{$0.phase.map{known.contains($0)} ?? true}
+          objectives.allSatisfy{$0.validOutline} && items.allSatisfy{$0.phase.map{known.contains($0)} ?? true}
     }
 }
 enum ReviewPeriod:String,CaseIterable {

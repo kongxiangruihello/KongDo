@@ -123,6 +123,12 @@ struct LibraryCommands:Commands {
                 Button("完成或重新打开"){
                     if let t=store.data.items.first(where:{$0.id==store.listSelection}) {store.data.setCompleted([t.id],t.completed==nil)}
                 }.keyboardShortcut(.return,modifiers:.command)
+                if let task=store.data.items.first(where:{$0.id==store.listSelection && !$0.trashed}){
+                    Button("开始番茄计时"){store.projectTimer(task.id)}.keyboardShortcut("t",modifiers:[.command,.shift]).disabled(task.completed != nil)
+                    if let project=store.data.owner(of:task){
+                        Button("打开所属项目"){store.showProject(project.id)}.keyboardShortcut("p",modifiers:[.command,.shift])
+                    }
+                }
                 Button("移至今天"){store.modifySelection{$0.moveDay(0)}}.keyboardShortcut("t",modifiers:[.option,.command])
                 Button("移至明天"){store.modifySelection{$0.moveDay(1)}}.keyboardShortcut("d",modifiers:[.option,.command])
                 Button("移入回收站"){store.modifySelection{$0.trashed=true};store.listSelection=nil}.keyboardShortcut(.delete,modifiers:.command)

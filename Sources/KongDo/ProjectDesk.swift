@@ -93,7 +93,7 @@ struct GoalCenter:View {
             if review {ReportPage(store:store)}
             else if let g=active {
                 HStack{
-                    Button("返回总览",systemImage:"chevron.left"){selected=nil}
+                    Button("返回总览",systemImage:"chevron.left"){selected=nil}.keyboardShortcut("[",modifiers:.command)
                     Text(folderName(g)).foregroundStyle(.secondary)
                     Spacer()
                     Button("复制项目",systemImage:"doc.on.doc"){
@@ -326,7 +326,7 @@ private struct ProjectTile:View {
                         }
                         Spacer(minLength:2)
                         if compact {progress.frame(width:145);deadline.frame(width:110)}
-                        Text(row.status).font(.caption).fixedSize().padding(.horizontal,7).padding(.vertical,4)
+                        Text(row.signal.rank>=2 ? row.signal.label:row.status).font(.caption).foregroundStyle(row.signal.rank>=2 ? row.signal.color:Color.primary).fixedSize().padding(.horizontal,7).padding(.vertical,4)
                             .background(g.projectColor.opacity(0.12),in:Capsule())
                     }
                     if !compact {

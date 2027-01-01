@@ -48,6 +48,8 @@ struct DrivePage:View {
     private func summary(_ p:DrivePreview)->some View {
         VStack(alignment:.leading,spacing:12){
             Text(p.incoming==nil ? "首次写入此文件夹":p.willWrite ? "合并并生成新版本":"使用已有版本").font(.folio(20))
+            Text("本机："+p.original.countsForTransfer()).font(.callout)
+            Text("合并后："+p.merged.countsForTransfer()).font(.callout)
             Text("本机将更新 \(p.changes) 条，冲突 \(p.conflicts.count) 条。")
             Text("任务 \(p.original.items.count) → \(p.merged.items.count)　日志 \(p.original.logs.count) → \(p.merged.logs.count)　成果 \(p.original.records.count) → \(p.merged.records.count)　专注记录 \(p.merged.focus?.history.count ?? 0)")
             if let id=p.incoming {Text("读取版本 "+String(id.uuidString.prefix(8))).font(.caption)}

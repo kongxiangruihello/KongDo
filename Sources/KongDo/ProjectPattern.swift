@@ -3,15 +3,6 @@ import Foundation
 extension Archive {
     var patterns:[ProjectPattern]{projectTemplates ?? []}
 }
-extension LongGoal {
-    mutating func movePhase(_ source:UUID,to target:UUID)->Bool {
-        guard source != target,let a=phases.firstIndex(where:{$0.id==source}),
-              let b=phases.firstIndex(where:{$0.id==target}) else{return false}
-        let value=phases.remove(at:a)
-        phases.insert(value,at:b)
-        return true
-    }
-}
 extension Todo {
     // A missing or reassigned parent never hides the remaining task.
     static func projectRows(_ rows:[Todo])->[Todo] {
@@ -32,7 +23,7 @@ struct ProjectPattern:Identifiable,Codable,Equatable {
     var goal:LongGoal
     var tasks:[Todo]
     var valid:Bool {
-        !goal.phases.isEmpty && Set(goal.phases.map(\.id)).count==goal.phases.count &&
+        goal.validOutline && Set(goal.phases.map(\.id)).count==goal.phases.count &&
         Set(tasks.map(\.id)).count==tasks.count && goal.tasks(tasks).count==tasks.count &&
         tasks.allSatisfy{$0.validRepeatPlan && $0.validDossier}
     }
@@ -59,7 +50,7 @@ struct ProjectPattern:Identifiable,Codable,Equatable {
         result.deadline=goal.deadline.map{Civil.plus($0,offset)}
         var phases=[UUID:UUID]()
         result.phases=goal.phases.map{old in
-            let fresh=GoalPhase(title:old.title)
+            let fresh=GoalPhase(title:old.title,parentID:old.parentID.flatMap{phases[$0]})
             phases[old.id]=fresh.id
             return fresh
         }

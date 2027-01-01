@@ -21,9 +21,10 @@ struct ProjectLibrary:View {
     private var categories:[String]{Set(all.map(\.category).filter{!$0.isEmpty}).sorted()}
     private var visible:[ProjectResource] {
         let list=tasks
+        let included=Set(goal.phases.filter{$0.id==phase || $0.parentID==phase}.map(\.id))
         return all.filter{r in
             (kind==nil || r.kind==kind) && (category.isEmpty || category==r.category) &&
-            (phase==nil || phase==r.currentPhase(list)) && r.matches(query)
+            (phase==nil || r.currentPhase(list).map{included.contains($0)}==true) && r.matches(query)
         }.sorted{a,b in
             if a.pinned != b.pinned {return a.pinned}
             if order==1 {return a.title.localizedStandardCompare(b.title) == .orderedAscending}
@@ -82,7 +83,7 @@ struct ProjectLibrary:View {
                 }
                 Picker("阶段",selection:$phase){
                     Text("所有阶段").tag(nil as UUID?)
-                    ForEach(goal.phases){Text($0.title).tag(Optional($0.id))}
+                    ForEach(goal.phases){Text($0.outlineName).tag(Optional($0.id))}
                 }
             }
         }
@@ -106,7 +107,7 @@ struct ProjectLibrary:View {
     private func card(_ row:ProjectResource,_ list:[Todo])->some View {
         let t=list.first{$0.id==row.task}
         let stage=goal.phases.first{$0.id==row.currentPhase(list)}
-        let caption=[row.kind.rawValue,row.category,stage?.title ?? "",row.kind == .file ? (row.file?.managed==true ? "本机复制件":"原件"):""].filter{!$0.isEmpty}.joined(separator:" · ")
+        let caption=[row.kind.rawValue,row.category,stage.map{goal.phaseName($0)} ?? "",row.kind == .file ? (row.file?.managed==true ? "本机复制件":"原件"):""].filter{!$0.isEmpty}.joined(separator:" · ")
         return HStack(spacing:12){
             Image(systemName:row.kind.symbol).font(.title2).foregroundStyle(goal.projectColor).frame(width:34)
             VStack(alignment:.leading,spacing:4){

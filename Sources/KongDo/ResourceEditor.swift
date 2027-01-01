@@ -107,7 +107,7 @@ struct ResourceEditor:View {
         HStack{
             Picker("阶段",selection:Binding(get:{value.phase},set:{value.phase=$0;value.task=nil})){
                 Text("整个项目").tag(nil as UUID?)
-                ForEach(goal?.phases ?? []){Text($0.title).tag(Optional($0.id))}
+                ForEach(goal?.phases ?? []){Text($0.outlineName).tag(Optional($0.id))}
             }
             Picker("任务",selection:Binding(get:{value.task},set:{id in
                 value.task=id

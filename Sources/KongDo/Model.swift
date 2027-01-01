@@ -200,9 +200,10 @@ final class Storage {
             backedUpDay=today;return
         }
         let bytes=try JSONEncoder().encode(archive)
+        let decoded=try JSONDecoder().decode(Archive.self,from:bytes).validated()
+        guard decoded==archive else{throw Failure("备份内容无法完整还原，已停止写入。")}
         try bytes.write(to:path,options:.atomic)
         guard try Data(contentsOf:path)==bytes else{throw Failure("备份写入校验未通过。")}
-        _=try JSONDecoder().decode(Archive.self,from:bytes).validated()
         if auto {backedUpDay=today}
     }
 }
@@ -273,7 +274,12 @@ final class Storage {
         } catch {message = error.localizedDescription}
     }
     func backup() {
-        do {try database?.backup(data,auto:false); reveal()}
+        do {
+            guard let database else{throw Failure("资料库不可用，未备份。")}
+            try database.backup(data,auto:false)
+            feedback("已备份并校验项目、任务和资料记录")
+            reveal()
+        }
         catch {message = error.localizedDescription}
     }
     func reveal() {
@@ -299,10 +305,14 @@ final class Storage {
             alert.informativeText = "将先备份现有数据，再替换纪念日、成果档案、聘期目标、日志、任务、学期课表、写作记录、模板、项目与目标、习惯打卡、计时状态和专注历史。"
             let lines=next.items.prefix(6).map{$0.title}.joined(separator:"\n")
             alert.informativeText+="\n\n当前 \(data.items.count) 项 → 备份 \(next.items.count) 项\n清单 \(next.groups.filter{!$0.isFolder}.count) · 项目 \(next.objectives.count) · 习惯 \(next.habits?.count ?? 0) · 专注 \(next.focus?.history.count ?? 0) · 寒暑假 \(next.school.breaks.count) · 学期 \(next.school.terms.count) · 写作 \(next.school.books.count) · 成果 \(next.records.count) · 纪念日 \(next.specialDays.count) · 日志 \(next.journals?.count ?? 0)\n\n"+String(lines.prefix(260))
+            alert.informativeText+="\n\n当前："+data.countsForTransfer()+"\n备份："+next.countsForTransfer()+"\n附件只恢复文件引用。"
+            if book.active != nil {alert.informativeText+="\n当前计时将被备份里的计时状态替换。"}
             alert.addButton(withTitle:"恢复")
             alert.addButton(withTitle:"取消")
             guard alert.runModal() == .alertFirstButtonReturn else {return}
-            try database?.backup(data,auto:false)
+            guard let database else{throw Failure("本机资料库不可用，未恢复。")}
+            _=try next.validated()
+            try database.backup(data,auto:false)
             if commit(next,history:EditHistory()){listSelection=nil;listFilter="today";listSearch="";feedback("已恢复备份")}
         } catch {message = error.localizedDescription}
     }

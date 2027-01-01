@@ -234,8 +234,9 @@ struct Home:View {
             if visible.isEmpty {
                 ContentUnavailableView(search.isEmpty ? "暂无任务":"没有找到匹配项",systemImage:search.isEmpty ? "checkmark.circle":"magnifyingglass")
             } else {
+                ScrollViewReader{proxy in
                 List(visible,selection:batch ? Binding<UUID?>.constant(nil):$selection){item in
-                    row(item).tag(item.id).draggable(item.id.uuidString)
+                    row(item).id(item.id).tag(item.id).draggable(item.id.uuidString)
                     .dropDestination(for:String.self){values,_ in
                         guard let raw=values.first,let from=store.data.items.firstIndex(where:{$0.id.uuidString==raw}),let to=store.data.items.firstIndex(where:{$0.id==item.id}) else{return false}
                         guard from != to else{return false}
@@ -245,6 +246,8 @@ struct Home:View {
                         return true
                     }
                 }.listStyle(.inset)
+                .onAppear{if let id=selection {DispatchQueue.main.async{proxy.scrollTo(id,anchor:.center)}}}
+                }
             }
         }
     }
@@ -306,8 +309,12 @@ struct Home:View {
                     store.module = .focus
                 }
             }
-            if !item.trashed && item.completed==nil && item.due != nil {
-                Button("在日历中查看"){store.calendarTarget=item.id;store.module = .calendar}
+            if !item.trashed,let project=store.data.owner(of:item){
+                Button("打开项目 · "+project.name){store.showProject(project.id)}
+                if item.completed==nil {Button("开始番茄计时"){store.projectTimer(item.id)}}
+            }
+            if item.calendarLink != nil {
+                Button("在日历中查看"){store.showSchedule(item)}
             }
             Button(item.trashed ? "恢复任务":"移入回收站"){binding(item).wrappedValue.trashed.toggle();selection=nil}
         }

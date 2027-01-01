@@ -107,13 +107,13 @@ struct GanttNames:View {
                         }
                     } else {
                         Image(systemName:grid.folded.contains(r.id) ? "chevron.right":"chevron.down")
-                        Text(r.phase.title).font(.headline).lineLimit(1)
+                        Text(r.phase.outlineName).font(.headline).lineLimit(1)
                     }
                     Spacer(minLength:0)
                 }.padding(.horizontal,7).frame(width:200,height:42)
                     .background(r.task==nil ? Color.teal.opacity(0.10):Color.clear)
                     .contentShape(Rectangle()).onTapGesture{action(r)}
-                    .help(r.task?.title ?? r.phase.title)
+                    .help(r.task?.title ?? r.phase.outlineName)
             }
         }
     }

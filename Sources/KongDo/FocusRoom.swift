@@ -112,7 +112,16 @@ struct FocusRoom:View {
     private var subject:some View {
         let title=habitLinks.first{$0.id==store.focusLink}?.name ?? tasks.first{$0.id==store.focusLink}?.title ?? "专注"
         return Group{
-            if let run {Text(run.title)}
+            if let run {
+                if !compact && !immersive,let id=run.taskID,let t=store.data.items.first(where:{$0.id==id && !$0.trashed}){
+                    HStack{
+                        Button(t.title){store.showListTask(id)}.buttonStyle(.plain).help("返回清单")
+                        if let project=store.data.owner(of:t){
+                            Button{store.showProject(project.id)}label:{Image(systemName:"folder")}.help(project.name)
+                        }
+                    }
+                } else {Text(run.title)}
+            }
             else if current.rest {Text(current.rawValue)}
             else if immersive {Text(title)}
             else {

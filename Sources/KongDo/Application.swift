@@ -61,6 +61,7 @@ import SwiftUI
         try ganttChecks()
         try resourceChecks()
         try projectReviewChecks()
+        try subphaseChecks()
         try revisionChecks()
         try deskChecks()
         try recessChecks()

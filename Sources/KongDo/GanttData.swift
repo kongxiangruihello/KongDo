@@ -124,7 +124,7 @@ struct GanttGrid {
         unit=u;width=max(650,CGFloat(count)*u)
         let groups=Dictionary(grouping:items,by:{$0.phase})
         var lines=[GanttLine]()
-        for phase in g.phases {
+        for phase in g.visiblePhases(collapsed) {
             lines.append(GanttLine(phase:phase,task:nil))
             if !collapsed.contains(phase.id){
                 for t in Todo.projectRows(groups[phase.id] ?? []){lines.append(GanttLine(phase:phase,task:t))}

@@ -128,7 +128,7 @@ struct TemplatesPage:View {
 }
 extension Dashboard {
     var academicPanel:some View {
-        let goals=store.data.orderedProjects.filter{!$0.archived}
+        let goals=store.data.objectives.filter{!$0.archived}
         let books=store.data.school.books.filter{!$0.archived}
         return VStack(alignment:.leading,spacing:12){
             HStack{
@@ -138,12 +138,7 @@ extension Dashboard {
                 Button("写作"){academicTab=1;store.module = .academic}
             }
             if goals.isEmpty && books.isEmpty {Text("设置项目目标或写作项目后可在这里查看进度。").foregroundStyle(.secondary)}
-            ForEach(Array(goals.prefix(3))){g in
-                let tasks=g.tasks(store.data.items)
-                let done=tasks.filter{$0.completed != nil}.count
-                HStack{Text(g.name);Spacer();Text("\(done) / \(tasks.count) 项")}
-                ProgressView(value:Double(done),total:Double(max(1,tasks.count)))
-            }
+            DashboardProjects(store:store,now:now)
             ForEach(Array(books.prefix(3))){b in
                 HStack{Text(b.name);Spacer();Text("\(b.total) / \(b.target) 字")}
                 ProgressView(value:Double(min(b.total,b.target)),total:Double(b.target))

@@ -62,12 +62,14 @@ struct ProjectSummary:Identifiable {
     let total:Int
     let next:String?
     let status:String
+    let signal:ProjectSignal
     let remaining:Int?
     var late:Bool {status != "已完成" && (remaining ?? 0)<0}
     var soon:Bool {status != "已完成" && (0...6).contains(remaining ?? -1)}
     var ratio:Double {total>0 ? Double(done)/Double(total) : 0}
     init(_ g:LongGoal,_ tasks:[Todo],_ today:Date){
         goal=g
+        signal=ProjectSignal.evaluate(g,tasks,today:today)
         total=tasks.count
         let pending=tasks.filter{$0.completed==nil}
         done=tasks.count-pending.count
