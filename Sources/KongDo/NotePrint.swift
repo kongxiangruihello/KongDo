@@ -38,7 +38,7 @@ struct NotePrint {
               let image=NSImage(data:bytes)?.cgImage(forProposedRect:nil,context:nil,hints:nil) else{return nil}
         let ratio=CGFloat(image.height)/CGFloat(image.width)
         let width=min(450*max(20,min(100,note.pictureWidths?[key] ?? 100))/100,680/Double(ratio))
-        return (bytes,image,width,CGFloat(width)*ratio)
+        return (bytes,image,CGFloat(width),CGFloat(width)*ratio)
     }
     private func xml(_ value:String)->String{
         String(value.unicodeScalars.filter{$0.value==9 || ($0.value>=32 && $0.value != 65534 && $0.value != 65535)})
