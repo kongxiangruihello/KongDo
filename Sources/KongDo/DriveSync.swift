@@ -174,10 +174,10 @@ func driveChecks()throws {
     let join=try DrivePreview(folder:a,local:left,base:x,preferIncoming:false)
     precondition(join.parents.count==2 && join.conflicts.isEmpty && join.merged.logs.count==1 && join.merged.items.map(\.title)==["本机修订","另机修订"])
     let branch=try DriveIndex(a).files[x]!
-    let saved=try Data(contentsOf:branch)
+    let originalBranch=try Data(contentsOf:branch)
     try JSONEncoder().encode(Archive()).write(to:branch,options:.atomic)
     do {_=try join.publish();fatalError("changed local branch accepted")}catch{}
-    try saved.write(to:branch,options:.atomic)
+    try originalBranch.write(to:branch,options:.atomic)
     let commonFile=try DriveIndex(a).files[start]!
     let prior=try Data(contentsOf:commonFile)
     try JSONEncoder().encode(Archive()).write(to:commonFile,options:.atomic)
