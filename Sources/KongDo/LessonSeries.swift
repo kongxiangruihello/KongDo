@@ -37,7 +37,8 @@ struct PlannedLesson:Identifiable {
 
 extension Archive {
     func lessonPreview(_ rows:[Todo],term:Term)->[PlannedLesson] {
-        let prior=items.filter{!$0.trashed && $0.termID==term.id}+term.suspended
+        let suspended=school.terms.first{$0.id==term.id}?.suspended ?? term.suspended
+        let prior=items.filter{!$0.trashed && $0.termID==term.id}+suspended
         let pending=items.filter{!$0.trashed && $0.completed==nil}
         return rows.compactMap{row in
             guard let date=row.blockStart else{return nil}
@@ -157,49 +158,54 @@ struct LessonDates:View {
 }
 
 func lessonSeriesChecks()throws {
+    func check(_ ok:Bool,line:Int = #line)throws {
+        if !ok {throw Failure("排课验证未通过，LessonSeries.swift 第 "+String(line)+" 行")}
+    }
     let first=Recess.date(20270301)!
     let term=Term(name:"春季",first:first,weeks:18)
-    precondition(term.weekBounds(18)=="2027-06-28 — 2027-07-04")
-    precondition(LessonSpan.single.end(first:4,last:10,term:term)==4)
-    precondition(LessonSpan.through.end(first:4,last:10,term:term)==18)
-    precondition(LessonSpan.custom.end(first:4,last:10,term:term)==10)
+    try check(term.weekBounds(18)=="2027-06-28 — 2027-07-04")
+    try check(LessonSpan.single.end(first:4,last:10,term:term)==4)
+    try check(LessonSpan.through.end(first:4,last:10,term:term)==18)
+    try check(LessonSpan.custom.end(first:4,last:10,term:term)==10)
     let series=UUID()
     let info=LessonInfo(campus:"松江",room:"201",series:series)
     var rows=term.timetable("思想史",info:info,weekday:3,range:1...18,pattern:.every,slots:0...1,time:first,minutes:90)
-    precondition(rows.count==18 && Habit.key(rows[0].blockStart!)==20270303 && Habit.key(rows[17].blockStart!)==20270630)
+    try check(rows.count==18 && Habit.key(rows[0].blockStart!)==20270303 && Habit.key(rows[17].blockStart!)==20270630)
     var db=Archive()
     db.school.terms=[term]
     let day=rows[8].blockStart!
     db.school.recesses=[Recess(.summer,from:day,to:day)]
     let preview=db.lessonPreview(rows,term:term)
-    precondition(preview.filter{$0.reason(true,false,[2,4])==nil}.count==15)
-    precondition(preview.filter{$0.reason(false,false,[2,4])==nil}.count==16)
+    try check(preview.filter{$0.reason(true,false,[2,4])==nil}.count==15)
+    try check(preview.filter{$0.reason(false,false,[2,4])==nil}.count==16)
     let holiday=preview.first{$0.id==10}!
-    precondition(holiday.reason(false,true,[]) != nil && holiday.reason(false,false,[])==nil)
+    try check(holiday.reason(false,true,[]) != nil && holiday.reason(false,false,[])==nil)
     rows[0].completed=first
     rows[1].lessonPlan=LessonPlan(topic:"专题")
     rows[2].trashed=true
     db.items=rows
     db.suspendLesson(rows[4].id)
-    precondition(db.lessonPreview(rows,term:term).filter(\.duplicate).count==17)
+    try check(db.lessonPreview(rows,term:term).filter(\.duplicate).count==17)
+    let stopped=db.lessonPreview([rows[4]],term:term)
+    try check(stopped.first?.duplicate==true)
     var other=rows[6]
     other.id=UUID();other.classInfo?.series=UUID()
     db.items.append(other)
     let anchor=rows[3]
-    precondition(db.runRows(anchor,.one)==[anchor])
-    precondition(db.runRows(anchor,.later).count==14 && db.runRows(anchor,.series).count==15)
+    try check(db.runRows(anchor,.one)==[anchor])
+    try check(db.runRows(anchor,.later).count==14 && db.runRows(anchor,.series).count==15)
     let plan=LessonShift(db,term:term,item:anchor,time:Civil.plus(anchor.blockStart!,1),scope:.series,makeup:false)
-    precondition(plan.shifted.count==15 && plan.shifted.first?.subject=="专题")
-    precondition(plan.shifted.allSatisfy{Habit.weekday($0.blockStart!)==4 && $0.teachingMinutes==90})
-    precondition(db.replaceLessons(plan.originals,with:plan.shifted))
-    precondition(!db.replaceLessons(plan.originals,with:plan.shifted))
-    precondition(db.items.contains(other) && db.items.contains(rows[0]) && db.items.contains(rows[2]))
+    try check(plan.shifted.count==15 && plan.shifted.first?.subject=="专题")
+    try check(plan.shifted.allSatisfy{Habit.weekday($0.blockStart!)==4 && $0.teachingMinutes==90})
+    try check(db.replaceLessons(plan.originals,with:plan.shifted))
+    try check(!db.replaceLessons(plan.originals,with:plan.shifted))
+    try check(db.items.contains(other) && db.items.contains(rows[0]) && db.items.contains(rows[2]))
     let decoded=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(db))
-    precondition(decoded==db)
+    try check(decoded==db)
     var legacy=rows[1];legacy.classInfo?.series=nil
     var next=rows[3];next.classInfo?.series=nil
-    precondition(legacy.sharesRun(with:next))
+    try check(legacy.sharesRun(with:next))
     next.classInfo?.room="305"
-    precondition(!legacy.sharesRun(with:next))
+    try check(!legacy.sharesRun(with:next))
     print("Series checks passed: March 3 to June 30, 18 Wednesdays, exclusions, holidays, scopes, stale edits and legacy grouping")
 }
