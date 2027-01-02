@@ -1,7 +1,8 @@
 import SwiftUI
 
 @main struct KongDoApp:App {
-    @StateObject private var store = Store()
+    @NSApplicationDelegateAdaptor(HomeWindow.self) private var homeDelegate
+    @StateObject private var store = Store(deferred:true)
     @AppStorage("appearance") var appearance=0
     init(){
         if CommandLine.arguments.contains("--panel-check"){
@@ -14,27 +15,29 @@ import SwiftUI
         if CommandLine.arguments.contains("--smoke-test") || CommandLine.arguments.contains("--feed-test"){
             do {try Self.check();exit(0)} catch {print(error);exit(1)}
         }
-        Alerts.shared.prepare()
+        if CommandLine.arguments.contains("--window-check"){
+            DispatchQueue.main.asyncAfter(deadline:.now()+20){fatalError("No primary window")}
+        }
+
     }
     var body:some Scene {
         Window("KongDo",id:"home"){
-            Workspace(store:store).onAppear{QuickPanel.shared.register(store);store.installClock()
-                if Storage.ready{Alerts.shared.connect(store);HabitNotices.shared.update(store.data.habits ?? []);Alerts.shared.refresh(store.data.items);AppUpdateInstaller.acknowledgeLaunch()}}
-        }.defaultSize(width:1220,height:800)
+            StartupDesk(store:store).background(HomeWindowAnchor().frame(width:1,height:1))
+        }.defaultSize(width:1220,height:800).restorationBehavior(.disabled).defaultLaunchBehavior(.presented)
         .commands {
             LibraryCommands(store:store)
             CommandMenu("导航"){
+                Button("显示主窗口"){HomeWindow.present()}.keyboardShortcut("o",modifiers:[.command,.shift])
                 Button("提醒中心"){AlarmPanel.shared.show(store)}
                 Divider()
                 ForEach(Module.allCases){m in
-                    Button(m.rawValue){store.module=m}.keyboardShortcut(KeyEquivalent(m.shortcut))
+                    Button(m.rawValue){store.module=m;HomeWindow.present()}.keyboardShortcut(KeyEquivalent(m.shortcut))
                 }
             }
             CommandGroup(after:.appInfo){
                 Button("检查更新…"){AppUpdateWindow.shared.show()}
             }
         }
-        MenuBarExtra {MenuClockPanel(store:store)} label:{ClockBadge(store:store)}.menuBarExtraStyle(.window)
         Settings {Preferences(store:store)}
     }
     @MainActor static func check() throws {

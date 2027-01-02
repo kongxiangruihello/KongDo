@@ -174,16 +174,15 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
 }
 struct StatusMenu:View {
     @ObservedObject var store:Store
-    @Environment(\.openWindow) var openWindow
     var body:some View {
         Button("快速添加…    ⌥⌘K"){QuickPanel.shared.show()}.disabled(store.database==nil)
-        Button("专注计时    ⌘5"){store.module = .focus;openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}
+        Button("专注计时    ⌘5"){store.module = .focus;HomeWindow.present()}
         if let run=store.book.active {
             Text(run.title)
             Button(run.since==nil ? "继续计时":"暂停计时"){store.toggleClock()}
             Button(run.kind.rest ? "结束休息":"结束并记录"){store.finishClock()}
         }
-        Button("打开 KongDo"){openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}
+        Button("打开 KongDo"){HomeWindow.present()}
         Divider()
         let today=store.data.items.filter{$0.matches("today","",now:Date())}.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}
         Text("今日待办 · \(today.count)")
@@ -204,7 +203,7 @@ struct StatusMenu:View {
             LaterActions(store:store,item:item)
             Button("在清单中查看"){
                 store.listFilter="all";store.listSearch="";store.listSelection=item.id;store.module = .tasks
-                openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)
+                HomeWindow.present()
             }
         }
     }

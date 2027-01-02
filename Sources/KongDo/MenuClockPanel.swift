@@ -2,7 +2,7 @@ import SwiftUI
 
 struct MenuClockPanel:View {
     @ObservedObject var store:Store
-    @Environment(\.openWindow) private var openWindow
+    var openSettings:(()->Void)?=nil
     @AppStorage("appearance") private var appearance=0
     @AppStorage("quietFocus") private var quiet=false
     @AppStorage("focusWork") private var minutes=60
@@ -29,6 +29,11 @@ struct MenuClockPanel:View {
                 icon(1,"calendar","日历")
                 icon(2,"record.circle","专注")
                 icon(3,"gearshape.fill","设置")
+                Divider().frame(height:20)
+                Button{HomeWindow.present()}label:{
+                    Image(systemName:"macwindow").font(.system(size:19,weight:.medium))
+                        .frame(maxWidth:.infinity,maxHeight:.infinity).contentShape(Rectangle())
+                }.buttonStyle(.plain).help("显示主窗口 · ⇧⌘O").accessibilityLabel("显示主窗口")
             }.frame(height:48)
         }.frame(width:312,height:554)
         .background(Color(nsColor:.textBackgroundColor))
@@ -49,7 +54,7 @@ struct MenuClockPanel:View {
         HStack{
             Text(title).font(.system(size:18,weight:.semibold))
             Spacer()
-            Button{store.module=module;openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}label:{
+            Button{store.module=module;HomeWindow.present()}label:{
                 Image(systemName:"arrow.up.right.square").font(.title3)
             }.buttonStyle(.plain).help("在主窗口打开")
         }
@@ -118,8 +123,8 @@ struct MenuClockPanel:View {
             Toggle("关闭结束提示音",isOn:$quiet).onChange(of:quiet){store.scheduleClock()}
             Text("时长调整从下一轮生效。收起面板不会暂停计时。").font(.callout).foregroundStyle(.secondary)
             Divider()
-            SettingsLink{Label("全部设置",systemImage:"gearshape")}
-            Button("打开 KongDo"){openWindow(id:"home");NSApp.activate(ignoringOtherApps:true)}
+            Button("全部设置",systemImage:"gearshape"){openSettings?()}
+            Button("打开 KongDo"){HomeWindow.present()}
             Spacer()
             Button("退出 KongDo"){NSApp.terminate(nil)}
         }.padding(18)
@@ -128,6 +133,10 @@ struct MenuClockPanel:View {
 
 @MainActor func menuPanelChecks()throws {
     _=NSApplication.shared
+    let screen=NSRect(x:0,y:0,width:1280,height:800)
+    precondition(!HomeWindow.reachable(NSRect(x:1500,y:0,width:1100,height:700),[screen]))
+    precondition(!HomeWindow.reachable(NSRect(x:0,y:400,width:1100,height:700),[screen]))
+    precondition(HomeWindow.reachable(NSRect(x:10,y:50,width:1100,height:700),[screen]))
     let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer {try? FileManager.default.removeItem(at:root)}
     let store=Store(folder:root)

@@ -1,21 +1,5 @@
 import SwiftUI
 
-struct ClockBadge:View {
-    @ObservedObject var store:Store
-    @AppStorage("pinDaysInBar") private var showDays=false
-    var body:some View {
-        let run=store.data.focus?.active
-        let pin=showDays ? store.data.pinned:nil
-        if run != nil || pin != nil {
-            TimelineView(.periodic(from:.now,by:run==nil ? 30:1)){context in
-                let timer=run.map{($0.since==nil ? "Ⅱ ":$0.kind.rest ? "休 ":"")+$0.display(context.date)}
-                let days=pin?.distance(context.date)
-                Text([timer,days].compactMap{$0}.joined(separator:" · ")).monospacedDigit()
-            }
-        } else {Image(systemName:"checkmark.circle")}
-    }
-}
-
 struct FocusRoom:View {
     @ObservedObject var store:Store
     @State private var page=0

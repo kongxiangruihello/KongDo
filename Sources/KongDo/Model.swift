@@ -249,7 +249,33 @@ final class Storage {
         }
     }
     var database:Storage?
-    init(folder:URL = Storage.root) {
+    @Published private(set) var loading=false
+    @Published var recoveryLaunch=false
+    private var opening=false
+    init(folder:URL = Storage.root,deferred:Bool=false) {
+        if deferred {loading=true;return}
+        loadLibrary(folder)
+    }
+    func startLibrary(){
+        guard loading,!opening else{return}
+        opening=true
+        Task {
+            let folder=Storage.root
+            do {
+                let (db,archive)=try await Task.detached(priority:.userInitiated){
+                    let handle=try Storage(folder)
+                    return (handle,try handle.read())
+                }.value
+                snapshot=archive
+                finishLoading(db,folder)
+            }catch{
+                // Run interactive recovery only after the main window exists.
+                loadLibrary(folder)
+            }
+            loading=false
+        }
+    }
+    private func loadLibrary(_ folder:URL){
         do {
             let db = try Storage(folder)
             do {snapshot = try db.read()} catch {
@@ -271,7 +297,12 @@ final class Storage {
                 try db.repair(prior)
                 snapshot=prior
             }
-            if let raw=UserDefaults.standard.string(forKey:"landing"){
+            finishLoading(db,folder)
+        } catch {message = error.localizedDescription}
+    }
+    private func finishLoading(_ db:Storage,_ folder:URL){
+            if recoveryLaunch {module = .transfer}
+            else if let raw=UserDefaults.standard.string(forKey:"landing"){
                 module=Module.landing(raw)
                 if folder==Storage.root,raw != module.rawValue {
                     UserDefaults.standard.set(module.rawValue,forKey:"landing")
@@ -281,7 +312,6 @@ final class Storage {
             focusLink=snapshot.focus?.linked
             database = db
             Storage.ready = true
-        } catch {message = error.localizedDescription}
     }
     func backup() {
         do {
