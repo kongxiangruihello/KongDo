@@ -37,6 +37,7 @@ struct SemesterPage:View {
     @State private var configuring:Term?
     @State private var place:Todo?
     @State private var seedWeek:Int?
+    @State private var repeating:Todo?
     @State private var seedDay=1
     @State private var seedSlot=0
     @State private var historyTerm:Term?
@@ -96,7 +97,7 @@ struct SemesterPage:View {
                     }
                 }.fixedSize()
             }
-            CourseActions(store:store,term:t,week:n,copy:{copying=t})
+            CourseActions(store:store,term:t,week:n,copy:{copying=t},extend:{repeating=$0})
             Button("节次设置"){configuring=t}
         }.onChange(of:t.id){query=""}
     }
@@ -175,6 +176,13 @@ struct SemesterPage:View {
         .sheet(item:$historyTerm){term in LessonHistory(term:term)}
         .sheet(item:$workload){term in TeachingSheet(store:store,term:term)}
         .sheet(isPresented:$newTerm){TermForm{t in store.data.school.terms.insert(t,at:0);selected=t.id;week=0}}
+        .sheet(item:$repeating){lesson in
+            if let t=active,let date=lesson.blockStart {
+                LessonForm(term:t,store:store,seedDay:Habit.weekday(date),seedSlot:0,seedWeek:2,source:lesson){n in
+                    week=n;query=""
+                }
+            }
+        }
         .sheet(isPresented:$adding){if let t=active {LessonForm(term:t,store:store,seedDay:seedDay,seedSlot:seedSlot,seedWeek:seedWeek){n in week=useGrid ? n:0}}}
         .sheet(item:$details){item in TaskSheet(store:store,original:item)}
         .sheet(item:$move,onDismiss:{proposedStart=nil}){item in
@@ -213,7 +221,7 @@ struct SemesterPage:View {
                             if let i=store.data.items.firstIndex(where:{$0.id==task.id}){store.data.items[i].steps=Todo.prep.map{StepItem(title:$0)}}
                         }
                     } else {Button("备课 \(task.steps.filter{$0.done}.count)/\(task.steps.count)"){details=task}}
-                    Button("校区、教室与颜色"){place=task}
+                    Button("课程名称、校区与教室"){place=task}
                     if task.completed==nil {
                         if task.due != nil {Button("查看周历"){store.teachingTarget=task.id;store.module = .calendar}}
                         Divider()
@@ -234,7 +242,9 @@ struct TermForm:View {
             Text("新建学期").font(.title2.bold())
             TextField("学期名称",text:$term.name)
             DatePicker("第一周任选一天",selection:$term.first,displayedComponents:.date)
-            Text("首周周一 "+Civil.week(term.first).formatted(date:.abbreviated,time:.omitted))
+            Text("第 1 周　"+term.weekBounds(1)).monospacedDigit()
+            if term.weeks>1 {Text("第 "+String(term.weeks)+" 周　"+term.weekBounds(term.weeks)).monospacedDigit()}
+            Text("学期结束 · "+dayTitle(Habit.key(Civil.plus(Civil.week(term.first),term.weeks*7-1)))).foregroundStyle(Color.accentColor)
             Stepper("教学周数 \(term.weeks)",value:$term.weeks,in:1...52)
             HStack{
                 Spacer()
@@ -252,6 +262,7 @@ struct LessonForm:View {
     let seedDay:Int
     let seedSlot:Int
     let seedWeek:Int?
+    var source:Todo?=nil
     @State private var info=LessonInfo()
     @State private var slots=true
     @State private var startSlot=0
@@ -264,50 +275,128 @@ struct LessonForm:View {
     @State private var minutes=90
     @State private var skipBreaks=true
     let done:(Int)->Void
-    var body:some View {
-        let all=term.timetable(name.trimmingCharacters(in:.whitespacesAndNewlines),info:info,weekday:weekday,
-            range:first...max(first,last),pattern:pattern,slots:slots ? startSlot...max(startSlot,endSlot):nil,time:time,minutes:minutes)
-        let available=store.data.school.teachingDates(all,skip:true)
-        let rows=skipBreaks ? available:all
-        let overlaps=rows.filter{t in store.data.items.contains{!$0.trashed && $0.completed==nil && t.overlaps($0)}}.count
-        return VStack(alignment:.leading,spacing:14){
-            Text("排课 · "+term.name).font(.title2.bold()).lineLimit(1)
-            Form{
-                TextField("课程名称",text:$name)
-                CourseFields(info:$info)
-                Stepper("开始 · 第 \(first) 周",value:$first,in:1...term.weeks)
-                Stepper("结束 · 第 \(last) 周",value:$last,in:1...term.weeks)
+    @State private var span=LessonSpan.through
+    @State private var excluded=Set<Int>()
+    @State private var skipHolidays=false
+    @State private var series=UUID()
+    @State private var issue=""
+    private var preview:[PlannedLesson] {
+        var meta=info
+        meta.series=source == nil ? series:source?.classInfo?.series
+        if !slots && source?.minutes != minutes {meta.instruction=nil}
+        let range=first...span.end(first:first,last:last,term:term)
+        let proposals=term.timetable(name.trimmingCharacters(in:.whitespacesAndNewlines),info:meta,weekday:weekday,
+            range:range,pattern:span == .single ? .every:pattern,slots:slots ? startSlot...max(startSlot,endSlot):nil,time:time,minutes:minutes)
+        return store.data.lessonPreview(proposals,term:term)
+    }
+    private var options:some View {
+        Form{
+            TextField("课程名称",text:$name)
+            CourseFields(info:$info)
+            Picker("排课范围",selection:$span){
+                ForEach(LessonSpan.allCases,id:\.self){v in Text(v.rawValue).tag(v)}
+            }.pickerStyle(.segmented).labelsHidden()
+            Stepper("开始 · 第 \(first) 周",value:$first,in:1...term.weeks)
+                .onChange(of:first){last=max(first,last)}
+            if span == .custom {
+                Stepper("结束 · 第 \(last) 周",value:$last,in:first...term.weeks)
+            }
+            if span != .single {
                 Picker("频率",selection:$pattern){
                     ForEach(WeekPattern.allCases,id:\.self){p in Text(p.rawValue).tag(p)}
                 }.pickerStyle(.segmented)
-                Picker("星期",selection:$weekday){
-                    ForEach(1...7,id:\.self){d in Text("周"+Habit.labels[d-1]).tag(d)}
+            }
+            Picker("星期",selection:$weekday){
+                ForEach(1...7,id:\.self){d in Text("周"+Habit.labels[d-1]).tag(d)}
+            }
+            Toggle("按节次排课",isOn:$slots)
+            if slots {
+                Picker("开始节次",selection:$startSlot){
+                    ForEach(term.bells.indices,id:\.self){i in Text("第 \(i+1) 节 · "+term.bells[i].caption).tag(i)}
+                }.onChange(of:startSlot){endSlot=max(startSlot,endSlot)}
+                Picker("结束节次",selection:$endSlot){
+                    ForEach(term.bells.indices.filter{$0>=startSlot},id:\.self){i in Text("第 \(i+1) 节 · "+term.bells[i].caption).tag(i)}
                 }
-                Toggle("按节次排课",isOn:$slots)
-                if slots {
-                    Picker("开始节次",selection:$startSlot){
-                        ForEach(term.bells.indices,id:\.self){i in Text("第 \(i+1) 节 · "+term.bells[i].caption).tag(i)}
-                    }.onChange(of:startSlot){endSlot=max(startSlot,endSlot)}
-                    Picker("结束节次",selection:$endSlot){
-                        ForEach(term.bells.indices.filter{$0>=startSlot},id:\.self){i in Text("第 \(i+1) 节 · "+term.bells[i].caption).tag(i)}
-                    }
-                } else {
-                    DatePicker("开始时间",selection:$time,displayedComponents:.hourAndMinute)
-                    Stepper("时长 \(minutes) 分钟",value:$minutes,in:5...720,step:5)
+            } else {
+                DatePicker("开始时间",selection:$time,displayedComponents:.hourAndMinute)
+                Stepper("时长 \(minutes) 分钟",value:$minutes,in:1...max(720,source?.minutes ?? 720),step:5)
+            }
+            Toggle("跳过已登记的寒暑假",isOn:$skipBreaks)
+            Toggle("跳过日历标注的节假日",isOn:$skipHolidays)
+        }
+    }
+    private func previewLine(_ entry:PlannedLesson)->some View {
+        let blocked=entry.reason(skipBreaks,skipHolidays,[])
+        let enabled=blocked==nil && !excluded.contains(entry.id)
+        return HStack{
+            Toggle("第 \(entry.id) 周",isOn:Binding(get:{enabled},set:{include in
+                if include {excluded.remove(entry.id)} else {excluded.insert(entry.id)}
+            })).disabled(blocked != nil).frame(width:86,alignment:.leading)
+            Text(entry.date.formatted(.dateTime.month(.twoDigits).day(.twoDigits).weekday(.abbreviated))).monospacedDigit()
+            Spacer()
+            if let blocked {Text(blocked).foregroundStyle(.secondary)}
+            else if !enabled {Text("跳过").foregroundStyle(.secondary)}
+            else if entry.conflict {Text("冲突").foregroundStyle(.orange)}
+            else if entry.vacation || !entry.holiday.isEmpty {Text(entry.vacation ? "寒暑假":entry.holiday).foregroundStyle(.orange)}
+        }.font(.callout).padding(.vertical,4)
+    }
+    private func dateList(_ entries:[PlannedLesson])->some View {
+        VStack(alignment:.leading,spacing:8){
+            HStack{
+                Text("上课日期").font(.folio(17))
+                Spacer()
+                Button("全选"){excluded=[]}
+                Button("清空"){excluded=Set(entries.map(\.id))}
+            }
+            Text("逐周勾选可指定任意周次，日期请以校历为准。").font(.caption).foregroundStyle(.secondary)
+            if entries.isEmpty {Text("所选教学周不符合排课频率。").foregroundStyle(.orange)}
+            ScrollView{
+                LazyVStack(spacing:2){
+                    ForEach(entries){entry in previewLine(entry);Divider()}
                 }
             }
-            if last<first {Text("结束周不能早于开始周").foregroundStyle(.orange)}
-            else if all.isEmpty {Text("所选教学周不符合排课频率").foregroundStyle(.orange)}
-            if available.count<all.count {Toggle("跳过寒暑假内的 \(all.count-available.count) 节课",isOn:$skipBreaks)}
-            if overlaps>0 {Text("\(overlaps) 节与其他日程重叠，请核对后再添加。").foregroundStyle(.orange)}
-            Text("单双周按学期周序，隔周从所选开始周算起。法定节假日请自行核对。").font(.caption)
+        }
+    }
+    var body:some View {
+        let entries=preview
+        let selected=entries.filter{$0.reason(skipBreaks,skipHolidays,excluded)==nil}
+        let rows=selected.map(\.row)
+        let overlaps=selected.filter(\.conflict).count
+        return VStack(alignment:.leading,spacing:14){
             HStack{
+                StudyHeading("排课","SCHEDULE")
+                Text(term.name).lineLimit(1)
+                Spacer()
+                if let row=rows.first {Text(row.courseTime).monospacedDigit()}
+            }
+            HStack(alignment:.top,spacing:20){
+                ScrollView{options.padding(.trailing,4)}.frame(width:380)
+                Divider()
+                dateList(entries)
+            }.frame(height:410)
+            Text("单双周按学期周序，隔周从开始周计算。同名同时间的已排、已停课程自动跳过。").font(.caption).foregroundStyle(.secondary)
+            if !issue.isEmpty {Text(issue).foregroundStyle(.orange)}
+            HStack{
+                Text("共 \(rows.count) 次 · \(rows.reduce(0){$0+$1.teachingMinutes}) 分钟")
+                if overlaps>0 {Text("\(overlaps) 次冲突").foregroundStyle(.orange)}
                 Spacer()
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
-                Button("添加 \(rows.count) 节"){var next=store.data;next.items.append(contentsOf:rows);if store.commit(next){done(rows.first?.blockStart.map{term.number($0)} ?? first);dismiss()}}.disabled(name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || last<first || rows.isEmpty)
+                Button(overlaps>0 ? "仍然添加 \(rows.count) 次":"添加 \(rows.count) 次"){
+                    var next=store.data
+                    guard next.school.terms.contains(term),!next.lessonPreview(rows,term:term).contains(where:{$0.duplicate}) else{
+                        issue="课表已变化，请重新打开排课。";return
+                    }
+                    next.items.append(contentsOf:rows)
+                    if store.commit(next){done(selected.first?.id ?? first);dismiss()}
+                }.buttonStyle(.borderedProminent).disabled(name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || rows.isEmpty)
             }
-        }.padding(24).frame(width:515).onAppear{
-            first=seedWeek ?? 1;last=seedWeek ?? term.weeks;weekday=seedDay;startSlot=seedSlot;endSlot=seedSlot
+        }.padding(22).frame(width:800).onAppear{
+            first=seedWeek ?? 1;last=term.weeks;weekday=seedDay;startSlot=seedSlot;endSlot=seedSlot
+            if let source,let start=source.blockStart {
+                name=source.title
+                info=source.classInfo ?? LessonInfo(room:source.classPlace)
+                slots=false;time=start;minutes=source.minutes
+            }
         }
     }
 }
@@ -319,22 +408,27 @@ struct MoveClass:View {
     @State private var reason=""
     @State private var issue=""
     @Environment(\.dismiss) var dismiss
+    @State private var scope=LessonScope.one
     let done:(Date)->Void
     var body:some View {
         let makeup=term.suspended.contains{$0.id==item.id}
         var candidate=item
         candidate.schedule(time,minutes:item.minutes)
-        let conflicts=store.data.lessonConflicts(candidate)
-        return VStack(spacing:16){
+        let plan=LessonShift(store.data,term:term,item:item,time:time,scope:scope,makeup:makeup)
+        let conflicts=plan.clashes
+        return VStack(spacing:10){
             if !conflicts.isEmpty {
                 VStack(alignment:.leading,spacing:5){
                     Label("与 "+String(conflicts.count)+" 项日程重叠",systemImage:"exclamationmark.triangle")
-                    ForEach(Array(conflicts.prefix(3))){row in
-                        Text(row.courseTime+"  "+row.title).lineLimit(2).help(row.title)
+                    ForEach(0..<min(3,conflicts.count),id:\.self){i in
+                        Text(LessonRevision.line(conflicts[i])+" "+conflicts[i].title).lineLimit(1)
                     }
                 }.foregroundStyle(.orange)
             }
             Text((makeup ? "补课 · ":"调课 · ")+item.title).font(.title2.bold())
+            if !makeup && item.completed==nil {
+                RunSelector(item:item,scope:$scope)
+            }
             Text("原安排 · "+LessonRevision.line(item)).foregroundStyle(.secondary)
             HStack{
                 DatePicker("新开始时间",selection:$time)
@@ -349,8 +443,13 @@ struct MoveClass:View {
             }
             Text("调整后 · "+LessonRevision.line(candidate)).font(.callout)
             if !(1...term.weeks).contains(term.number(time)){Text("已超出学期范围，将在列表的「学期外」显示。").foregroundStyle(.orange)}
+            if scope != .one {
+                Text("调整后共 "+String(plan.shifted.count)+" 次 · 各次按相同天数平移")
+                LessonDates(rows:plan.shifted,warnings:plan.warnings)
+            }
             TextField("变更原因（可选）",text:$reason)
             if !issue.isEmpty {Text(issue).foregroundStyle(.orange)}
+            if Civil.label(time).contains("休 · "){Text("新日期为日历标注的节假日，请核对校历。").foregroundStyle(.orange)}
             if let v=store.data.school.vacation(time){Text("新时间位于"+v.season.rawValue+"，请确认是否上课。").foregroundStyle(.orange)}
             HStack{
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
@@ -358,12 +457,14 @@ struct MoveClass:View {
                     var db=store.data
                     if makeup,db.school.terms.contains(where:{$0.id==term.id && $0.suspended.contains(item)}) {
                         db.resumeLesson(item.id,term:term.id,at:time)
-                    } else if !makeup,let i=db.items.firstIndex(of:item){db.items[i]=candidate}
-                    else {issue="课程已变化，请重新打开";return}
+                    } else {
+                        guard !makeup,plan.originals.contains(item),db.runRows(item,scope)==plan.originals,
+                              db.replaceLessons(plan.originals,with:plan.shifted) else{issue="课程已变化，请重新打开";return}
+                    }
                     guard db.validBlocks,store.commit(db,lessonReason:reason,makeup:makeup) else{issue="保存失败，请重试";return}
                     done(time);dismiss()
                 }
             }
-        }.padding(22).frame(width:475)
+        }.padding(18).frame(width:545)
     }
 }

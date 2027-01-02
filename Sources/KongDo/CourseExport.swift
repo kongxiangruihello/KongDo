@@ -34,8 +34,18 @@ struct CourseActions:View {
     let term:Term
     let week:Int
     let copy:()->Void
+    let extend:(Todo)->Void
     var body:some View {
         Menu("课程管理"){
+            if term.weeks>1 {
+                Menu("从第一周续排…"){
+                    let rows=WeekSchedule(term,1,store.data.items).lessons.filter(\.timed)
+                    if rows.isEmpty {Text("第一周暂无课程")}
+                    ForEach(rows){row in
+                        Button(row.title+" · "+LessonRevision.line(row)){extend(row)}
+                    }
+                }
+            }
             Button("从其他学期复制…",action:copy)
             Divider()
             options("第 "+String(week)+" 周",week)

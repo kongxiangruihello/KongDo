@@ -27,6 +27,7 @@ struct LessonInfo:Codable,Equatable {
     var room=""
     var color=0
     var instruction:Int?
+    var series:UUID?
     var location:String {[campus,room].filter{!$0.isEmpty}.joined(separator:" · ")}
 }
 extension Todo {
@@ -220,7 +221,7 @@ struct CourseGrid:View {
         .draggable(t.lessonToken){Label(t.title,systemImage:"calendar").padding(8)}
         .contextMenu{
             Button("课程档案"){edit(t)}
-            Button("校区、教室与颜色"){place(t)}
+            Button("课程名称、校区与教室"){place(t)}
             Button(t.completed==nil ? "标记已授课":"撤销已授课"){complete(t)}
             if t.completed==nil {
                 Button("调课"){change(t)}
@@ -302,29 +303,47 @@ struct CoursePlace:View {
     @ObservedObject var store:Store
     let item:Todo
     @State var info:LessonInfo
-    @State private var all=false
+    @State private var scope=LessonScope.one
+    @State private var name=""
+    @State private var issue=""
     @Environment(\.dismiss) private var dismiss
     var body:some View {
-        VStack(alignment:.leading,spacing:16){
-            Text(item.title).font(.folio(20))
-            Form{CourseFields(info:$info)}
-            Toggle("应用到本学期所有同名在排课程（含已授课）",isOn:$all)
+        let originals=store.data.runRows(item,scope)
+        let title=name.trimmingCharacters(in:.whitespacesAndNewlines)
+        return VStack(alignment:.leading,spacing:16){
+            StudyHeading("课程信息","COURSE")
+            Form{
+                TextField("课程名称",text:$name)
+                CourseFields(info:$info)
+            }
+            if item.completed==nil {
+                RunSelector(item:item,scope:$scope)
+                if scope != .one {LessonDates(rows:originals)}
+            }
+            if !issue.isEmpty {Text(issue).foregroundStyle(.orange)}
             HStack{
+                Text("修改 \(originals.count) 次").foregroundStyle(.secondary)
                 Spacer()
                 Button("取消"){dismiss()}.keyboardShortcut(.cancelAction)
                 Button("保存"){
                     var db=store.data
-                    for i in db.items.indices {
-                        let t=db.items[i]
-                        guard !t.trashed,t.termID==item.termID,t.id==item.id || (all && t.title==item.title) else{continue}
-                        var copy=info
-                        copy.instruction=t.classInfo?.instruction
-                        db.items[i].classInfo=copy
+                    let updates=originals.map{row -> Todo in
+                        var update=row
+                        var meta=row.classInfo ?? LessonInfo(room:row.classPlace)
+                        if info.campus != (item.classInfo?.campus ?? "") {meta.campus=info.campus}
+                        if info.room != (item.classInfo?.room ?? item.classPlace) {meta.room=info.room}
+                        if info.color != (item.classInfo?.color ?? 0) {meta.color=info.color}
+                        if title != item.courseName {update.title=title}
+                        update.classInfo=meta
+                        return update
+                    }
+                    guard originals.contains(item),db.runRows(item,scope)==originals,db.replaceLessons(originals,with:updates) else{
+                        issue="课程已变化，请重新打开";return
                     }
                     if store.commit(db){dismiss()}
-                }.keyboardShortcut(.defaultAction)
+                }.keyboardShortcut(.defaultAction).disabled(title.isEmpty || !originals.contains(item))
             }
-        }.padding(22).frame(width:420)
+        }.padding(22).frame(width:485).onAppear{name=item.title}
     }
 }
 
