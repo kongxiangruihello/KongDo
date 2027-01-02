@@ -15,6 +15,9 @@ struct FocusRun:Codable,Equatable,Identifiable {
     var limit:Int
     var since:Date?
     var pieces:[DateInterval]=[]
+    // Only rounds explicitly started for a count-based habit can award a check-in.
+    var countsForHabit:Bool?
+    var fullTomato:Bool {kind == .tomato && limit>0 && seconds>=Double(limit)-0.01}
     var seconds:Double {pieces.reduce(0){$0+$1.duration}}
     var deadline:Date? {
         guard let since,limit>0 else{return nil}
@@ -52,7 +55,7 @@ struct FocusBook:Codable,Equatable {
         if run.kind.rest {next = .tomato;return}
         guard save,run.seconds>=1 else{return}
         history.insert(run,at:0)
-        if run.kind == .tomato && run.seconds>=Double(run.limit)-0.01 {
+        if run.fullTomato {
             streak=(streak+1)%4
             next=streak==0 ? .long:.short
         }
@@ -81,10 +84,11 @@ struct FocusBook:Codable,Equatable {
         guard dataBaseReady,book.active==nil else{return}
         let t=data.items.first{$0.id==id && !$0.trashed && $0.completed==nil}
         var value=book
-        let habit=data.habits?.first{$0.id==id && !$0.archived && $0.byFocus && $0.scheduled(Date())}
+        let habit=data.habits?.first{$0.id==id && t==nil && $0.availableForFocus(Date())}
         if !kind.rest {value.linked=t?.id ?? habit?.id}
         value.next=nil
         value.active=FocusRun(kind:kind,taskID:kind.rest ? nil:t?.id,habitID:kind.rest ? nil:habit?.id,title:kind.rest ? kind.rawValue:(habit?.name ?? t?.title ?? "自由专注"),limit:kind == .up ? 0:min(720,max(1,minutes))*60,since:Date())
+        if kind == .tomato,habit?.countsRounds==true {value.active?.countsForHabit=true}
         data.focus=value
     }
     var dataBaseReady:Bool {database != nil}
@@ -176,7 +180,7 @@ struct FocusToday {
         first=Civil.cal.startOfDay(for:now)
         end=Civil.plus(first,1)
         for r in book.history where !r.kind.rest {
-            if r.kind == .tomato,r.limit>0,r.seconds>=Double(r.limit)-0.01,let d=r.pieces.last?.end,d>=first,d<end {count+=1}
+            if r.fullTomato,let d=r.pieces.last?.end,d>=first,d<end {count+=1}
             seconds+=saved(r,end)
         }
     }

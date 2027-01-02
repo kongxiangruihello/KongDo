@@ -27,6 +27,13 @@ struct Habit:Identifiable,Codable,Equatable {
     func scheduled(_ date:Date)->Bool {
         date>=Civil.cal.startOfDay(for:start) && (rhythm != .chosen || weekdays.contains(Self.weekday(date)))
     }
+    var countsRounds:Bool {!byFocus && unit.trimmingCharacters(in:.whitespacesAndNewlines)=="次"}
+    func availableForFocus(_ date:Date)->Bool {!archived && scheduled(date)}
+    func focusHint(_ kind:ClockKind)->String {
+        if byFocus {return "按实际专注分钟累计"}
+        if countsRounds && kind == .tomato {return "完整一轮记 1 次"}
+        return "仅记录时长，进度手动填写"
+    }
     func period(_ date:Date)->Date {rhythm == .weekly ? Civil.week(date):Civil.cal.startOfDay(for:date)}
     var valid:Bool {
         (1...1000000).contains(target) && (0..<7).contains(color) &&
@@ -49,6 +56,13 @@ struct HabitStats {
     let habit:Habit
     let today:Date
     let auto:[Int:Int]
+    let focusMinutes:[Int:Int]
+    func detail(_ key:Int)->String {
+        var parts=[String]()
+        if let minutes=focusMinutes[key] {parts.append(minutes>0 ? "专注 \(minutes) 分钟":"专注不足 1 分钟")}
+        if habit.countsRounds,let n=auto[key] {parts.append("番茄 \(n) 次")}
+        return parts.joined(separator:" · ")
+    }
     let periods:[Date]
     let totals:[Date:Int]
     init(_ h:Habit,_ history:[FocusRun],now:Date=Date()){
@@ -56,13 +70,19 @@ struct HabitStats {
         let last=Civil.cal.startOfDay(for:min(h.archivedOn ?? now,now))
         today=last
         var minutes=[Int:Int]()
-        if h.byFocus {
-            let runs=history.filter{$0.habitID==h.id && !$0.kind.rest}
-            for (date,seconds) in FocusBook(history:runs).daily(){
-                minutes[Habit.key(date)]=Int(seconds/60)
+        let runs=history.filter{$0.habitID==h.id && $0.taskID==nil && !$0.kind.rest}
+        for (date,seconds) in FocusBook(history:runs).daily(){
+            minutes[Habit.key(date)]=Int(seconds/60)
+        }
+        focusMinutes=minutes
+        var credits=h.byFocus ? minutes:[:]
+        if h.countsRounds {
+            // A round belongs to the scheduled day it started, even across midnight.
+            for r in runs where r.countsForHabit==true && r.fullTomato {
+                if let start=r.pieces.first?.start {credits[Habit.key(start),default:0]+=1}
             }
         }
-        auto=minutes
+        auto=credits
         var values=[Date:Int]()
         var keys=[Date]()
         var d=Civil.cal.startOfDay(for:h.start)
@@ -71,7 +91,7 @@ struct HabitStats {
                 let period=h.period(d)
                 if values[period]==nil {keys.append(period)}
                 let key=Habit.key(d)
-                values[period,default:0]+=(h.manual[key] ?? 0)+(minutes[key] ?? 0)
+                values[period,default:0]+=(h.manual[key] ?? 0)+(credits[key] ?? 0)
             }
             let next=Civil.plus(d,1)
             if next<=d {break}
@@ -159,10 +179,38 @@ func habitChecks() throws {
     run.pause(tue.addingTimeInterval(120))
     let linked=HabitStats(h,[run],now:wed)
     precondition(linked.count(monday)==3 && linked.count(tue)==2)
-    let saved=Archive(habits:[h])
+    var writing=Habit(name:"写作",start:monday,target:2)
+    writing.log(1,on:monday,today:wed)
+    var timer=FocusBook(active:FocusRun(kind:.tomato,habitID:writing.id,title:writing.name,limit:120,since:tue.addingTimeInterval(-90),countsForHabit:true))
+    timer.active?.pause(tue.addingTimeInterval(-30))
+    timer.active?.since=tue
+    timer.finish(tue.addingTimeInterval(90))
+    timer.finish(wed)
+    let round=timer.history[0]
+    var old=round
+    old.id=UUID()
+    old.countsForHabit=nil
+    timer.history.append(old)
+    for kind in [ClockKind.tomato,.up,.down,.short,.long] {
+        timer.active=FocusRun(kind:kind,habitID:writing.id,title:"写作",limit:120,since:tue,countsForHabit:true)
+        timer.finish(tue.addingTimeInterval(kind == .tomato ? 59:120))
+    }
+    timer.active=round
+    timer.finish(wed,save:false)
+    let result=HabitStats(writing,timer.history+[run],now:wed)
+    precondition(result.total(monday)==2 && result.total(tue)==0 && result.hits==1)
+    precondition(result.focusMinutes[Habit.key(monday)]==2 && result.focusMinutes[Habit.key(tue)]==6)
+    writing.unit="页"
+    precondition(HabitStats(writing,timer.history,now:wed).total(monday)==1)
+    writing.rhythm = .chosen
+    writing.weekdays=[1]
+    precondition(writing.availableForFocus(monday) && !writing.availableForFocus(tue))
+    writing.archived=true
+    precondition(!writing.availableForFocus(monday))
+    let saved=Archive(focus:timer,habits:[h,writing])
     let copy=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(saved)).validated()
     precondition(copy==saved)
     h.archived=true
     precondition(h.reminderDays.isEmpty)
-    print("Habit checks passed: backfill, undo, future exclusion, streak, week, weekdays, reminder rules, focus split and persistence")
+    print("Habit checks passed: backfill, undo, future exclusion, streak, week, weekdays, reminder rules, focus split, complete habit tomatoes, partial rounds, manual units and persistence")
 }

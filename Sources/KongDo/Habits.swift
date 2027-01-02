@@ -32,7 +32,7 @@ struct Habits:View {
                                         Text("\(h.rhythm.rawValue) · \(h.target) \(h.unit)").font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    if h.byFocus {Image(systemName:"timer").foregroundStyle(.secondary)}
+                                    if h.byFocus || h.countsRounds {Image(systemName:"timer").foregroundStyle(.secondary)}
                                 }.padding(12).background((selection ?? list.first?.id)==h.id ? tones[h.color].opacity(0.14):Color.clear,in:RoundedRectangle(cornerRadius:10))
                             }.buttonStyle(.plain)
                         }
@@ -97,6 +97,7 @@ struct HabitEditor:View {
                 TextField(habit.rhythm == .weekly ? "每周累计目标":"每日目标",value:$habit.target,format:.number)
                 Toggle("累计关联的专注分钟",isOn:$habit.byFocus).onChange(of:habit.byFocus){if habit.byFocus {habit.unit="分钟"}}
                 TextField("单位",text:$habit.unit,prompt:Text("次、页、字、分钟")).disabled(habit.byFocus)
+                Text("番茄钟 · "+habit.focusHint(.tomato)).font(.caption).foregroundStyle(.secondary)
                 HStack {
                     ForEach(tones.indices,id:\.self){i in
                         Button{habit.color=i}label:{Circle().fill(tones[i]).frame(width:24,height:24).overlay{if habit.color==i {Image(systemName:"checkmark").foregroundStyle(.white)}}}.buttonStyle(.plain)

@@ -28,13 +28,17 @@ struct HabitPage:View {
                         Text("\(h.rhythm.rawValue) · 目标 \(h.target) \(h.unit)").foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if h.byFocus && !h.archived {
-                        Button(store.book.active==nil ? "开始专注":"查看计时",systemImage:"timer"){
+                    if !h.archived {
+                        Button(store.book.active==nil ? "番茄钟":"查看计时",systemImage:"timer"){
                             if store.book.active==nil {store.focusRequest=h.id}
                             store.module = .focus
                         }.disabled(store.book.active==nil && !h.scheduled(stats.today))
                     }
                     Button("编辑",action:edit)
+                }
+                if !h.archived {
+                    Label(h.scheduled(stats.today) ? "今日番茄钟 · "+h.focusHint(.tomato):"今天不是计划日",systemImage:"timer")
+                        .font(.callout).foregroundStyle(.secondary)
                 }
                 HStack {
                     metric("连续达标","\(stats.streak) "+unit)
@@ -47,9 +51,12 @@ struct HabitPage:View {
                     Text(h.rhythm == .weekly ? "该周累计 \(stats.total(date)) \(h.unit)":"当日累计 \(stats.count(date)) \(h.unit)").foregroundStyle(color)
                     if stats.done(date) && h.scheduled(date) {Image(systemName:"checkmark.seal.fill").foregroundStyle(color)}
                 }
+                if !stats.detail(Habit.key(date)).isEmpty {
+                    Text(stats.detail(Habit.key(date))).font(.callout).foregroundStyle(.secondary)
+                }
                 ProgressView(value:min(Double(h.target),Double(stats.total(date))),total:Double(h.target))
                 HStack{
-                    Text("手动 \(manual)"+(h.byFocus ? " · 专注 \(stats.auto[Habit.key(date)] ?? 0) 分钟":"")).font(.callout)
+                    Text("手动 \(manual) "+h.unit).font(.callout)
                     Spacer()
                     if canLog {
                         Button("＋1"){log(manual+1)}
@@ -154,7 +161,7 @@ struct HabitPage:View {
         }
     }
     private var history:some View {
-        let keys=Set(h.manual.keys).union(stats.auto.keys).sorted(by:>)
+        let keys=Set(h.manual.keys).union(stats.auto.keys).union(stats.focusMinutes.keys).sorted(by:>)
         return VStack(alignment:.leading,spacing:9){
             Text("历史记录 · 最近 30 个记录日").font(.headline)
             if keys.isEmpty {Text("暂无记录").foregroundStyle(.secondary)}
@@ -163,7 +170,7 @@ struct HabitPage:View {
                     Text(String(format:"%04d-%02d-%02d",k/10000,k/100%100,k%100))
                     Spacer()
                     Text("手动 \(h.manual[k] ?? 0) "+h.unit)
-                    if h.byFocus {Text("专注 \(stats.auto[k] ?? 0) 分钟").foregroundStyle(.secondary)}
+                    Text(stats.detail(k)).foregroundStyle(.secondary)
                 }.font(.callout.monospacedDigit())
             }
         }

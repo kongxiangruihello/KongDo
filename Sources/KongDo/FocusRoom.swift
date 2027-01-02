@@ -21,7 +21,7 @@ struct FocusRoom:View {
     @AppStorage("appearance") private var appearance=0
     var run:FocusRun? {store.book.active}
     var current:ClockKind {run?.kind ?? kind}
-    var habitLinks:[Habit]{(store.data.habits ?? []).filter{$0.byFocus && !$0.archived && $0.scheduled(Date())}}
+    var habitLinks:[Habit]{(store.data.habits ?? []).filter{$0.availableForFocus(Date())}}
     var tasks:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil}}
     @Environment(\.deskTheme) private var theme
     @Environment(\.colorScheme) private var scheme
@@ -96,7 +96,8 @@ struct FocusRoom:View {
         }.buttonStyle(.plain).padding(.leading,compact ? 16:30).padding(.trailing,compact ? 10:30).padding(.top,compact ? 10:20)
     }
     private var subject:some View {
-        let title=habitLinks.first{$0.id==store.focusLink}?.name ?? tasks.first{$0.id==store.focusLink}?.title ?? "专注"
+        let selected=habitLinks.first{$0.id==store.focusLink}
+        let title=selected.map{"习惯 · "+$0.name} ?? tasks.first{$0.id==store.focusLink}?.title ?? "选择习惯或任务"
         return Group{
             if let run {
                 if !compact && !immersive,let id=run.taskID,let t=store.data.items.first(where:{$0.id==id && !$0.trashed}){
@@ -106,7 +107,7 @@ struct FocusRoom:View {
                             Button{store.showProject(project.id)}label:{Image(systemName:"folder")}.help(project.name)
                         }
                     }
-                } else {Text(run.title)}
+                } else {Text((run.habitID==nil ? "":"习惯 · ")+run.title)}
             }
             else if current.rest {Text(current.rawValue)}
             else if immersive {Text(title)}
@@ -114,13 +115,27 @@ struct FocusRoom:View {
                 Menu {
                     Button("自由专注"){store.focusLink=nil}
                     if !habitLinks.isEmpty {
-                        Section("习惯"){ForEach(habitLinks){h in Button(h.name){store.focusLink=h.id}}}
+                        Section("今日习惯"){
+                            ForEach(habitLinks){h in
+                                Button(h.name+" · "+h.focusHint(current)){store.focusLink=h.id}
+                            }
+                        }
                     }
                     Section("任务"){ForEach(tasks){t in Button(t.title){store.focusLink=t.id}}}
                 }label:{HStack(spacing:5){Text(String(title.prefix(compact ? 15:18))).lineLimit(1);Image(systemName:"chevron.right").font(.body)}}
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize(horizontal:true,vertical:true)
             }
         }.font(.system(size:compact ? 14:19,weight:.medium)).lineLimit(1).frame(maxWidth:compact ? 268:410)
+    }
+    @ViewBuilder private var subjectWithHint:some View {
+        subject
+        if !current.rest && !immersive,let h=linkedHabit {
+            Text(h.focusHint(current)).font(.caption).foregroundStyle(.secondary).padding(.top,4)
+        }
+    }
+    private var linkedHabit:Habit? {
+        if let run {return store.data.habits?.first{$0.id==run.habitID}}
+        return habitLinks.first{$0.id==store.focusLink}
     }
     private var controls:some View {
         VStack(spacing:10){
@@ -185,8 +200,8 @@ struct FocusRoom:View {
                 }
             } else {
                 header
-                Spacer(minLength:62)
-                subject
+                Spacer(minLength:40)
+                subjectWithHint
                 Spacer(minLength:10)
                 liveDial(198)
                 Spacer(minLength:12)
@@ -211,7 +226,7 @@ struct FocusRoom:View {
                 if !immersive {header}
                 else {Text("静  观").font(.folio(17)).tracking(6).foregroundStyle(color).padding(.top,18)}
                 Spacer(minLength:12)
-                subject
+                subjectWithHint
                 Spacer(minLength:18)
                 liveDial(size)
                 Spacer(minLength:24)

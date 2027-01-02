@@ -259,10 +259,12 @@ struct Dashboard:View {
                         Text("\(h.rhythm.rawValue) · \(amount) / \(h.target) \(h.unit)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    Button {
+                        if store.book.active==nil {store.focusRequest=h.id}
+                        store.module = .focus
+                    } label:{Image(systemName:"timer")}.help(store.book.active==nil ? "番茄钟 · "+h.focusHint(.tomato):"查看当前计时")
                     if amount>=h.target {Image(systemName:"checkmark.circle.fill").foregroundStyle(palette.accent(scheme))}
-                    else if h.byFocus {
-                        Button("专注"){if store.book.active==nil {store.focusRequest=h.id};store.module = .focus}
-                    } else {
+                    else if !h.byFocus {
                         Button("＋1"){
                             if let i=store.data.habits?.firstIndex(where:{$0.id==h.id}){
                                 store.data.habits?[i].log((h.manual[Habit.key(stat.today)] ?? 0)+1,on:stat.today)

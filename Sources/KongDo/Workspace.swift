@@ -173,7 +173,8 @@ struct TodayPlan {
         clashes=TodayAgendaSnapshot.conflicts(timeline,now:now)
         let book=data.focus ?? FocusBook()
         focus=Int(book.secondsOnDay(day))
-        habits=(data.habits ?? []).filter{!$0.archived && $0.scheduled(day)}.map{HabitStats($0,book.history,now:now)}
+        let byHabit=Dictionary(grouping:book.history.filter{$0.habitID != nil},by:{ $0.habitID })
+        habits=(data.habits ?? []).filter{!$0.archived && $0.scheduled(day)}.map{HabitStats($0,byHabit[$0.id] ?? [],now:now)}
     }
 }
 func checkDashboard(){
