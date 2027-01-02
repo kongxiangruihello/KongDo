@@ -133,7 +133,9 @@ struct WeekSchedule {
             return start>=first && start<limit
         }
         let grouped=Dictionary(grouping:active,by:{Habit.key($0.blockStart!)})
-        columns=dates.map{grouped[Habit.key($0)] ?? []}
+        columns=dates.map{date in
+            (grouped[Habit.key(date)] ?? []).sorted{($0.blockStart ?? .distantFuture)<($1.blockStart ?? .distantFuture)}
+        }
         times=Set(term.bells.map(\.start)+active.compactMap{$0.blockStart.map(BellPeriod.minute)}).sorted()
         var clashes=Set<UUID>()
         for day in columns {
@@ -165,18 +167,28 @@ struct CourseGrid:View {
     let complete:(Todo)->Void
     let place:(Todo)->Void
     let add:(Int,Int)->Void
+    var propose:((Todo,Date)->Void)?=nil
+    @AppStorage("lessonsOnlyTimes") private var compact=false
+    @AppStorage("lessonsFoldWeekend") private var foldWeekend=true
+    @State private var openDay:Int?
+    private var dayCount:Int {foldWeekend && !grid.weekendBusy ? 5:7}
     private func caption(_ d:Int)->some View {
         let date=grid.days[d]
         let today=Civil.cal.isDateInToday(date)
-        return VStack(spacing:4){
+        return Button{openDay=d}label:{
+            VStack(spacing:4){
             Text("周"+Habit.labels[d]).font(.headline)
             if !grid.columns[d].isEmpty {
                 Text(String(grid.columns[d].count)+" 次课").font(.caption2)
             } else {Text("无课").font(.caption2).opacity(0.65)}
             Text(date.formatted(.dateTime.month(.twoDigits).day(.twoDigits))).font(.caption.monospacedDigit())
-        }.frame(maxWidth:.infinity).padding(.vertical,6)
+        }.frame(minWidth:0,maxWidth:.infinity).padding(.vertical,6)
             .foregroundStyle(today ? Color.white:Color.primary)
             .background(today ? Color.accentColor:Color.secondary.opacity(d>=5 ? 0.11:0.045),in:RoundedRectangle(cornerRadius:9))
+        }.buttonStyle(.plain).help("查看当天课程和教室")
+        .popover(isPresented:Binding(get:{openDay==d},set:{if !$0 && openDay==d {openDay=nil}})){
+            LessonDayPanel(day:date,rows:grid.columns[d],conflicts:grid.conflicts,edit:edit,change:change,complete:complete,add:{add(d+1,0)})
+        }
     }
     private func card(_ t:Todo,_ minute:Int)->some View {
         let continuation=t.blockStart.map{BellPeriod.minute($0)<minute} ?? false
@@ -189,6 +201,9 @@ struct CourseGrid:View {
                     if clash {Image(systemName:"exclamationmark.triangle.fill").foregroundStyle(.orange)}
                     Text(t.title).font(.system(size:13,weight:.semibold)).lineLimit(2)
                 }
+                if !continuation && t.completed==nil {
+                    Text(t.prepared ? "已备课":"待备课").font(.caption2).foregroundStyle(.secondary)
+                }
                 if !continuation,!t.subject.isEmpty {Text(t.subject).font(.caption).lineLimit(3)}
                 if !continuation,let a=t.blockStart,let b=t.due {
                     Text(BellPeriod.clock(BellPeriod.minute(a))+"–"+BellPeriod.clock(BellPeriod.minute(b))).font(.caption.monospacedDigit())
@@ -196,12 +211,13 @@ struct CourseGrid:View {
                 if !continuation,let info=t.classInfo,!info.location.isEmpty {
                     if !info.campus.isEmpty {Text(info.campus).font(.caption).foregroundStyle(t.classColor).lineLimit(1)}
                     if !info.room.isEmpty {Text(info.room).font(.callout.weight(.medium)).lineLimit(2)}
-                } else if !t.classPlace.isEmpty {Text(t.classPlace).font(.caption).foregroundStyle(.secondary).lineLimit(2)}
+                } else if !continuation && !t.classPlace.isEmpty {Text(t.classPlace).font(.caption).foregroundStyle(.secondary).lineLimit(2)}
             }.padding(8).frame(maxWidth:.infinity,minHeight:62,alignment:.topLeading)
                 .background(t.classColor.opacity(continuation ? 0.075:0.15),in:RoundedRectangle(cornerRadius:8))
                 .overlay(alignment:.leading){Capsule().fill(t.classColor).frame(width:3).padding(.vertical,6)}
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).help(t.title+" · "+t.subject+" · "+t.classPlace+"　右键管理课程")
+        .draggable(t.lessonToken){Label(t.title,systemImage:"calendar").padding(8)}
         .contextMenu{
             Button("课程档案"){edit(t)}
             Button("校区、教室与颜色"){place(t)}
@@ -219,8 +235,8 @@ struct CourseGrid:View {
                 Text(period.map{"第 "+String($0+1)+" 节"} ?? "自定").font(.callout.bold())
                 Text(period.map{term.bells[$0].caption} ?? BellPeriod.clock(minute)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }.frame(width:86,height:65)
-            ForEach(0..<7,id:\.self){day in
-                let tasks=grid.cell(minute,day)
+            ForEach(0..<dayCount,id:\.self){day in
+                let tasks=grid.rows(at:minute,day:day,compact:compact)
                 VStack(spacing:4){
                     if tasks.isEmpty,let period {
                         Button{add(day+1,period)}label:{
@@ -230,26 +246,38 @@ struct CourseGrid:View {
                     ForEach(tasks){t in card(t,minute)}
                 }.frame(minWidth:0,maxWidth:.infinity,minHeight:65)
                     .background(Color.secondary.opacity(day>=5 ? 0.07:0.035),in:RoundedRectangle(cornerRadius:8))
+                    .contentShape(Rectangle())
+                    .deskDrop(Color.accentColor){tokens,_ in
+                        guard let propose,tokens.count==1,let token=tokens.first,
+                              let (lesson,start)=grid.proposal(token,day:day,minute:minute) else{return false}
+                        propose(lesson,start)
+                        return true
+                    }
             }
         }
     }
     var body:some View {
-        VStack(spacing:6){
+        VStack(spacing:8){
+            WeekStrip(grid:grid,compact:$compact,foldWeekend:$foldWeekend)
             HStack(spacing:5){
                 Text("第 "+String(term.number(grid.days[0]))+" 周").font(.folio(16)).frame(width:86)
-                ForEach(0..<7,id:\.self){d in caption(d)}
+                ForEach(0..<dayCount,id:\.self){d in caption(d)}
             }
-            ScrollView{
-                LazyVStack(spacing:5){
-                    ForEach(grid.times,id:\.self){m in line(m)}
-                }
+            if compact && grid.lessons.isEmpty {
+                ContentUnavailableView("这一周没有排课",systemImage:"calendar",description:Text("点击日期排课，或关闭「仅看有课时段」显示所有节次。"))
+            }else{
+                ScrollView{
+                    LazyVStack(spacing:5){
+                        ForEach(compact ? grid.starts:grid.times,id:\.self){m in line(m)}
+                    }
+                }.id(grid.days[0])
             }
             HStack{
-                Text("点空格排课 · 右键调课、停课或标记已授课 · ↳ 表示连堂")
+                Text("点日期看全天 · 点空格排课 · 拖动未授课程调课 · 右键管理")
                 Spacer()
                 if !grid.conflicts.isEmpty {Text("本周有 \(grid.conflicts.count) 次课程时间冲突").foregroundStyle(.orange)}
             }.font(.caption).foregroundStyle(.secondary)
-        }
+        }.onChange(of:grid.days){openDay=nil}
     }
 }
 
@@ -320,6 +348,27 @@ func timetableChecks()throws {
     let grid=WeekSchedule(term,2,[row,other])
     precondition(grid.conflicts.count==2 && grid.cell(480,2)==[row] && grid.cell(535,2).count==2 && grid.times.contains(520))
     precondition(WeekSchedule(term,1,[row]).cell(480,2).isEmpty)
+    precondition(grid.starts==[480,520] && !grid.weekendBusy)
+    precondition(grid.rows(at:535,day:2,compact:true).isEmpty)
+    precondition(grid.rows(at:520,day:2,compact:true)==[other])
+    precondition(grid.rows(at:535,day:2,compact:false).count==2)
+    precondition(row.matchesLesson("思想 松江 201") && !row.matchesLesson("虹口"))
+    let weekend=term.timetable("周末课",info:info,weekday:7,range:2...2,pattern:.every,slots:2...2,time:first,minutes:45)[0]
+    let mixed=WeekSchedule(term,2,[weekend,other,row])
+    precondition(mixed.weekendBusy && mixed.columns[2]==[row,other])
+    let destination=mixed.proposal(row.lessonToken,day:6,minute:605)
+    precondition(destination?.1==weekend.blockStart && destination?.0==row)
+    precondition(mixed.proposal(row.lessonToken,day:2,minute:480)==nil)
+    precondition(mixed.proposal("unrelated",day:1,minute:480)==nil)
+    precondition(WeekSchedule(term,2,db.items).proposal(row.lessonToken,day:6,minute:605)==nil)
+    var moved=row
+    moved.schedule(weekend.blockStart!,minutes:row.minutes)
+    var work=Todo(title:"备课")
+    work.blocks=[WorkBlock(start:weekend.blockStart!,minutes:30)]
+    let test=Archive(items:[weekend,row,work])
+    precondition(test.lessonConflicts(moved).count==2 && moved.teachingMinutes==90)
+    precondition(CourseHours("",mixed.lessons).minutes==195)
+    print("Week view passed: consecutive periods, filters, weekends, drag preview, completed lock, conflicts, instruction minutes")
     db.setCompleted([row.id],false)
     db.suspendLesson(row.id)
     precondition(TeachingLoad(db,minutes:45).total.sessions==0)

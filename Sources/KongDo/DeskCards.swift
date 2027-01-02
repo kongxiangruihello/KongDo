@@ -178,6 +178,7 @@ struct DeskLayoutEditor:View {
                     Spacer()
                     Label("排课",systemImage:"plus").labelStyle(DeskActionLabel(short:layout.narrow))
                 }.studyHeader()
+                WeekStrip(grid:grid.grid,compact:.constant(false),foldWeekend:.constant(true))
                 grid.line(480)
                 ProjectTile(row:summary,folder:"科研",compact:true,open:{_ in},pin:{})
             }.environment(\.colorScheme,scheme).environment(\.narrowDesk,layout.narrow).environment(\.deskTheme,theme)
