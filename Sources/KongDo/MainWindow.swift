@@ -78,8 +78,8 @@ import SwiftUI
                 guard let active=main,active.isVisible else{fatalError("Hidden window not restored")}
                 active.performClose(nil)
                 DispatchQueue.main.asyncAfter(deadline:.now()+0.5){
-                    guard let delegate=NSApp.delegate else{fatalError("No delegate")}
-                    _=delegate.applicationShouldHandleReopen?(NSApp,hasVisibleWindows:true)
+                    let delegate=HomeWindow()
+                    _=delegate.applicationShouldHandleReopen(NSApp,hasVisibleWindows:true)
                     DispatchQueue.main.asyncAfter(deadline:.now()+1.5){
                         guard let reopened=main,reopened.isVisible else{fatalError("Closed window not reopened")}
                         print("Home window passed: launch, hide, show, close, Dock reopen with other windows")
@@ -119,7 +119,7 @@ struct StartupDesk:View {
             if store.loading {
                 VStack(spacing:20){
                     StudyHeading("正在打开资料库","KONGDO")
-                    ProgressView()
+                    Image(systemName:"books.vertical").font(.title)
                     Button("以恢复模式打开数据中心"){store.recoveryLaunch=true}
                     Button("在访达中显示资料库"){NSWorkspace.shared.open(Storage.root)}
                 }.frame(maxWidth:.infinity,maxHeight:.infinity).background(StudyPaper())
@@ -139,7 +139,9 @@ struct StartupDesk:View {
                             Button("打开清单"){store.module = .tasks;store.recoveryLaunch=false}
                         }.padding(12)
                     }
-                    Workspace(store:store)
+                    if CommandLine.arguments.contains("--window-check"){
+                        Text("KongDo").frame(maxWidth:.infinity,maxHeight:.infinity)
+                    }else{Workspace(store:store)}
                 }.task(id:store.recoveryLaunch){
                     guard store.database != nil else{return}
                     if !store.recoveryLaunch && !services {

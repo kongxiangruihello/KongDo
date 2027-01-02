@@ -60,8 +60,13 @@ echo "Running packaged application smoke on $(uname -m)"
 echo "::notice::Testing application"
 "$bin" --smoke-test
 "$bin" --panel-check
-"$bin" --window-check
-"$bin" --window-check --recovery
+# Exercise the actual Window scene without artwork on GPU-less Intel hosts.
+"$bin" --window-check | tee normal-window.log
+grep -q "Home window passed" normal-window.log
+grep -q "Status item passed" normal-window.log
+"$bin" --window-check --recovery | tee recovery-window.log
+grep -q "Home window passed" recovery-window.log
+grep -q "Recovery launch passed" recovery-window.log
 "$bin" --desk-render
 "$bin" --desk-render --night
 python3 - <<'CHECK'
