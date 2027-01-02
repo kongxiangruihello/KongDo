@@ -53,6 +53,39 @@ struct CourseFile:View {
         }
         if drafts.isEmpty || store.commit(db){dismiss()}else{problem="保存失败，请重试。"}
     }
+    private func caption(_ term:Term,_ date:Date)->String{
+        let n=term.number(date)
+        let label=(1...term.weeks).contains(n) ? "第 \(n) 周":"学期外"
+        return label+" · "+date.formatted(.dateTime.month().day().weekday())
+    }
+    private func lessonList(_ rows:[Todo],term:Term?,current:Todo?)->some View {
+        VStack(alignment:.leading,spacing:10){
+            Text((term?.name ?? "")+" · 共 "+String(rows.count)+" 次").font(.headline)
+            ScrollViewReader{proxy in
+                ScrollView{
+                    LazyVStack(spacing:6){
+                        ForEach(rows){row in
+                            Button{selection=row.id}label:{
+                                VStack(alignment:.leading,spacing:5){
+                                    if let date=row.blockStart,let term {
+                                        Text(caption(term,date)).foregroundStyle(.secondary).font(.caption)
+                                    }
+                                    Text(drafts[row.id]?.topic ?? (row.subject.isEmpty ? "未填写主题":row.subject)).lineLimit(2).font(.headline)
+                                    HStack{
+                                        Text(row.courseTime).monospacedDigit()
+                                        Spacer()
+                                        if !row.materials.isEmpty {Image(systemName:"paperclip")}
+                                        if row.completed != nil {Image(systemName:"checkmark.circle.fill").foregroundStyle(.teal)}
+                                    }.font(.caption)
+                                }.padding(10).frame(maxWidth:.infinity,alignment:.leading)
+                                    .background(row.classColor.opacity(current?.id==row.id ? 0.19:0.045),in:RoundedRectangle(cornerRadius:9))
+                            }.buttonStyle(.plain).id(row.id)
+                        }
+                    }
+                }.onAppear{proxy.scrollTo(initial.id,anchor:.center)}
+            }
+        }.frame(width:230)
+    }
     var body:some View {
         let rows=sessions
         let term=store.data.school.terms.first{$0.id==initial.termID}
@@ -69,32 +102,7 @@ struct CourseFile:View {
             if !problem.isEmpty {Text(problem).foregroundStyle(.orange)}
             Divider()
             HStack(alignment:.top,spacing:16){
-                VStack(alignment:.leading,spacing:10){
-                    Text((term?.name ?? "")+" · 共 "+String(rows.count)+" 次").font(.headline)
-                    ScrollViewReader{proxy in
-                        ScrollView{
-                            LazyVStack(spacing:6){
-                                ForEach(rows){row in
-                                    Button{selection=row.id}label:{
-                                        VStack(alignment:.leading,spacing:5){
-                                            if let date=row.blockStart,let term {
-                                                Text(((1...term.weeks).contains(term.number(date)) ? "第 "+String(term.number(date))+" 周":"学期外")+" · "+date.formatted(.dateTime.month().day().weekday())).foregroundStyle(.secondary).font(.caption)
-                                            }
-                                            Text(drafts[row.id]?.topic ?? (row.subject.isEmpty ? "未填写主题":row.subject)).lineLimit(2).font(.headline)
-                                            HStack{
-                                                Text(row.courseTime).monospacedDigit()
-                                                Spacer()
-                                                if !row.materials.isEmpty {Image(systemName:"paperclip")}
-                                                if row.completed != nil {Image(systemName:"checkmark.circle.fill").foregroundStyle(.teal)}
-                                            }.font(.caption)
-                                        }.padding(10).frame(maxWidth:.infinity,alignment:.leading)
-                                            .background(row.classColor.opacity(current?.id==row.id ? 0.19:0.045),in:RoundedRectangle(cornerRadius:9))
-                                    }.buttonStyle(.plain).id(row.id)
-                                }
-                            }
-                        }.onAppear{proxy.scrollTo(initial.id,anchor:.center)}
-                    }
-                }.frame(width:230)
+                lessonList(rows,term:term,current:current)
                 Divider()
                 if let row=current {
                     VStack(alignment:.leading,spacing:13){
