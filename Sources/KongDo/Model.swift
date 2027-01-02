@@ -235,7 +235,8 @@ final class Storage {
     @Published var breakTarget:Date?
     @Published var teachingTarget:UUID?
     @Published var calendarTarget:UUID?
-    @Published var snapshot=Archive()
+    let projection=DeskProjection()
+    @Published var snapshot=Archive(){didSet{projection.clear()}}
     @Published var history=EditHistory()
     @Published var message:String?
     @Published var toast:String?
@@ -252,6 +253,7 @@ final class Storage {
     @Published private(set) var loading=false
     @Published var recoveryLaunch=false
     private var opening=false
+    var servicesStarted=false
     init(folder:URL = Storage.root,deferred:Bool=false) {
         if deferred {loading=true;return}
         loadLibrary(folder)
@@ -335,10 +337,10 @@ final class Storage {
     func previewRestore(_ file:URL){
         do {
             let next = try JSONDecoder().decode(Archive.self,from:Data(contentsOf:file)).validated()
-            confirmRestore(next)
+            confirmRestore(next,source:file)
         } catch {message=error.localizedDescription}
     }
-    func confirmRestore(_ next:Archive){
+    func confirmRestore(_ next:Archive,source:URL?=nil){
         do{
             let before=data
             let alert = NSAlert()
@@ -353,6 +355,9 @@ final class Storage {
             guard alert.runModal() == .alertFirstButtonReturn else {return}
             guard let database else{throw Failure("本机资料库不可用，未恢复。")}
             guard before==data else{throw Failure("本机资料库在预览期间发生变化，请重新预览。")}
+            if let source {
+                try next.verifyRestoreSource(source)
+            }
             _=try next.validated()
             try database.backup(data,auto:false)
             if commit(next,history:EditHistory()){listSelection=nil;listFilter="today";listSearch="";feedback("已恢复备份")}

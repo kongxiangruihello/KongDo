@@ -193,6 +193,18 @@ struct MenuClockPanel:View {
     delegate.textDidChange(Notification(name:NSText.didChangeNotification,object:longView))
     precondition(accepted && delegate.lastRegion.length<80 && NSLocationInRange(position.location,delegate.lastRegion))
     print("Incremental layout passed: \(delegate.lastRegion.length) of \(longView.string.utf16.count) UTF16 units")
+    let unicode="😀甲乙\n# 文献\n新的段落"
+    longView.string=unicode
+    delegate.line=nil
+    delegate.paint(longView)
+    let insertion=NSRange(location:8,length:0)
+    _=delegate.textView(longView,shouldChangeTextIn:insertion,replacementString:"史")
+    longView.textStorage?.replaceCharacters(in:insertion,with:"史")
+    delegate.textDidChange(Notification(name:NSText.didChangeNotification,object:longView))
+    let visible=longView.textStorage?.attribute(.font,at:8,effectiveRange:nil) as? NSFont
+    precondition(visible != nil && visible!.pointSize>editor.typography.size)
+    print("Unicode paragraph formatting passed")
+
     print("Notebook live editor and layout checks passed")
     let picker=NSHostingView(rootView:SchedulePicker(task:Todo(title:"测试日期")){_ in})
     precondition(picker.fittingSize==NSSize(width:332,height:550))

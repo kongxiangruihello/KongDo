@@ -68,9 +68,9 @@ struct StudyHeading:View {
     init(_ title:String,_ subtitle:String){self.title=title;self.subtitle=subtitle}
     var body:some View {
         HStack(spacing:11){
-            VStack(spacing:3){
-                RoundedRectangle(cornerRadius:1).fill(Color.accentColor).frame(width:4,height:24)
-                Circle().fill(Color(red:0.76,green:0.42,blue:0.24)).frame(width:4,height:4)
+            HStack(spacing:3){
+                Rectangle().fill(Color.accentColor).frame(width:3,height:34)
+                Rectangle().fill(Color(red:0.67,green:0.36,blue:0.19)).frame(width:1,height:34)
             }
             VStack(alignment:.leading,spacing:1){
                 Text(subtitle).font(.system(size:10,weight:.semibold,design:.serif)).tracking(1.9).foregroundStyle(.secondary)
@@ -149,7 +149,9 @@ struct TaskMasthead:View {
 
 extension View {
     func studyHeader()->some View {
-        self.padding(.horizontal,22).padding(.vertical,15)
+        self.font(.system(size:14,weight:.medium)).controlSize(.regular)
+            .buttonBorderShape(.roundedRectangle(radius:8))
+            .padding(.horizontal,20).padding(.vertical,13)
             .background(LinearGradient(colors:[Color.accentColor.opacity(0.065),Color(nsColor:.controlBackgroundColor).opacity(0.48)],startPoint:.leading,endPoint:.trailing))
             .overlay(alignment:.bottom){Rectangle().fill(Color.accentColor.opacity(0.13)).frame(height:1)}
     }
@@ -173,8 +175,8 @@ extension EnvironmentValues {
 }
 extension View {
     func studySurface()->some View {
-        self.background(Color(nsColor:.controlBackgroundColor).opacity(0.94),in:RoundedRectangle(cornerRadius:16,style:.continuous))
-            .overlay(RoundedRectangle(cornerRadius:16,style:.continuous).stroke(Color.primary.opacity(0.085),lineWidth:0.8).allowsHitTesting(false))
+        self.background(Color(nsColor:.controlBackgroundColor).opacity(0.90),in:RoundedRectangle(cornerRadius:16,style:.continuous))
+            .overlay(RoundedRectangle(cornerRadius:16,style:.continuous).stroke(Color.accentColor.opacity(0.15),lineWidth:0.8).allowsHitTesting(false))
     }
     func studyPanel()->some View {
         self.padding(17).frame(maxWidth:.infinity,alignment:.leading).studySurface()

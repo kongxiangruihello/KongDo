@@ -85,6 +85,15 @@ struct LiveMarkdownEditor:NSViewRepresentable {
         }
         private var edit:NSRange?
         private var oldLength=0
+        private struct InlineMatch {
+            let result:NSTextCheckingResult
+            let offset:Int
+            var range:NSRange {range(at:0)}
+            func range(at i:Int)->NSRange{
+                let r=result.range(at:i)
+                return r.location==NSNotFound ? r:NSRange(location:r.location+offset,length:r.length)
+            }
+        }
         private var patterns=[String:NSRegularExpression]()
         private(set) var lastRegion=NSRange(location:0,length:0)
         func textView(_ textView:NSTextView,shouldChangeTextIn affectedCharRange:NSRange,replacementString:String?)->Bool {
@@ -112,7 +121,7 @@ struct LiveMarkdownEditor:NSViewRepresentable {
         }
         func paint(_ v:NSTextView,change:NSRange?=nil){
             guard !painting,!v.hasMarkedText(),let storage=v.textStorage else{return}
-            let s=v.string as NSString
+            let s=storage.string as NSString
             let selection=v.selectedRange()
             guard NSMaxRange(selection)<=s.length else{return}
             let active=s.lineRange(for:selection)
@@ -144,10 +153,15 @@ struct LiveMarkdownEditor:NSViewRepresentable {
                 func mark(_ r:NSRange){
                     storage.addAttributes([.foregroundColor:NSColor.clear,.font:NSFont.systemFont(ofSize:0.1)],range:r)
                 }
-                func apply(_ pattern:String,_ handler:(NSTextCheckingResult)->Void){
+                // Inline rules are paragraph-local. Convert offsets back to TextKit UTF-16 positions.
+                let fragment=s.substring(with:region)
+                let local=NSRange(location:0,length:region.length)
+                func apply(_ pattern:String,_ handler:(InlineMatch)->Void){
                     guard let re=patterns[pattern] ?? (try? NSRegularExpression(pattern:pattern,options:.anchorsMatchLines)) else{return}
                     patterns[pattern]=re
-                    for m in re.matches(in:v.string,options:.withTransparentBounds,range:region){handler(m)}
+                    for match in re.matches(in:fragment,range:local){
+                        handler(InlineMatch(result:match,offset:region.location))
+                    }
                 }
                 apply("^(#{1,6} )[^\\r\\n]*"){m in
                     storage.addAttribute(.font,value:NSFont.boldSystemFont(ofSize:type.size+15-Double(m.range(at:1).length)*2),range:m.range)

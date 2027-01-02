@@ -192,7 +192,7 @@ struct MarkdownDesk:View {
             VStack(alignment:.leading,spacing:12){
                 HStack{
                     Button{tree.toggle()}label:{Image(systemName:"sidebar.left")}.buttonStyle(.plain).help("显示或隐藏文件夹 · ⌥⌘S").keyboardShortcut("s",modifiers:[.option,.command])
-                    Text("笔记").font(.folio(23))
+                    StudyHeading("笔记","NOTES")
                     Spacer()
                     Button{load()}label:{Image(systemName:"square.and.arrow.down")}.help("导入 Markdown 副本")
                     Button{add(MarkdownNote())}label:{Image(systemName:"plus")}.buttonStyle(.borderedProminent).help("新建笔记 · ⌘N").keyboardShortcut("n")
@@ -222,7 +222,7 @@ struct MarkdownDesk:View {
                         Button("删除笔记",role:.destructive){deleting=note}
                     }
                 }.scrollContentBackground(.hidden)
-            }.padding(12).frame(minWidth:222,idealWidth:248,maxWidth:compactDesk ? 258:340)
+            }.padding(12).frame(minWidth:236,idealWidth:252,maxWidth:compactDesk ? 258:340)
             }
             if let active {
                 MarkdownLeaf(store:store,note:active,visit:visit).id(active.id)

@@ -70,14 +70,20 @@ struct Workspace:View {
                     .shadow(color:.black.opacity(0.12),radius:6,y:3).padding(.bottom,22).allowsHitTesting(false)
             }
         }
+        .font(.system(size:14))
+        .controlSize(.regular)
+        .buttonBorderShape(.roundedRectangle(radius:8))
+        .accentColor(palette.tint)
         .tint(palette.tint)
         .preferredColorScheme(store.immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)
         .navigationTitle("KongDo · "+store.module.rawValue)
         .toolbar {
             if !store.immersive && !store.projectRoom && !store.noteRoom {
                 ToolbarItemGroup {
-                    Button("撤销数据操作",systemImage:"arrow.uturn.backward"){store.stepHistory(false)}.disabled(store.history.back.isEmpty)
-                    Button("重做数据操作",systemImage:"arrow.uturn.forward"){store.stepHistory(true)}.disabled(store.history.forward.isEmpty)
+                    Menu("编辑历史",systemImage:"clock.arrow.circlepath"){
+                        Button("撤销数据操作"){store.stepHistory(false)}.disabled(store.history.back.isEmpty)
+                        Button("重做数据操作"){store.stepHistory(true)}.disabled(store.history.forward.isEmpty)
+                    }.disabled(store.history.back.isEmpty && store.history.forward.isEmpty)
                     Button("随手记 · ⌥⌘K",systemImage:"square.and.pencil"){QuickPanel.shared.show()}
                     if store.module != .notes {Button("新增任务",systemImage:"plus"){store.taskAction="new";store.module = .tasks}.keyboardShortcut("n")}
                     if store.module != .notes {Button("搜索",systemImage:"magnifyingglass"){store.taskAction="search";store.module = .tasks}.keyboardShortcut("f")}

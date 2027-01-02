@@ -93,7 +93,7 @@ struct Preferences:View {
 
 extension Store {
     func refreshNotifications(){
-        guard database != nil,!recoveryLaunch else{return}
+        guard database != nil,servicesStarted,!recoveryLaunch else{return}
         Alerts.shared.refresh(data.items,force:true)
         HabitNotices.shared.update(data.habits ?? [])
     }

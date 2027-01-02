@@ -113,7 +113,6 @@ struct StartupDesk:View {
     @ObservedObject var store:Store
     @AppStorage("KongDo.starting") private var starting=false
     @Environment(\.openSettings) private var openSettings
-    @State private var services=false
     var body:some View {
         Group{
             if store.loading {
@@ -144,8 +143,8 @@ struct StartupDesk:View {
                     }else{Workspace(store:store)}
                 }.task(id:store.recoveryLaunch){
                     guard store.database != nil else{return}
-                    if !store.recoveryLaunch && !services {
-                        services=true
+                    if !store.recoveryLaunch && !store.servicesStarted {
+                        store.servicesStarted=true
                         let settingsAction=openSettings
                         KongStatusItem.shared.install(store){NSApp.activate(ignoringOtherApps:true);settingsAction()}
                         Alerts.shared.prepare()

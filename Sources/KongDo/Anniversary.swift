@@ -89,7 +89,7 @@ struct DayManager:View {
     var body:some View {
         VStack(alignment:.leading,spacing:16){
             HStack{
-                Text("倒数纪念日").font(.system(size:18,weight:.semibold))
+                StudyHeading("倒数纪念日","ANNIVERSARIES")
                 Spacer()
                 if !embedded {Button("关闭",action:close)}
             }

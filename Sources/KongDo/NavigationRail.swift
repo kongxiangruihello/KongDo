@@ -13,6 +13,7 @@ struct NavigationRail:View {
     @AppStorage("railHidden") private var hidden=""
     @State private var customize=false
     @State private var hover:Module?
+    @State private var destination:Module?
     var body:some View {
         VStack(spacing:7){
             HStack(spacing:8){
@@ -56,7 +57,7 @@ struct NavigationRail:View {
             } else if compact {collapse.frame(height:30)}
         }.padding(.horizontal,compact ? 7:11).padding(.vertical,10).frame(width:compact ? 58:168)
             .foregroundStyle(.white).buttonStyle(.plain)
-            .background(LinearGradient(colors:[Color(red:0.09,green:0.23,blue:0.23),Color(red:0.05,green:0.12,blue:0.16)],startPoint:.topLeading,endPoint:.bottomTrailing))
+            .background(LinearGradient(colors:[palette.tint.opacity(0.42),Color.clear],startPoint:.topLeading,endPoint:.bottomTrailing)).background(Color(red:0.05,green:0.12,blue:0.16))
             .sheet(isPresented:$customize){RailLayout(order:$order,hidden:$hidden)}
     }
     private var collapse:some View {
@@ -78,7 +79,20 @@ struct NavigationRail:View {
                 .background(active ? palette.tint.opacity(0.62):hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
                 .overlay(alignment:.leading){if active {Capsule().fill(Color(red:0.98,green:0.79,blue:0.48)).frame(width:3,height:18)}}
                 .contentShape(Rectangle())
-        }.help(m.rawValue+" · ⌘"+String(m.shortcut).uppercased()).accessibilityLabel(m.rawValue)
+        }.help(m.rawValue+" · ⌘"+String(m.shortcut).uppercased()+" · 拖动到目标上方排序").accessibilityLabel(m.rawValue)
+            .draggable("kongdo.module."+m.rawValue){Label(m.rawValue,systemImage:m.symbol).padding(10)}
+            .overlay(alignment:.top){
+                if destination==m {Capsule().fill(.white).frame(height:2).allowsHitTesting(false)}
+            }
+            .dropDestination(for:String.self){values,_ in
+                let prefix="kongdo.module."
+                guard values.count==1,let raw=values.first,raw.hasPrefix(prefix),
+                      let source=Module(rawValue:String(raw.dropFirst(prefix.count))),source != m else{return false}
+                order=Module.moving(source,before:m,in:order)
+                return true
+            } isTargeted:{over in
+                if over {destination=m}else if destination==m {destination=nil}
+            }
             .onHover{hover=$0 ? m:nil}
             .animation(reduce ? nil:.easeOut(duration:0.14),value:active)
     }

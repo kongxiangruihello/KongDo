@@ -23,7 +23,6 @@ struct Dashboard:View {
     @State private var entryProject:UUID?
     @State private var entryPhase:UUID?
     @AppStorage("showRecentNotes") private var recent=true
-    @State private var dayManager=false
     private func visibility(_ block:DeskBlock)->Binding<Bool>{
         switch block {
         case .today:return $today
@@ -54,13 +53,13 @@ struct Dashboard:View {
         }
     }
     var body:some View {
-        let plan=TodayPlan(store.data,now:now)
+        let plan=store.projection.plan(store.data,now:now)
         let blocks=DeskBlock.order(order).filter{visibility($0).wrappedValue}
         return ScrollView {
             VStack(spacing:16){
-                if let d=store.data.pinned {DayRibbon(entry:d,compact:false){dayManager=true}}
+                if let d=store.data.pinned {DayRibbon(entry:d,compact:false){store.module = .anniversary}}
                 else if let d=store.data.nextSpecialDay(now) {
-                    Button{dayManager=true}label:{
+                    Button{store.module = .anniversary}label:{
                         HStack{
                             Label(d.name,systemImage:"calendar.badge.clock").lineLimit(1)
                             Spacer()
@@ -68,18 +67,22 @@ struct Dashboard:View {
                         }.padding(12).contentShape(Rectangle())
                     }.buttonStyle(.plain).studySurface()
                 }
-                banner(plan)
-                HStack(spacing:0){
-                    summary("待办",String(plan.due.count-plan.complete),"checklist",palette.tint){list("today")}
-                    Divider().frame(height:26)
-                    summary("已逾期",String(plan.overdue.count),"clock.badge.exclamationmark",.orange){list("late")}
-                    Divider().frame(height:26)
-                    summary("专注",clockText(plan.focus),"timer",.indigo){store.module = .focus}
-                    Divider().frame(height:26)
-                    summary("习惯达标","\(plan.habits.filter{$0.done($0.today)}.count) / \(plan.habits.count)","leaf",.green){store.module = .habits}
-                }.studySurface()
+                VStack(spacing:0){
+                    banner(plan)
+                    HStack(spacing:0){
+                        summary("待办",String(plan.due.count-plan.complete),"checklist",palette.tint){list("today")}
+                        Divider().frame(height:26)
+                        summary("已逾期",String(plan.overdue.count),"clock.badge.exclamationmark",.orange){list("late")}
+                        Divider().frame(height:26)
+                        summary("专注",clockText(plan.focus),"timer",.indigo){store.module = .focus}
+                        Divider().frame(height:26)
+                        summary("习惯达标","\(plan.habits.filter{$0.done($0.today)}.count) / \(plan.habits.count)","leaf",.green){store.module = .habits}
+                    }
+                }.studySurface().clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
                 if blocks.isEmpty {Button("恢复首页内容"){reset()}}
-                else if blocks.count==1 {card(blocks[0],plan)}
+                else if blocks.count==1 || narrow {
+                    LazyVStack(spacing:14){ForEach(blocks){block in card(block,plan)}}
+                }
                 else {
                     HStack(alignment:.top,spacing:18){
                         ForEach(0..<2,id:\.self){side in
@@ -92,7 +95,6 @@ struct Dashboard:View {
             }.padding(narrow ? 16:24).frame(maxWidth:1320).frame(maxWidth:.infinity)
         }.background(StudyPaper())
         .onReceive(Timer.publish(every:30,on:.main,in:.common).autoconnect()){now=$0}
-        .sheet(isPresented:$dayManager){DayManager(store:store){dayManager=false}.frame(width:380,height:480)}
         .sheet(isPresented:$arranging){DeskLayoutEditor(order:$order,visible:visibility,done:$showDone,reset:reset)}
         .sheet(item:$course){row in CourseFile(store:store,initial:row)}
         .sheet(item:$editing){item in TaskSheet(store:store,original:item)}
@@ -117,9 +119,9 @@ struct Dashboard:View {
         .overlay(alignment:.trailing){
             VStack(alignment:.trailing,spacing:22){
                 HStack(spacing:16){
-                    Button{dayManager=true}label:{Image(systemName:"calendar.badge.clock")}.help("倒数纪念日")
+                    Button{store.module = .notes}label:{Image(systemName:"note.text")}.help("笔记")
                     Button{store.module = .journal}label:{Image(systemName:"book.pages")}.help("今日日志")
-                    Button{arranging=true}label:{Image(systemName:"slider.horizontal.3")}.help("自定义首页")
+                    Button{arranging=true}label:{Image(systemName:"slider.horizontal.3")}.keyboardShortcut("l",modifiers:[.command,.option]).help("自定义首页 · ⌥⌘L")
                 }.font(.title3).buttonStyle(.plain).padding(10).background(Color.black.opacity(0.22),in:Capsule())
                 Button{quick=true}label:{
                     Label("快速添加任务",systemImage:"plus").font(.body.weight(.medium)).foregroundStyle(Color(red:0.06,green:0.18,blue:0.18)).padding(.horizontal,14).padding(.vertical,9).background(Color(red:1,green:0.94,blue:0.81),in:Capsule())
@@ -310,33 +312,69 @@ struct DeskMasthead:View {
     let tint:Color
     var highlight:String?=nil
     var body:some View {
-        HStack(spacing:22){
-            VStack(spacing:1){
-                Text(date.formatted(.dateTime.month(.wide))).font(.folio(17))
-                Text(date.formatted(.dateTime.day(.twoDigits))).font(.system(size:52,weight:.regular,design:.serif)).monospacedDigit()
-                Text(date.formatted(.dateTime.weekday(.wide))).font(.callout)
-            }.frame(width:88)
-            Rectangle().fill(.white.opacity(0.32)).frame(width:1,height:90)
-            VStack(alignment:.leading,spacing:10){
-                HStack{
-                    Text("今日案头").font(.folio(29)).tracking(4)
-                    Text("日程").font(.folio(12)).padding(5).background(Color(red:0.68,green:0.23,blue:0.14),in:RoundedRectangle(cornerRadius:4))
-                }
-                Text(date.formatted(.dateTime.year())+"   ·   "+season).font(.callout).foregroundStyle(.white.opacity(0.85))
-                if let highlight {
-                    Text(highlight).font(.headline).lineLimit(1).frame(maxWidth:385,alignment:.leading).help(highlight)
-                }
+        HStack(spacing:24){
+            VStack(spacing:2){
+                Text(date.formatted(.dateTime.year().month(.twoDigits))).font(.system(size:12,design:.serif)).tracking(1)
+                Text(date.formatted(.dateTime.day(.twoDigits))).font(.system(size:54,design:.serif)).monospacedDigit()
+                Text(date.formatted(.dateTime.weekday(.wide))).font(.folio(14))
+            }.frame(width:94,height:122)
+                .foregroundStyle(Color(red:0.11,green:0.20,blue:0.21))
+                .background(Color(red:0.99,green:0.95,blue:0.85),in:RoundedRectangle(cornerRadius:5))
+                .overlay(RoundedRectangle(cornerRadius:3).inset(by:5).stroke(Color.brown.opacity(0.40),lineWidth:0.7))
+            VStack(alignment:.leading,spacing:11){
                 HStack(spacing:12){
-                    GeometryReader{g in
-                        Capsule().fill(.white.opacity(0.24)).overlay(alignment:.leading){
-                            Capsule().fill(Color(red:1,green:0.82,blue:0.57)).frame(width:g.size.width*CGFloat(completed)/CGFloat(max(total,1)))
-                        }
-                    }.frame(width:112,height:5)
-                    Text(total==0 ? "今日无到期任务":"已完成 \(completed) / \(total)").font(.callout).monospacedDigit()
+                    Text("今日案头").font(.folio(28)).tracking(3)
+                    Text(season).font(.folio(13)).padding(.horizontal,8).padding(.vertical,5)
+                        .background(Color(red:0.62,green:0.19,blue:0.13),in:RoundedRectangle(cornerRadius:4))
                 }
+                let line=highlight ?? (total==0 ? "今日暂无到期任务":"今日到期任务已全部完成")
+                Text(line).font(.system(size:16,weight:.medium)).lineLimit(1).help(line)
+                HStack(spacing:12){
+                    Text("已完成 \(completed) / \(total)").font(.callout).monospacedDigit()
+                    ProgressView(value:Double(completed),total:Double(max(total,1)))
+                        .progressViewStyle(.linear).tint(Color(red:1,green:0.82,blue:0.57)).frame(width:122)
+                }.foregroundStyle(.white.opacity(0.88))
+            }.frame(maxWidth:420,alignment:.leading)
+            Spacer(minLength:170)
+        }.padding(.horizontal,26).frame(maxWidth:.infinity).frame(height:168).foregroundStyle(.white)
+        .background(DeskLandscape(tint:tint))
+    }
+}
+
+// The cover uses native vector paths so opening the desk requires no Canvas.
+private struct DeskLandscape:View {
+    let tint:Color
+    var body:some View {
+        GeometryReader{g in
+            let w=g.size.width,h=g.size.height
+            ZStack(alignment:.topLeading){
+                LinearGradient(colors:[tint,Color(red:0.83,green:0.77,blue:0.6),tint],startPoint:.leading,endPoint:.trailing)
+                Circle().fill(Color(red:1,green:0.90,blue:0.71)).frame(width:52,height:52).offset(x:w*0.71,y:26)
+                ForEach(0..<4,id:\.self){i in
+                    DeskRidge(layer:i).fill(Color(red:0.04,green:0.16,blue:0.18).opacity(0.24+Double(i)*0.14))
+                        .frame(width:w,height:h)
+                }
+                LinearGradient(stops:[.init(color:Color(red:0.04,green:0.13,blue:0.16),location:0),
+                    .init(color:Color(red:0.06,green:0.18,blue:0.19).opacity(0.94),location:0.43),
+                    .init(color:.clear,location:0.70),.init(color:.black.opacity(0.44),location:1)],startPoint:.leading,endPoint:.trailing)
             }
-            Spacer()
-        }.padding(.horizontal,26).frame(height:164).foregroundStyle(.white)
-        .background(MountainScroll(tint:tint)).clipShape(RoundedRectangle(cornerRadius:16,style:.continuous))
+        }.clipped().accessibilityHidden(true)
+    }
+}
+private struct DeskRidge:Shape {
+    let layer:Int
+    func path(in rect:CGRect)->Path {
+        var shape=Path()
+        shape.move(to:CGPoint(x:0,y:rect.height))
+        let n=Double(layer)
+        for i in 0...180 {
+            let t=Double(i)/180
+            let crest=sin(19*t+n*2)*0.09+sin(41*t+n)*0.04+cos(113*t+n)*0.012
+            let y=0.46+n*0.135+crest
+            shape.addLine(to:CGPoint(x:rect.width*CGFloat(t),y:rect.height*CGFloat(y)))
+        }
+        shape.addLine(to:CGPoint(x:rect.width,y:rect.height))
+        shape.closeSubpath()
+        return shape
     }
 }

@@ -88,6 +88,7 @@ struct DriveIndex {
 
 struct DrivePreview {
     let index:DriveIndex
+    let branchCopy:Archive?
     let ancestorID:UUID?
     let ancestorData:Archive
     let original:Archive
@@ -106,6 +107,7 @@ struct DrivePreview {
         let next=heads.first{h in h != base && (base.map{graph.ancestors(h).contains($0)} ?? true)} ?? heads.first{$0 != base} ?? heads.first
         let ancestor=try next.flatMap{try graph.common(base,$0)}
         let from=try graph.read(ancestor)
+        branchCopy = base != nil && base != ancestor && base != next ? try graph.read(base):nil
         ancestorID=ancestor;ancestorData=from
         let other=ancestor==next ? from:try graph.read(next)
         var merge=ArchiveMerge(preferIncoming:preferIncoming)
@@ -124,6 +126,9 @@ struct DrivePreview {
     func publish()throws->UUID {
         let fresh=try DriveIndex(index.folder)
         guard fresh.parents==index.parents else{throw Failure("云盘版本已变化，请重新预览。")}
+        if let branchCopy,try fresh.read(base) != branchCopy {
+            throw Failure("本机对应的云盘版本在预览后发生变化，请重新预览。")
+        }
         if let ancestorID,ancestorID != incoming {
             guard try fresh.read(ancestorID)==ancestorData else{throw Failure("共同版本在预览后发生变化，已停止同步，请重新预览。")}
         }
@@ -168,6 +173,11 @@ func driveChecks()throws {
     do {_=try stale.publish();fatalError("stale preview accepted")}catch{}
     let join=try DrivePreview(folder:a,local:left,base:x,preferIncoming:false)
     precondition(join.parents.count==2 && join.conflicts.isEmpty && join.merged.logs.count==1 && join.merged.items.map(\.title)==["本机修订","另机修订"])
+    let branch=try DriveIndex(a).files[x]!
+    let saved=try Data(contentsOf:branch)
+    try JSONEncoder().encode(Archive()).write(to:branch,options:.atomic)
+    do {_=try join.publish();fatalError("changed local branch accepted")}catch{}
+    try saved.write(to:branch,options:.atomic)
     let commonFile=try DriveIndex(a).files[start]!
     let prior=try Data(contentsOf:commonFile)
     try JSONEncoder().encode(Archive()).write(to:commonFile,options:.atomic)

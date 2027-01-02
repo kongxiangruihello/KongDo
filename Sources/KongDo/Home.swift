@@ -40,6 +40,10 @@ struct Home:View {
     @AppStorage("prioritySort") private var sort=false
     var todayView:Bool {filter=="today" && search.isEmpty}
     var filtered:[Todo] {
+        let request=ListRequest(filter:filter,search:search,priority:sort,date:now,zone:.current)
+        return store.projection.rows(request){computeRows()}
+    }
+    private func computeRows()->[Todo] {
         let selected=smart
         let dates=FilterDays(now)
         let query=search.split(whereSeparator:{$0.isWhitespace}).map(String.init)
@@ -113,8 +117,8 @@ struct Home:View {
             Spacer()
             if count>0 {Text("\(count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)}
         }.padding(.vertical,4).contentShape(Rectangle()).tag(key)
-        .dropDestination(for:String.self){values,_ in
-            guard let raw=values.first,let i=store.data.items.firstIndex(where:{$0.id.uuidString==raw}) else{return false}
+        .deskDrop(Color.accentColor){values,_ in
+            guard values.count==1,let raw=values.first,let i=store.data.items.firstIndex(where:{$0.id.uuidString==raw}) else{return false}
             if store.data.smart?.contains(where:{$0.id.uuidString==key}) == true {return false}
             if key=="inbox" || store.data.groups.contains(where:{!$0.isFolder && $0.id.uuidString==key}) {store.data.items[i].list=UUID(uuidString:key)}
             else if key=="trash"{store.data.items[i].trashed=true}
@@ -271,7 +275,7 @@ struct Home:View {
         .dropDestination(for:String.self){values,_ in
             guard let raw=values.first,let from=store.data.items.firstIndex(where:{$0.id.uuidString==raw}),let to=store.data.items.firstIndex(where:{$0.id==item.id}) else{return false}
             guard from != to else{return false}
-            if todayView,store.data.items[from].isPinned(now) != item.isPinned(now) {return false}
+            if todayView,store.data.items[from].isPinned(now) != item.isPinned(now) {store.feedback("置顶任务和普通任务请分别排序");return false}
             sort=false
             if todayView && daySections {daySections=false;store.feedback("已切换为手动排序")}
             store.data.items.move(fromOffsets:IndexSet(integer:from),toOffset:from<to ? to+1:to)

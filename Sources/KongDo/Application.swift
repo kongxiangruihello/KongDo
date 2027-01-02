@@ -3,6 +3,7 @@ import SwiftUI
 @main struct KongDoApp:App {
     @NSApplicationDelegateAdaptor(HomeWindow.self) private var homeDelegate
     @StateObject private var store = Store(deferred:true)
+    @AppStorage("compactRail") private var compactRail=false
     @AppStorage("appearance") var appearance=0
     init(){
         if CommandLine.arguments.contains("--panel-check"){
@@ -28,6 +29,7 @@ import SwiftUI
             LibraryCommands(store:store)
             CommandMenu("导航"){
                 Button("显示主窗口"){HomeWindow.present()}.keyboardShortcut("o",modifiers:[.command,.shift])
+                Button(compactRail ? "恢复自动侧栏":"精简侧栏"){compactRail.toggle()}.keyboardShortcut("s",modifiers:[.control,.command])
                 Button("提醒中心"){AlarmPanel.shared.show(store)}
                 Divider()
                 ForEach(Module.allCases){m in
@@ -94,6 +96,7 @@ import SwiftUI
         try mergeChecks()
         try driveChecks()
         try editionChecks()
+        try readingDeskChecks()
         try anniversaryChecks()
         let temp=FileManager.default.temporaryDirectory.appending(path:UUID().uuidString)
         defer {try? FileManager.default.removeItem(at:temp)}

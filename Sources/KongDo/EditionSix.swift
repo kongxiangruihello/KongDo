@@ -24,6 +24,10 @@ extension TodayPlan {
 }
 
 extension Archive {
+    func verifyRestoreSource(_ source:URL)throws{
+        let current=try JSONDecoder().decode(Archive.self,from:Data(contentsOf:source)).validated()
+        guard current==self else{throw Failure("备份文件已变化，请重新预览后恢复。")}
+    }
     static func backupReport(_ url:URL)throws->String{
         let data=try Data(contentsOf:url,options:.mappedIfSafe)
         let copy=try JSONDecoder().decode(Self.self,from:data).validated()
@@ -85,6 +89,9 @@ func editionChecks()throws {
     try JSONEncoder().encode(db).write(to:folder,options:.atomic)
     let report=try Archive.backupReport(folder)
     precondition(report.contains("2 篇笔记"))
+    try db.verifyRestoreSource(folder)
+    try JSONEncoder().encode(Archive()).write(to:folder,options:.atomic)
+    do {try db.verifyRestoreSource(folder);fatalError("changed restore source accepted")}catch{}
     try Data([0]).write(to:folder)
     do{_=try Archive.backupReport(folder);fatalError("invalid backup")}catch{}
     let day=Civil.cal.startOfDay(for:Date())
