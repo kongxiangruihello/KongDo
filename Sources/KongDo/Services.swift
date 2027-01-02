@@ -10,7 +10,11 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
         Task{@MainActor in Alerts.shared.respond(key,action);completionHandler()}
     }
     func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification,withCompletionHandler completionHandler:@escaping (UNNotificationPresentationOptions)->Void){
-        completionHandler([.banner,.sound,.list])
+        let key=notification.request.identifier
+        guard key.hasPrefix("habit.") else {completionHandler([.banner,.sound,.list]);return}
+        Task{@MainActor in
+            completionHandler(Alerts.shared.skippedHabit(key) ? []:[.banner,.sound,.list])
+        }
     }
 }
 @MainActor final class Alerts:ObservableObject {
@@ -23,6 +27,12 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
     private weak var store:Store?
     private var pulse:Timer?
     private var deferred=[(String,String)]()
+    func skippedHabit(_ key:String)->Bool {
+        let parts=key.split(separator:".")
+        guard parts.count==3,let id=UUID(uuidString:String(parts[1])),
+              let h=store?.data.habits?.first(where:{$0.id==id}) else{return false}
+        return h.skips?[Habit.key(Date())] != nil
+    }
     func prepare(){
         let old="KongDo.Countdown"
         center.removePendingNotificationRequests(withIdentifiers:[old])

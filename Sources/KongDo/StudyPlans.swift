@@ -46,7 +46,7 @@ struct ReadingDesk:View {
     @State private var detail:Todo?
     @State private var done=false
     var body:some View {
-        let list=store.data.items.filter{!$0.trashed && $0.pages != nil && ($0.completed != nil)==done}.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}
+        let list=store.data.items.filter{!$0.trashed && $0.skipped==nil && $0.pages != nil && ($0.completed != nil)==done}.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}
         return VStack(alignment:.leading,spacing:16){
             HStack{
                 Picker("状态",selection:$done){

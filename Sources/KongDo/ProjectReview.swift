@@ -111,9 +111,10 @@ struct ProjectReview {
         let gap=ends.values.filter{$0<=today}.count-closed.count
         if g.archived {health="已归档";reason="保留归档项目的任务与投入记录。"}
         else if g.stateName=="已暂停" {health="已暂停";reason="暂停期间不推算完工日期。"}
-        else if g.stateName=="已完成" || (!items.isEmpty && open.isEmpty) {
+        else if g.stateName=="已完成" || (!items.isEmpty && items.allSatisfy{$0.completed != nil}) {
             health="已完成";reason=open.isEmpty ? "当前没有待办任务。":"手动结项，仍有 \(open.count) 项待办。"
         } else if items.isEmpty {health="待规划";reason="添加阶段任务后即可评估进度。"}
+        else if open.isEmpty && items.contains(where:{$0.skipped != nil}) {health="待复核";reason="尚有已跳过的任务，可复核后决定是否结项。"}
         else if let d=deadline,d<today {health="已延期";reason="已超过项目截止日 \(GanttGrid.days(d,today)) 天，尚有 \(open.count) 项待办。"}
         else if (delta ?? 0)>0 {health="有延期风险";reason="按近四周的完成速度，预计超过项目截止日期。"}
         else if late>0 || gap>0 {health="需关注";reason="当前逾期 \(late) 项，累计完成数落后计划 \(max(0,gap)) 项。"}

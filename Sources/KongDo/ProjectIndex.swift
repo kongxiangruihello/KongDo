@@ -75,7 +75,7 @@ struct ProjectSummary:Identifiable {
         done=tasks.filter{$0.completed != nil}.count
         next=pending.min{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}?.title
         remaining=g.deadline.flatMap{Civil.cal.dateComponents([.day],from:today,to:Civil.cal.startOfDay(for:$0)).day}
-        status=g.stateName ?? (!tasks.isEmpty && pending.isEmpty ? "已完成":"进行中")
+        status=g.stateName ?? (!tasks.isEmpty && done==tasks.count ? "已完成":"进行中")
     }
 }
 
