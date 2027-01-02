@@ -32,6 +32,8 @@ struct SemesterPage:View {
     @State private var newTerm=false
     @State private var adding=false
     @AppStorage("useCourseGrid") private var useGrid=true
+    @AppStorage("showSemesterOverview") private var overview=false
+    @State private var archivePage=0
     @State private var configuring:Term?
     @State private var place:Todo?
     @State private var seedWeek:Int?
@@ -54,15 +56,18 @@ struct SemesterPage:View {
     private func controls(_ t:Term)->some View {
         let n=visibleWeek(t)
         return HStack{
-            Picker("显示",selection:Binding(get:{useGrid},set:{value in
-                if !value {week=n}
-                if value {query=""}
-                useGrid=value
+            Picker("显示",selection:Binding(get:{overview ? 2:useGrid ? 0:1},set:{value in
+                if value==1 && useGrid && !overview {week=n}
+                if value != 1 {query=""}
+                if value==1 && overview {week=0}
+                overview=value==2
+                if !overview {useGrid=value==0}
             })){
-                Text("周课表").tag(true)
-                Text("列表").tag(false)
-            }.labelsHidden().pickerStyle(.segmented).frame(width:150)
-            if useGrid {
+                Text("周课表").tag(0)
+                Text("列表").tag(1)
+                Text("学期全景").tag(2)
+            }.labelsHidden().pickerStyle(.segmented).frame(width:212)
+            if !overview && useGrid {
                 Button{week=n-1}label:{Image(systemName:"chevron.left")}.disabled(n<=1).help("上一周").keyboardShortcut(.leftArrow,modifiers:[.option,.command])
                 Picker("教学周",selection:Binding(get:{n},set:{week=$0})){
                     ForEach(1...t.weeks,id:\.self){i in
@@ -70,7 +75,7 @@ struct SemesterPage:View {
                     }
                 }.labelsHidden().frame(width:138)
                 Button{week=n+1}label:{Image(systemName:"chevron.right")}.disabled(n>=t.weeks).help("下一周").keyboardShortcut(.rightArrow,modifiers:[.option,.command])
-            } else {
+            } else if !overview {
                 Picker("教学周",selection:$week){
                     Text("全部").tag(0)
                     ForEach(1...t.weeks,id:\.self){i in Text("第 \(i) 周").tag(i)}
@@ -79,7 +84,7 @@ struct SemesterPage:View {
                 TextField("课程、课题、校区或教室",text:$query).textFieldStyle(.roundedBorder).frame(maxWidth:196)
                 if !query.isEmpty {Button{query=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain).help("清除筛选")}
             }
-            if (1...t.weeks).contains(t.number(Date())) {Button("本周"){week=t.number(Date())}}
+            if !overview && (1...t.weeks).contains(t.number(Date())) {Button("本周"){week=t.number(Date())}}
             Spacer()
             if !t.suspended.isEmpty {
                 Menu("停课 · "+String(t.suspended.count)){
@@ -115,12 +120,21 @@ struct SemesterPage:View {
             }
             if let t=active {
                 let all=store.data.items.filter{$0.termID==t.id && !$0.trashed}
-                let rows:[Todo]=useGrid ? []:all.filter{item in
+                let rows:[Todo]=(overview || useGrid) ? []:all.filter{item in
                     let n=item.blockStart.map{t.number($0)} ?? -1
                     return item.matchesLesson(query) && (week==0 || (week == -1 ? !(1...t.weeks).contains(n):week==n))
                 }.sorted{($0.blockStart ?? .distantFuture)<($1.blockStart ?? .distantFuture)}
                 let count=all.filter{$0.completed != nil}.count
                 controls(t)
+                if overview {
+                    SemesterOverview(term:t,items:all,edit:{lesson,page in
+                        archivePage=page;archiveLesson=lesson
+                    },complete:{lesson in
+                        store.data.setCompleted([lesson.id],lesson.completed==nil)
+                    },visit:{number in
+                        week=number;useGrid=true;overview=false
+                    }).id(t.id)
+                } else {
                 HStack{
                     Text("首周 "+t.first.formatted(date:.abbreviated,time:.omitted)+" · 共 \(t.weeks) 周")
                     Spacer()
@@ -148,6 +162,7 @@ struct SemesterPage:View {
                     }
                 }.listStyle(.inset)
                 }
+                }
             } else {ContentUnavailableView("建立学期课表",systemImage:"calendar",description:Text("先选定第一周的周一，再按起止教学周批量排课。"))}
         }.padding(narrow ? 14:20)
         .onChange(of:store.searchTarget,initial:true){
@@ -155,7 +170,7 @@ struct SemesterPage:View {
         }
         .sheet(item:$configuring){t in BellEditor(store:store,term:t,rows:t.bells)}
         .sheet(item:$place){t in CoursePlace(store:store,item:t,info:t.classInfo ?? LessonInfo(room:t.classPlace))}
-        .sheet(item:$archiveLesson){row in CourseFile(store:store,initial:row)}
+        .sheet(item:$archiveLesson,onDismiss:{archivePage=0}){row in CourseFile(store:store,initial:row,startPage:archivePage)}
         .sheet(item:$copying){t in CopyCourseSheet(store:store,target:t)}
         .sheet(item:$historyTerm){term in LessonHistory(term:term)}
         .sheet(item:$workload){term in TeachingSheet(store:store,term:term)}
@@ -165,7 +180,7 @@ struct SemesterPage:View {
         .sheet(item:$move,onDismiss:{proposedStart=nil}){item in
             if let t=active {MoveClass(store:store,term:t,item:item,time:proposedStart ?? item.blockStart ?? Date()){date in
                 let n=t.number(date)
-                if !(1...t.weeks).contains(n){useGrid=false;week = -1;query="";store.feedback("课程已移至学期外，可在列表中查看")}
+                if !(1...t.weeks).contains(n){overview=false;useGrid=false;week = -1;query="";store.feedback("课程已移至学期外，可在列表中查看")}
                 else {week=n;query=""}
             }}
         }

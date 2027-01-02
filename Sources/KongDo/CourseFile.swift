@@ -24,8 +24,13 @@ struct CourseFile:View {
     @State private var task:Todo?
     @State private var problem=""
     @Environment(\.dismiss) private var dismiss
+    init(store:Store,initial:Todo,startPage:Int=0){
+        self.store=store
+        self.initial=initial
+        _page=State(initialValue:startPage)
+    }
     private var sessions:[Todo] {
-        store.data.items.filter{!$0.trashed && $0.termID==initial.termID && $0.title==initial.title}
+        store.data.items.filter{!$0.trashed && $0.termID==initial.termID && $0.courseName==initial.courseName}
             .sorted{($0.blockStart ?? .distantFuture)<($1.blockStart ?? .distantFuture)}
     }
     private func field(_ t:Todo,_ path:WritableKeyPath<LessonPlan,String>)->Binding<String>{
@@ -73,7 +78,7 @@ struct CourseFile:View {
                                     Button{selection=row.id}label:{
                                         VStack(alignment:.leading,spacing:5){
                                             if let date=row.blockStart,let term {
-                                                Text("第 "+String(term.number(date))+" 周 · "+date.formatted(.dateTime.month().day().weekday())).foregroundStyle(.secondary).font(.caption)
+                                                Text(((1...term.weeks).contains(term.number(date)) ? "第 "+String(term.number(date))+" 周":"学期外")+" · "+date.formatted(.dateTime.month().day().weekday())).foregroundStyle(.secondary).font(.caption)
                                             }
                                             Text(drafts[row.id]?.topic ?? (row.subject.isEmpty ? "未填写主题":row.subject)).lineLimit(2).font(.headline)
                                             HStack{

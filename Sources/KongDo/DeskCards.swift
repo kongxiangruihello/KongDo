@@ -172,6 +172,18 @@ struct DeskLayoutEditor:View {
         for window:CGFloat in [1024,1220,1440] {
             let layout=DeskWidth(window,compact:false)
             let available=window-(layout.automatic ? 59:169)-40
+            let overview=VStack(spacing:10){
+                WeekRibbon(ledger:TermLedger(term,rows,course:""),current:1,selected:1,select:{_ in})
+                if let lesson=rows.first {
+                    SemesterLine(term:term,lesson:lesson,edit:{_,_ in},complete:{_ in})
+                }
+            }.environment(\.colorScheme,scheme).environment(\.deskTheme,theme)
+            let check=ImageRenderer(content:overview)
+            check.proposedSize=ProposedViewSize(width:available,height:nil)
+            var bounds=CGSize.zero
+            check.render{size,_ in bounds=size}
+            precondition(bounds.width<=available+1 && bounds.height>60 && bounds.height<340)
+            print("Semester layout passed \(scheme) at \(window): \(bounds)")
             let strip=VStack(spacing:10){
                 HStack{
                     StudyHeading("教学与成果","TEACHING & OUTPUTS")

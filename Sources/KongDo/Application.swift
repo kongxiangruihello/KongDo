@@ -95,6 +95,7 @@ import SwiftUI
         try facultyChecks()
         try facultyReviewChecks()
         try timetableChecks()
+        semesterLedgerChecks()
         try courseFileChecks()
         try mergeChecks()
         try driveChecks()
