@@ -20,7 +20,7 @@ struct ProjectAgenda {
             let tasks=goal.phases.flatMap{groups[$0.id] ?? []}
             let names=Dictionary(uniqueKeysWithValues:goal.phases.map{($0.id,goal.phaseName($0))})
             let problems=Dictionary(uniqueKeysWithValues:ScheduleRisk.scan(goal,tasks,now:now).map{($0.id,$0.reasons)})
-            for task in tasks where task.completed==nil {
+            for task in tasks where task.isPending {
                 var reasons=problems[task.id] ?? []
                 if task.milestone==true && task.due==nil {reasons.append("里程碑未排期")}
                 let entry=Entry(goal:goal,task:task,phase:task.phase.flatMap{names[$0]} ?? "",issue:reasons.isEmpty ? nil:reasons.joined(separator:" · "))

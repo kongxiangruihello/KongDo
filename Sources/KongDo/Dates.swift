@@ -42,7 +42,7 @@ extension Todo {
     var minutes:Int {min(525600,max(1,duration ?? 30))}
     var blockStart:Date? {due.map{timed ? $0.addingTimeInterval(-60*Double(minutes)):Civil.cal.startOfDay(for:$0)}}
     func occurs(_ day:Date)->Bool {
-        guard let end=due,let start=blockStart,!trashed,completed==nil else{return false}
+        guard let end=due,let start=blockStart,!trashed,isPending else{return false}
         return timed ? end>day && start<Civil.plus(day,1):start==day
     }
     func overlaps(_ other:Todo)->Bool {

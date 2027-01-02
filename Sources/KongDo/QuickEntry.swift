@@ -6,8 +6,8 @@ enum TaskScope:String,CaseIterable {
         guard !t.trashed else{return false}
         switch self {
         case .all:return true
-        case .open:return t.completed==nil
-        case .late:return t.completed==nil && (t.due ?? .distantFuture)<(t.timed ? now:Civil.cal.startOfDay(for:now))
+        case .open:return t.isPending
+        case .late:return t.isPending && (t.due ?? .distantFuture)<(t.timed ? now:Civil.cal.startOfDay(for:now))
         case .milestones:return t.milestone==true
         case .done:return t.completed != nil
         }

@@ -14,7 +14,8 @@ struct HabitPage:View {
     var date:Date {chosen ?? stats.today}
     var unit:String {h.rhythm == .weekly ? "周":"天"}
     var manual:Int {h.manual[Habit.key(date)] ?? 0}
-    var canLog:Bool {!h.archived && h.scheduled(date) && date<=stats.today}
+    var skip:SkipRecord? {h.skips?[Habit.key(date)]}
+    var canLog:Bool {skip==nil && !h.archived && h.scheduled(date) && date<=stats.today}
     func log(_ n:Int){
         guard let i=store.data.habits?.firstIndex(where:{$0.id==h.id}) else{return}
         store.data.habits?[i].log(n,on:date)
@@ -32,12 +33,12 @@ struct HabitPage:View {
                         Button(store.book.active==nil ? "番茄钟":"查看计时",systemImage:"timer"){
                             if store.book.active==nil {store.focusRequest=h.id}
                             store.module = .focus
-                        }.disabled(store.book.active==nil && !h.scheduled(stats.today))
+                        }.disabled(store.book.active==nil && !h.availableForFocus(stats.today))
                     }
                     Button("编辑",action:edit)
                 }
                 if !h.archived {
-                    Label(h.scheduled(stats.today) ? "今日番茄钟 · "+h.focusHint(.tomato):"今天不是计划日",systemImage:"timer")
+                    Label(h.skips?[Habit.key(stats.today)] != nil ? "今天已跳过":h.scheduled(stats.today) ? "今日番茄钟 · "+h.focusHint(.tomato):"今天不是计划日",systemImage:"timer")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 HStack {
@@ -58,7 +59,13 @@ struct HabitPage:View {
                 HStack{
                     Text("手动 \(manual) "+h.unit).font(.callout)
                     Spacer()
-                    if canLog {
+                    if let skip {
+                        Text(skip.label).foregroundStyle(.orange).textSelection(.enabled)
+                        if !h.archived {Menu("操作"){HabitSkipActions(store:store,habit:h,day:date)}.fixedSize()}
+                    } else if canLog {
+                        if stats.count(date)==0 && !stats.done(date) {
+                            Menu("更多"){HabitSkipActions(store:store,habit:h,day:date)}.fixedSize()
+                        }
                         Button("＋1"){log(manual+1)}
                         Button("设置数值"){amount=manual;entering=true}
                         if manual>0 {Button("清除手动记录"){log(0)}}
@@ -77,7 +84,7 @@ struct HabitPage:View {
                     Picker("范围",selection:$annual){Text("月历").tag(false);Text("全年").tag(true)}.pickerStyle(.segmented).labelsHidden().frame(width:140)
                 }
                 if annual {yearMap} else {monthMap}
-                Text("点击日期查看或补签 · 颜色越深，当日记录量越高 · 达标率包含当前周期").font(.caption).foregroundStyle(.secondary)
+                Text("右键日期可跳过或撤销 · 橙色表示跳过 · 跳过当天不影响周目标").font(.caption).foregroundStyle(.secondary)
                 trend
                 history
             }.padding(23)
@@ -106,7 +113,8 @@ struct HabitPage:View {
     private func cell(_ d:Date,_ visible:Bool,_ small:Bool)->some View {
         let count=stats.count(d)
         let valid=h.scheduled(d) && d<=stats.today
-        let fill=count>0 ? color.opacity(0.22+0.78*min(1,Double(count)/Double(h.target))):Color.secondary.opacity(valid ? 0.12:0.04)
+        let record=h.skips?[Habit.key(d)]
+        let fill=record != nil ? Color.orange.opacity(0.3):count>0 ? color.opacity(0.22+0.78*min(1,Double(count)/Double(h.target))):Color.secondary.opacity(valid ? 0.12:0.04)
         return RoundedRectangle(cornerRadius:small ? 2:6).fill(visible ? fill:.clear)
             .frame(height:small ? 13:29)
             .overlay{
@@ -116,7 +124,10 @@ struct HabitPage:View {
             }
             .overlay{if visible && date==d {RoundedRectangle(cornerRadius:small ? 2:6).stroke(color,lineWidth:2)}}
             .onTapGesture{if visible && d<=stats.today {chosen=d}}
-            .help(d.formatted(date:.abbreviated,time:.omitted)+" · \(count) "+h.unit)
+            .contextMenu{
+                if visible && valid {HabitSkipActions(store:store,habit:h,day:d)}
+            }
+            .help(d.formatted(date:.abbreviated,time:.omitted)+" · "+(record?.label ?? ("\(count) "+h.unit)))
     }
     private var monthMap:some View {
         let first=c.dateInterval(of:.month,for:date)!.start
@@ -161,7 +172,7 @@ struct HabitPage:View {
         }
     }
     private var history:some View {
-        let keys=Set(h.manual.keys).union(stats.auto.keys).union(stats.focusMinutes.keys).sorted(by:>)
+        let keys=Set((h.skips ?? [:]).keys).union(h.manual.keys).union(stats.auto.keys).union(stats.focusMinutes.keys).sorted(by:>)
         return VStack(alignment:.leading,spacing:9){
             Text("历史记录 · 最近 30 个记录日").font(.headline)
             if keys.isEmpty {Text("暂无记录").foregroundStyle(.secondary)}
@@ -169,7 +180,8 @@ struct HabitPage:View {
                 HStack{
                     Text(String(format:"%04d-%02d-%02d",k/10000,k/100%100,k%100))
                     Spacer()
-                    Text("手动 \(h.manual[k] ?? 0) "+h.unit)
+                    if let record=h.skips?[k] {Text(record.label).foregroundStyle(.orange)}
+                    else {Text("手动 \(h.manual[k] ?? 0) "+h.unit)}
                     Text(stats.detail(k)).foregroundStyle(.secondary)
                 }.font(.callout.monospacedDigit())
             }

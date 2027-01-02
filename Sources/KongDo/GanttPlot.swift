@@ -48,7 +48,7 @@ struct GanttPlot:View {
             for (i,r) in grid.rows.enumerated(){
                 if let t=r.task,let parent=t.predecessor,let j=grid.positions[parent],
                    let previous=grid.tasks[parent],let a=GanttPlan(previous),let b=GanttPlan(t){
-                    connect(&ctx,grid.x(a.end)+grid.unit,grid.y(j),grid.x(b.start),grid.y(i),previous.completed==nil || a.end>b.start)
+                    connect(&ctx,grid.x(a.end)+grid.unit,grid.y(j),grid.x(b.start),grid.y(i),previous.isPending || a.end>b.start)
                 }
             }
     }
@@ -94,7 +94,7 @@ struct GanttPlot:View {
         let mid=(a+b)/2
         let prior=t.predecessor.flatMap{grid.tasks[$0]}
         let conflict=t.predecessor != nil && (prior?.completed==nil || (prior?.finalDay ?? .distantPast)>p.start)
-        let color:Color=grid.delayed(t) || (t.completed==nil && p.end<grid.today) ? .red:t.completed != nil ? .teal:conflict ? .orange:.indigo
+        let color:Color=grid.delayed(t) || (t.isPending && p.end<grid.today) ? .red:t.completed != nil ? .teal:conflict ? .orange:.indigo
         if grid.goal.ganttPlan != nil,let base=grid.plans[t.id] {
             let x=grid.x(base.start)
             line(&ctx,x,y+14,max(x+3,grid.x(base.end)+grid.unit),y+14,Color(white:0.52).opacity(0.65),3)
@@ -108,7 +108,7 @@ struct GanttPlot:View {
             let w=max(10,b-a)
             let rect=CGRect(x:mid-w/2,y:y-8,width:w,height:16)
             ctx.fill(Path(roundedRect:rect,cornerRadius:5),color.opacity(0.86))
-            if w>=28 && t.termID==nil && t.completed==nil {
+            if w>=28 && t.termID==nil && t.isPending {
                 for x in [a+5,b-5] {line(&ctx,x,y-4,x,y+4,.white.opacity(0.9),2)}
             }
         }

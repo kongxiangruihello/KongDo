@@ -95,7 +95,7 @@ extension Store {
     }
     func duplicate(_ t:Todo){
         var copy=t
-        copy.id=UUID();copy.todayPin=nil;copy.completed=nil;copy.trashed=false
+        copy.id=UUID();copy.todayPin=nil;copy.completed=nil;copy.skipped=nil;copy.trashed=false
         copy.title+=" · 副本";copy.termID=nil;copy.classInfo=nil;copy.lessonPlan=nil;copy.disableAlarms();copy.later=nil
         copy.changes=nil;copy.related=nil;copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
         copy.steps=t.steps.map{$0.fresh}

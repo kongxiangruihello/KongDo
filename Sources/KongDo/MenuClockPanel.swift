@@ -76,7 +76,7 @@ struct MenuClockPanel:View {
     }
     private var calendar:some View {
         let items=store.data.items.filter{t in
-            !t.trashed && t.completed==nil && (t.due.map{Civil.cal.isDate($0,inSameDayAs:date)} ?? false)
+            !t.trashed && t.isPending && (t.due.map{Civil.cal.isDate($0,inSameDayAs:date)} ?? false)
         }
         return VStack(spacing:10){
             heading("日历",.calendar)

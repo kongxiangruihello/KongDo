@@ -33,13 +33,13 @@ extension Todo {
         if !scheduleText.isEmpty {parts.append(scheduleText)}
         return parts.joined(separator:"  ·  ")
     }
-    var laterDate:Date? {completed==nil && !trashed ? later:nil}
+    var laterDate:Date? {isPending && !trashed ? later:nil}
 }
 
 @MainActor extension Store {
     func adjustTask(_ id:UUID,_ change:(inout Todo)->Void){
         var updated=data
-        guard let i=updated.items.firstIndex(where:{$0.id==id && !$0.trashed && $0.completed==nil}) else{return}
+        guard let i=updated.items.firstIndex(where:{$0.id==id && !$0.trashed && $0.isPending}) else{return}
         change(&updated.items[i])
         commit(updated)
     }

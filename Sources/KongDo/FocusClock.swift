@@ -82,7 +82,7 @@ struct FocusBook:Codable,Equatable {
     var book:FocusBook {data.focus ?? FocusBook()}
     func startClock(_ kind:ClockKind,_ minutes:Int,_ id:UUID?){
         guard dataBaseReady,book.active==nil else{return}
-        let t=data.items.first{$0.id==id && !$0.trashed && $0.completed==nil}
+        let t=data.items.first{$0.id==id && !$0.trashed && $0.isPending}
         var value=book
         let habit=data.habits?.first{$0.id==id && t==nil && $0.availableForFocus(Date())}
         if !kind.rest {value.linked=t?.id ?? habit?.id}

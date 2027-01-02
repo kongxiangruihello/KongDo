@@ -87,7 +87,7 @@ struct WorkReport {
         let closed=live.filter{t in t.completed.map{$0>=s && $0<stop} ?? false}
         finished=closed.sorted{($0.completed ?? s)>($1.completed ?? s)}
         let due=live.filter{t in t.due.map{$0>=s && $0<e} ?? false}
-        pending=due.filter{$0.completed==nil}.sorted{($0.due ?? e)<($1.due ?? e)}
+        pending=due.filter{$0.isPending}.sorted{($0.due ?? e)<($1.due ?? e)}
         scheduled=due.count
         var buckets=[String:Double]()
         var time=[UUID:Double]()

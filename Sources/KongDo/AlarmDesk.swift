@@ -43,7 +43,7 @@ extension Todo {
     var currentDates:[Date]{expanded(alertDate.map{[$0]} ?? [])}
     func alarmDates()->[Date]{expanded(plannedAlerts())}
     func waiting(_ now:Date)->Date? {
-        guard !trashed,completed==nil,lead != nil || later != nil else{return nil}
+        guard !trashed,isPending,lead != nil || later != nil else{return nil}
         return alarmDates().last{$0<=now}
     }
 }
@@ -115,7 +115,7 @@ struct AlarmInbox:View {
     var body:some View {
         VStack(alignment:.leading,spacing:14){
             if let target {
-                if let row=store.data.items.first(where:{$0.id==target && !$0.trashed && $0.completed==nil}){
+                if let row=store.data.items.first(where:{$0.id==target && !$0.trashed && $0.isPending}){
                     StudyHeading("稍后提醒","SNOOZE")
                     Text(row.title).font(.title3).lineLimit(2)
                     DatePicker("提醒时间",selection:$date,displayedComponents:[.date,.hourAndMinute])

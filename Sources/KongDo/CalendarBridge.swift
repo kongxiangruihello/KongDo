@@ -82,7 +82,7 @@ extension Exchange {
             return line
         }
         var lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//KongDo//Mac//ZH"]
-        for t in data.items where !t.trashed && t.completed==nil {
+        for t in data.items where !t.trashed && t.isPending {
             guard let due=t.due,let start=t.blockStart else{continue}
             lines+=["BEGIN:VEVENT","UID:"+t.id.uuidString+"@kongdo","DTSTAMP:"+stamp,"SUMMARY:"+escape(t.title),"DESCRIPTION:"+escape(t.notes)]
             if t.timed {lines+=["DTSTART:"+utc.string(from:start),"DTEND:"+utc.string(from:due)]}

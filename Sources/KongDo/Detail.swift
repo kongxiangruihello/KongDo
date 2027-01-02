@@ -52,6 +52,9 @@ struct Inspector:View {
     @State private var manageBlocks=false
     var body:some View {
         VStack(spacing:0){
+            if let skip=item.skipped {
+                Text(skip.label).foregroundStyle(.orange).textSelection(.enabled)
+            }
             TaskMasthead(task:$item,toggle:{store.data.setCompleted([item.id],item.completed==nil)}).disabled(item.trashed)
             if !item.trashed,let g=store.data.owner(of:item){
                 TaskProjectStrip(store:store,row:item,project:g)
@@ -103,7 +106,7 @@ struct Inspector:View {
                     TaskNotebook(store:store,task:item)
                     Button(item.notes.isEmpty ? "写备注":"编辑富文本备注",systemImage:"textformat"){writeNote=true}
                 }
-                if item.completed==nil && item.termID==nil {
+                if item.isPending && item.termID==nil {
                     Section("时间规划"){
                         Button("管理时间块 · 已排 \(item.planned) 分钟"){manageBlocks=true}
                         Text("预计 \(item.estimateMinutes) 分钟 · 专注 "+clockText(store.data.actualSeconds(item.id))).font(.caption)

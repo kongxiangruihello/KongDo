@@ -8,6 +8,7 @@ let navigation = [
     ("late","已逾期","clock.badge.exclamationmark",Color.red),
     ("all","全部待办","square.stack",Color.indigo),
     ("done","已完成","checkmark.circle",Color.green),
+    ("skipped","已跳过","forward.end.circle",Color.orange),
     ("trash","回收站","trash",Color.gray)
 ]
 struct Home:View {
@@ -77,7 +78,7 @@ struct Home:View {
             store.taskAction=nil
             batch=false
             if action=="new" {
-                if smart != nil || ["done","trash","late"].contains(filter){filter="inbox"}
+                if smart != nil || ["done","skipped","trash","late"].contains(filter){filter="inbox"}
                 search=""
                 DispatchQueue.main.async{adding=true}
             } else {DispatchQueue.main.async{searching=true}}
@@ -228,7 +229,7 @@ struct Home:View {
                 }
                 if todayView && !batch {TodayDesk(store:store,now:now,request:$replanning)}
                 if batch {batchBar}
-                else if smart==nil && search.isEmpty && !["done","trash","late"].contains(filter){
+                else if smart==nil && search.isEmpty && !["done","skipped","trash","late"].contains(filter){
                     HStack{
                         Button(action:add){Image(systemName:"plus").foregroundStyle(.teal)}.buttonStyle(.plain)
                         TextField("输入任务  ·  @清单  #标签  !1",text:$draft).focused($adding).onSubmit(add).textFieldStyle(.plain)
@@ -288,7 +289,7 @@ struct Home:View {
                 Toggle("",isOn:Binding(get:{checked.contains(item.id)},set:{v in if v {checked.insert(item.id)} else {checked.remove(item.id)}})).labelsHidden().toggleStyle(.checkbox)
             } else {
             Button{store.data.setCompleted([item.id],item.completed == nil)} label:{
-                Image(systemName:item.completed == nil ? "circle":"checkmark.circle.fill")
+                Image(systemName:item.skipped != nil ? "forward.end.circle":item.completed == nil ? "circle":"checkmark.circle.fill")
                     .font(.title3).foregroundStyle([Color.red,.orange,.blue,.secondary][item.priority-1])
             }.buttonStyle(.plain).disabled(item.trashed).help("切换完成状态")
             }
@@ -296,10 +297,13 @@ struct Home:View {
                 InlineTitle(store:store,target:.task(item.id),value:item.title,enabled:!item.trashed && !batch,editing:$rename){
                     Text(item.title).strikethrough(item.completed != nil).font(.body.weight(.medium)).lineLimit(2)
                 }
+                if let skip=item.skipped {
+                    Text(skip.label).font(.callout).foregroundStyle(.orange).lineLimit(2)
+                }
                 HStack(spacing:9){
                     if let due=item.due {
                         Text(due.formatted(date:.abbreviated,time:item.timed ? .shortened:.omitted))
-                            .foregroundStyle(due < (item.timed ? now:Calendar.current.startOfDay(for:now)) && item.completed == nil ? Color.red:.secondary)
+                            .foregroundStyle(due < (item.timed ? now:Calendar.current.startOfDay(for:now)) && item.isPending ? Color.red:.secondary)
                     }
                     if item.lead != nil {Image(systemName:"bell.fill").foregroundStyle(.teal)}
                     if item.repeatingSchedule {Image(systemName:"repeat")}
@@ -309,7 +313,7 @@ struct Home:View {
                     Text(store.data.groups.first{$0.id==item.list}?.name ?? "收集箱")
                 }.font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
-            if !batch && item.completed==nil && !item.trashed && item.termID==nil {
+            if !batch && item.isPending && !item.trashed && item.termID==nil {
                 Menu{dateOptions(item)}label:{Image(systemName:"calendar.badge.clock")}
                     .menuStyle(.borderlessButton).fixedSize().help("快速改期")
             }
@@ -328,6 +332,7 @@ struct Home:View {
             }
             if !item.trashed {
                 Button(item.completed==nil ? "标记完成":"重新打开"){store.data.setCompleted([item.id],item.completed==nil)}
+                if !batch {TaskSkipActions(store:store,task:item)}
                 Button("复制为新任务"){store.duplicate(item)}
                 Menu("优先级"){
                     ForEach(1...4,id:\.self){p in Button("P\(p)"){binding(item).wrappedValue.priority=p}}
@@ -337,7 +342,7 @@ struct Home:View {
                     ForEach(store.data.groups.filter{!$0.isFolder}){g in Button(g.name){binding(item).wrappedValue.list=g.id}}
                 }
             }
-            if !item.trashed && item.completed==nil {
+            if !item.trashed && item.isPending {
                 LaterActions(store:store,item:item)
                 if item.termID==nil {Menu("快速改期"){dateOptions(item)}}
                 Divider()
@@ -348,7 +353,7 @@ struct Home:View {
             }
             if !item.trashed,let project=store.data.owner(of:item){
                 Button("打开项目 · "+project.name){store.showProject(project.id)}
-                if item.completed==nil {Button("开始番茄计时"){store.projectTimer(item.id)}}
+                if item.isPending {Button("开始番茄计时"){store.projectTimer(item.id)}}
             }
             if item.calendarLink != nil {
                 Button("在日历中查看"){store.showSchedule(item)}

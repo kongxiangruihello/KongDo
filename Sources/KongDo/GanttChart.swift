@@ -128,7 +128,7 @@ private struct GanttControl:View {
     @State private var hovering=false
     private struct DragStep:Equatable {let days:Int;let side:GanttEdge}
     @GestureState private var drag:DragStep?
-    private var movable:Bool {!grid.goal.archived && t.completed==nil && t.termID==nil}
+    private var movable:Bool {!grid.goal.archived && t.isPending && t.termID==nil}
     private var length:CGFloat {max(12,grid.x(plan.end)+grid.unit-grid.x(plan.start))}
     private func edge(_ x:CGFloat)->GanttEdge {
         if length<28 || t.milestone==true {return .body}

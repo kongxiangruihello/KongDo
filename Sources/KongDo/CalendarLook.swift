@@ -154,7 +154,7 @@ struct CalendarLines:View {
 extension Archive {
     func calendarClash(_ row:Todo)->Bool{
         guard row.timed,let start=row.blockStart,let end=row.due else{return false}
-        for t in items where !t.trashed && t.completed==nil {
+        for t in items where !t.trashed && t.isPending {
             if row.overlaps(t){return true}
             if t.work.contains(where:{$0.id != row.id && $0.start<end && $0.end>start}) {return true}
         }

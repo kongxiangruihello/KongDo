@@ -14,11 +14,11 @@ extension FocusBook {
 }
 extension TodayPlan {
     func deskHighlight(_ now:Date)->String? {
-        if let row=timeline.first(where:{$0.completed==nil && ($0.due ?? .distantPast)>now}),let start=row.blockStart {
+        if let row=timeline.first(where:{$0.isPending && ($0.due ?? .distantPast)>now}),let start=row.blockStart {
             let label=start<=now ? "进行中":TodayAgendaSnapshot.clock(start)
             return label+"  ·  "+row.title
         }
-        if let row=due.first(where:{$0.completed==nil}){return "今日待办  ·  "+row.title}
+        if let row=due.first(where:{$0.isPending}){return "今日待办  ·  "+row.title}
         return nil
     }
 }

@@ -33,6 +33,7 @@ struct Todo: Codable, Identifiable, Equatable {
     var labels = ""
     var steps:[StepItem] = []
     var completed:Date?
+    var skipped:SkipRecord?
     var trashed = false
     var cycle:Cycle?
     var anchor:Date?
@@ -80,6 +81,7 @@ struct Todo: Codable, Identifiable, Equatable {
             return ([title,notes,labels]+steps.map(\.title)).joined(separator:" ").localizedStandardContains(query)
         }
         if trashed { return true }
+        if skipped != nil {return filter=="skipped"}
         if completed != nil { return filter == "done" }
         if filter=="all"{return true}
         if filter=="inbox"{return list==nil}

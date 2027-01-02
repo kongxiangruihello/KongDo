@@ -71,8 +71,8 @@ struct ProjectSummary:Identifiable {
         goal=g
         signal=ProjectSignal.evaluate(g,tasks,today:today)
         total=tasks.count
-        let pending=tasks.filter{$0.completed==nil}
-        done=tasks.count-pending.count
+        let pending=tasks.filter{$0.isPending}
+        done=tasks.filter{$0.completed != nil}.count
         next=pending.min{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}?.title
         remaining=g.deadline.flatMap{Civil.cal.dateComponents([.day],from:today,to:Civil.cal.startOfDay(for:$0)).day}
         status=g.stateName ?? (!tasks.isEmpty && pending.isEmpty ? "已完成":"进行中")

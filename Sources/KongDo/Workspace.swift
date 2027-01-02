@@ -147,7 +147,7 @@ struct TodayPlan {
         var dueRows=[Todo](),lateRows=[Todo](),agenda=[Todo]()
         var next:Todo?
         let tomorrow=Civil.plus(day,1),key=Habit.key(day)
-        for t in data.items where !t.trashed {
+        for t in data.items where !t.trashed && t.skipped==nil {
             if let end=t.due {
                 if end>=day && end<tomorrow {dueRows.append(t)}
                 if end<day && t.completed==nil {lateRows.append(t)}
@@ -174,7 +174,7 @@ struct TodayPlan {
         let book=data.focus ?? FocusBook()
         focus=Int(book.secondsOnDay(day))
         let byHabit=Dictionary(grouping:book.history.filter{$0.habitID != nil},by:{ $0.habitID })
-        habits=(data.habits ?? []).filter{!$0.archived && $0.scheduled(day)}.map{HabitStats($0,byHabit[$0.id] ?? [],now:now)}
+        habits=(data.habits ?? []).filter{!$0.archived && $0.scheduled(day) && $0.skips?[key]==nil}.map{HabitStats($0,byHabit[$0.id] ?? [],now:now)}
     }
 }
 func checkDashboard(){

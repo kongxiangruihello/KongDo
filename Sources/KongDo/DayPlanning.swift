@@ -86,7 +86,7 @@ enum ReplanChoice:Equatable {
 }
 extension Todo {
     mutating func replan(_ action:ReplanChoice,now:Date)->String? {
-        guard !trashed,completed==nil else{return "已完成或已删除"}
+        guard !trashed,isPending else{return "已完成或已删除"}
         guard termID==nil else{return "请在课程表调课"}
         let date:Date
         switch action {

@@ -49,7 +49,7 @@ struct CalendarInbox:View {
     var body:some View {
         let day=Civil.cal.startOfDay(for:Date())
         let jobs=store.data.items.filter{t in
-            guard !t.trashed,t.completed==nil,list==nil || list==t.list else{return false}
+            guard !t.trashed,t.isPending,list==nil || list==t.list else{return false}
             if tab==1 {return (t.due ?? .distantFuture)<(t.timed ? Date():day)}
             if tab==2 {return t.occurs(Civil.cal.startOfDay(for:date)) || t.work.contains{Civil.cal.isDate($0.start,inSameDayAs:date)}}
             return t.schedulable && (t.openMinutes>0 || t.work.contains{!$0.done && !$0.locked && $0.end<Date()})

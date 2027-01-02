@@ -5,7 +5,7 @@ struct ScheduleButton:View {
     @State private var open=false
     var body:some View {
         let now=Date()
-        let late=item.completed==nil && (item.due.map{$0<(item.timed ? now:Civil.cal.startOfDay(for:now))} ?? false)
+        let late=item.isPending && (item.due.map{$0<(item.timed ? now:Civil.cal.startOfDay(for:now))} ?? false)
         return Button{open=true}label:{
             HStack(spacing:8){
                 Image(systemName:"calendar")
@@ -40,7 +40,7 @@ struct ScheduleButton:View {
             let same=Civil.cal.isDate(start,inSameDayAs:due)
             label=start.formatted(date:.abbreviated,time:.shortened)+" – "+due.formatted(date:same ? .omitted:.abbreviated,time:.shortened)
         }
-        if item.completed==nil && days>0 {label+="，延期 \(days) 天"}
+        if item.isPending && days>0 {label+="，延期 \(days) 天"}
         return label
     }
 }
@@ -60,7 +60,7 @@ struct SchedulePicker:View {
         _month=State(initialValue:ReviewPeriod.month.start(d.active))
         self.save=save
     }
-    private var editable:Bool {draft.value.completed==nil && draft.value.termID==nil}
+    private var editable:Bool {draft.value.isPending && draft.value.termID==nil}
     var body:some View {
         VStack(spacing:0){
             if page==0 {main}

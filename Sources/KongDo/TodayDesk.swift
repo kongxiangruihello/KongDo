@@ -27,7 +27,7 @@ struct TodayAgendaSnapshot {
         let day=Civil.cal.startOfDay(for:now)
         var entries=[Todo]()
         let tomorrow=Civil.plus(day,1)
-        for t in data.items where !t.trashed && t.completed==nil {
+        for t in data.items where !t.trashed && t.isPending {
             if t.timed,let end=t.due,end>day,let start=t.blockStart,start<tomorrow {entries.append(t)}
             for b in t.work where !b.done && b.start<tomorrow && b.end>day {entries.append(b.display(t))}
         }
@@ -51,7 +51,7 @@ struct TodayAgendaSnapshot {
     static func conflicts(_ entries:[Todo],now:Date)->Set<UUID>{
         var clashes=Set<UUID>()
         var longest:Todo?
-        for row in entries where row.completed==nil && row.due!>now {
+        for row in entries where row.isPending && row.due!>now {
             if let old=longest,old.due!>row.blockStart! {
                 clashes.insert(old.id);clashes.insert(row.id)
             }
@@ -79,7 +79,7 @@ extension Archive {
         guard let i=items.firstIndex(where:{$0.id==id}),items[i].schedulable else{throw Failure("请选择未定时的普通任务")}
         let row=items[i]
         guard row.openMinutes>0 else{throw Failure("预计用时已全部安排")}
-        if let dependency=row.predecessor,items.contains(where:{$0.id==dependency && !$0.trashed && $0.completed==nil}){
+        if let dependency=row.predecessor,items.contains(where:{$0.id==dependency && !$0.trashed && $0.isPending}){
             throw Failure("请先完成前置任务")
         }
         let start=max(gap.start,Date(timeIntervalSince1970:ceil(now.timeIntervalSince1970/60)*60))

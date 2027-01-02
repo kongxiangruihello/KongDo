@@ -32,33 +32,38 @@ struct Smart:Identifiable,Codable,Equatable {
 }
 extension Archive {
     mutating func setCompleted(_ ids:Set<UUID>,_ done:Bool,now:Date=Date()){
-        var extra=[Todo]()
         for i in items.indices where ids.contains(items[i].id) && !items[i].trashed && (items[i].completed == nil) == done {
-            let t=items[i]
-            if done,let due=t.due,let next=t.nextSlot(due,now:now) {
-                var copy=t
-                copy.id=UUID();copy.todayPin=nil;copy.later=nil;copy.readThrough=nil
-                copy.stage=nil
-                copy.changes=nil;copy.related=nil;copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
-                copy.manualQuadrant=nil
-                copy.due=next.date
-                copy.occurrencesLeft=next.left
-                if let days=t.followingDays {
-                    let key=Habit.key(next.date)
-                    copy.followingDays=days.filter{$0>key}
-                }
-                copy.anchor=t.anchor ?? due
-                for k in copy.steps.indices {copy.steps[k].done=false;copy.steps[k].id=UUID()}
-                extra.append(copy)
-                items[i].cycle=nil
-                items[i].extraRule=nil
-                items[i].occurrencesLeft=nil;items[i].followingDays=nil
-                items[i].anchor=nil
+            if done {
+                if items[i].skipped==nil {advanceOccurrence(i,now:now)}
+                items[i].skipped=nil
+                items[i].later=nil
+                if let pages=items[i].pages {items[i].readPages=pages}
             }
-            if done {items[i].later=nil;if let pages=items[i].pages {items[i].readPages=pages}}
             items[i].completed=done ? now:nil
         }
-        items.append(contentsOf:extra)
+    }
+    mutating func advanceOccurrence(_ i:Int,now:Date){
+        let t=items[i]
+        if let due=t.due,let next=t.nextSlot(due,now:now) {
+            var copy=t
+            copy.id=UUID();copy.todayPin=nil;copy.later=nil;copy.readThrough=nil
+            copy.stage=nil
+            copy.changes=nil;copy.related=nil;copy.blocks=nil;copy.projectStart=nil;copy.predecessor=nil;copy.readPages=nil
+            copy.manualQuadrant=nil
+            copy.due=next.date
+            copy.occurrencesLeft=next.left
+            if let days=t.followingDays {
+                let key=Habit.key(next.date)
+                copy.followingDays=days.filter{$0>key}
+            }
+            copy.anchor=t.anchor ?? due
+            for k in copy.steps.indices {copy.steps[k].done=false;copy.steps[k].id=UUID()}
+            items.append(copy)
+            items[i].cycle=nil
+            items[i].extraRule=nil
+            items[i].occurrencesLeft=nil;items[i].followingDays=nil
+            items[i].anchor=nil
+        }
     }
 }
 extension Todo {
@@ -77,7 +82,7 @@ extension Todo {
     }
     static var wholeHour:Int {min(23,max(0,UserDefaults.standard.object(forKey:"wholeHour") as? Int ?? 9))}
     var alertDate:Date? {
-        guard let due,let minutes=lead,completed==nil,!trashed else{return nil}
+        guard let due,let minutes=lead,isPending,!trashed else{return nil}
         let base=timed ? (remindAtStart==true ? blockStart:due):Calendar.current.date(bySettingHour:Self.wholeHour,minute:0,second:0,of:due)
         return base?.addingTimeInterval(-Double(minutes)*60)
     }

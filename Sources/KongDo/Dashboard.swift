@@ -165,7 +165,7 @@ struct Dashboard:View {
                 if due<Civil.cal.startOfDay(for:now) {Text(due.formatted(.dateTime.month().day())).font(.caption).foregroundStyle(.orange)}
                 else if t.timed {Text(due.formatted(date:.omitted,time:.shortened)).monospacedDigit().foregroundStyle(.secondary)}
             }
-        }
+        }.contentShape(Rectangle()).contextMenu{TaskSkipActions(store:store,task:t)}
     }
     private func tasksPanel(_ plan:TodayPlan)->some View {
         let tasks=plan.taskRows(showDone:showDone,schedule:schedule)
@@ -271,7 +271,7 @@ struct Dashboard:View {
                             }
                         }
                     }
-                }
+                }.contentShape(Rectangle()).contextMenu{HabitSkipActions(store:store,habit:h,day:stat.today)}
             }
         }
     }

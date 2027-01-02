@@ -12,11 +12,12 @@ extension Archive {
 extension Todo {
     var destinationFilter:String {
         if trashed {return "trash"}
+        if skipped != nil {return "skipped"}
         if completed != nil {return "done"}
         return list?.uuidString ?? "inbox"
     }
     var calendarLink:UUID? {
-        guard !trashed,completed==nil else{return nil}
+        guard !trashed,isPending else{return nil}
         if due != nil {return id}
         return work.min{$0.start<$1.start}?.id
     }
@@ -44,7 +45,7 @@ extension Todo {
             else {feedback("正在计时 · "+live.title+"，请先结束当前计时")}
             return
         }
-        guard let t=data.items.first(where:{$0.id==id}),t.completed==nil,!t.trashed else{return}
+        guard let t=data.items.first(where:{$0.id==id}),t.isPending,!t.trashed else{return}
         let minutes=UserDefaults.standard.object(forKey:"focusWork") as? Int ?? 60
         startClock(.tomato,minutes,id)
         if let active=book.active,active.taskID==id {
@@ -71,7 +72,7 @@ struct ProjectTaskActions:View {
     let row:Todo
     var body:some View {
         HStack(spacing:7){
-            if row.completed==nil {ProjectRunButton(store:store,row:row)}
+            if row.isPending {ProjectRunButton(store:store,row:row)}
             Button{store.showListTask(row.id)}label:{Image(systemName:"checklist").frame(width:22,height:22)}.help("在清单中定位")
             if row.calendarLink != nil {
                 Button{store.showSchedule(row)}label:{Image(systemName:"calendar").frame(width:22,height:22)}.help("在日历中定位")
@@ -90,7 +91,7 @@ struct TaskProjectStrip:View {
                     .foregroundStyle(project.projectColor)
             }.help("打开所属项目 · "+project.name)
             Spacer()
-            if row.completed==nil {ProjectRunButton(store:store,row:row)}
+            if row.isPending {ProjectRunButton(store:store,row:row)}
             if store.module != .tasks {
                 Button{store.showListTask(row.id)}label:{Image(systemName:"checklist")}.help("在清单中定位")
             }
@@ -113,7 +114,7 @@ struct ProjectSignal {
         return Civil.plus(today,Int(ceil(28.0*Double(remaining)/Double(recent.count))))
     }
     static func evaluate(_ g:LongGoal,_ tasks:[Todo],today:Date)->ProjectSignal {
-        let open=tasks.filter{$0.completed==nil}
+        let open=tasks.filter{$0.isPending}
         guard !g.archived,g.stateName != "已完成",g.stateName != "已暂停",!open.isEmpty else{return Self(rank:0,label:"")}
         let due=g.deadline.map{Civil.cal.startOfDay(for:$0)}
         if let due,due<today {return Self(rank:5,label:"项目延期 \(GanttGrid.days(due,today)) 天")}

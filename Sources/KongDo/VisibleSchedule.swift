@@ -8,7 +8,7 @@ struct VisibleSchedule {
         guard let first=days.first,let last=days.last else{rows=[];return}
         let calendar=Civil.cal,limit=Civil.plus(last,1)
         var selected=[(Date,Todo)]()
-        for t in data.items where !t.trashed && t.completed==nil && (list==nil || t.list==list) {
+        for t in data.items where !t.trashed && t.isPending && (list==nil || t.list==list) {
             if let end=t.due,end>=first,(!lessonsOnly || t.termID != nil) {
                 if t.timed {
                     let start=end.addingTimeInterval(-Double(t.minutes*60))

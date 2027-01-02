@@ -22,7 +22,7 @@ struct FocusRoom:View {
     var run:FocusRun? {store.book.active}
     var current:ClockKind {run?.kind ?? kind}
     var habitLinks:[Habit]{(store.data.habits ?? []).filter{$0.availableForFocus(Date())}}
-    var tasks:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil}}
+    var tasks:[Todo]{store.data.items.filter{!$0.trashed && $0.isPending}}
     @Environment(\.deskTheme) private var theme
     @Environment(\.colorScheme) private var scheme
     var color:Color {immersive ? theme.accent(.dark):current.rest ? .indigo:theme.accent(scheme)}

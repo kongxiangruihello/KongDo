@@ -14,6 +14,7 @@ struct Habit:Identifiable,Codable,Equatable {
     var unit="次"
     var color=0
     var reminder:Int?
+    var skips:[Int:SkipRecord]?
     var manual:[Int:Int]=[:]
     var byFocus=false
     var archived=false
@@ -28,7 +29,7 @@ struct Habit:Identifiable,Codable,Equatable {
         date>=Civil.cal.startOfDay(for:start) && (rhythm != .chosen || weekdays.contains(Self.weekday(date)))
     }
     var countsRounds:Bool {!byFocus && unit.trimmingCharacters(in:.whitespacesAndNewlines)=="次"}
-    func availableForFocus(_ date:Date)->Bool {!archived && scheduled(date)}
+    func availableForFocus(_ date:Date)->Bool {!archived && scheduled(date) && skips?[Self.key(date)]==nil}
     func focusHint(_ kind:ClockKind)->String {
         if byFocus {return "按实际专注分钟累计"}
         if countsRounds && kind == .tomato {return "完整一轮记 1 次"}
@@ -44,6 +45,7 @@ struct Habit:Identifiable,Codable,Equatable {
         let d=Civil.cal.startOfDay(for:date)
         guard !archived,d<=today,scheduled(d) else{return}
         let key=Self.key(d)
+        if amount>0 {skips?.removeValue(forKey:key)}
         if amount<=0 {manual.removeValue(forKey:key)}
         else {manual[key]=min(10000000,amount)}
     }
@@ -87,7 +89,7 @@ struct HabitStats {
         var keys=[Date]()
         var d=Civil.cal.startOfDay(for:h.start)
         while d<=last {
-            if h.scheduled(d){
+            if h.scheduled(d) && (h.rhythm == .weekly || h.skips?[Habit.key(d)]==nil){
                 let period=h.period(d)
                 if values[period]==nil {keys.append(period)}
                 let key=Habit.key(d)
@@ -207,7 +209,25 @@ func habitChecks() throws {
     precondition(writing.availableForFocus(monday) && !writing.availableForFocus(tue))
     writing.archived=true
     precondition(!writing.availableForFocus(monday))
-    let saved=Archive(focus:timer,habits:[h,writing])
+    var daily=Habit(name:"日课",start:monday)
+    daily.log(1,on:monday,today:wed)
+    daily.log(1,on:wed,today:wed)
+    daily.skips=[Habit.key(tue):SkipRecord("出差")]
+    let stats=HabitStats(daily,[],now:wed)
+    precondition(stats.rate==100 && stats.streak==2 && stats.hits==2 && !daily.availableForFocus(tue))
+    var recurring=Todo(title:"备课",due:monday,cycle:.daily,lead:0)
+    recurring.occurrencesLeft=2
+    var saved=Archive(items:[recurring],focus:timer,habits:[h,writing,daily])
+    saved.skipTask(recurring.id,"  临时会议 ",now:monday)
+    saved.skipTask(recurring.id,"改期",now:monday)
+    precondition(saved.items.count==2 && saved.items[1].due==tue && saved.items[1].isPending)
+    precondition(saved.items[0].skipped?.reason=="改期" && saved.items[0].alertDate==nil)
+    precondition(saved.badges(wed)["skipped"]==1 && saved.badges(wed)["done"]==nil)
+    precondition(TodayPlan(saved,now:wed).overdue.count==1)
+    var restored=saved
+    restored.items[0].skipped=nil
+    restored.setCompleted([recurring.id],true,now:wed)
+    precondition(restored.items.count==2 && restored.items[0].completed==wed)
     let copy=try JSONDecoder().decode(Archive.self,from:JSONEncoder().encode(saved)).validated()
     precondition(copy==saved)
     h.archived=true

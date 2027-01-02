@@ -57,7 +57,7 @@ struct ProjectReview {
         let ends=Dictionary(plans.map{($0.id,$0.end)},uniquingKeysWith:{a,_ in a})
         unscheduled=items.count-ends.count
         let closed=items.compactMap{$0.completed}.filter{$0<=now}
-        let open=items.filter{$0.completed==nil}
+        let open=items.filter{$0.isPending}
         let late=open.filter{($0.finalDay ?? .distantFuture)<today}.count
         overdue=late
         let sorted=open.sorted{a,b in

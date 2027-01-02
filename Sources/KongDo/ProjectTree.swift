@@ -39,6 +39,7 @@ struct ProjectTaskGrip:View {
                 .draggable("project-task:"+row.id.uuidString){Text(row.title).padding(10)}
                 .help(row.projectParent==nil ? "拖到另一个阶段，子任务随之移动。右键选择目标阶段。":"单独移至其他阶段后成为独立任务，右键选择目标阶段。")
                 .contextMenu{
+                    TaskSkipActions(store:store,task:row)
                     Text(row.projectParent==nil ? "移至阶段（包含子任务）":"移为独立任务")
                     ForEach(goal.phases.filter{$0.id != row.phase}){p in
                         Button(goal.phaseName(p)){_=store.moveProjectTask(row.id,goal,p)}

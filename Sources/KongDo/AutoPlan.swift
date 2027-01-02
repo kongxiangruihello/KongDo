@@ -98,7 +98,7 @@ struct AutoPlan:View {
                         Label(block.start.formatted()+" — "+block.end.formatted(date:.omitted,time:.shortened)+"  ·  \(block.minutes) 分钟",systemImage:"clock").monospacedDigit()
                     }
                     if let left=plan.missing[t.id] {
-                        let waiting=plan.source.contains{$0.id==t.predecessor && !$0.trashed && $0.completed==nil}
+                        let waiting=plan.source.contains{$0.id==t.predecessor && !$0.trashed && $0.isPending}
                         Text("剩余 \(left) 分钟 · "+(waiting ? "前置任务未完成":"期限或可用时段不足")).foregroundStyle(.orange)
                     } else if plan.additions[t.id]==nil {Text("已排满").foregroundStyle(.secondary)}
                 }.padding(.vertical,6)

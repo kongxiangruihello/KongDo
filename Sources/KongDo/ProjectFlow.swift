@@ -44,7 +44,7 @@ struct ScheduleRisk:Identifiable {
         let limit=goal.deadline.map{Civil.cal.startOfDay(for:$0)}
         let map=Dictionary(uniqueKeysWithValues:tasks.map{($0.id,$0)})
         return tasks.compactMap{row -> ScheduleRisk? in
-            guard row.completed==nil,!row.trashed else{return nil}
+            guard row.isPending,!row.trashed else{return nil}
             var reasons=[String]()
             if let end=row.finalDay {
                 if end<today {reasons.append("任务已逾期")}
@@ -52,7 +52,7 @@ struct ScheduleRisk:Identifiable {
             }
             if let id=row.predecessor {
                 if let prior=map[id] {
-                    if prior.completed==nil {
+                    if prior.isPending {
                         if let end=prior.finalDay,let start=row.plannedDay ?? row.finalDay,end>start {
                             reasons.append("排期冲突 · "+prior.title)
                         } else if (row.plannedDay ?? row.finalDay ?? .distantFuture)<=today {

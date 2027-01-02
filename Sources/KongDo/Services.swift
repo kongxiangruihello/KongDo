@@ -46,7 +46,7 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
             pulse=Timer.scheduledTimer(withTimeInterval:60,repeats:true){[weak self] _ in
                 Task{@MainActor in
                     guard let self,let store=self.store else{return}
-                    if store.data.items.contains(where:{$0.completed==nil && !$0.trashed && ($0.nagMinutes != nil || $0.lead != nil || $0.later != nil)}){
+                    if store.data.items.contains(where:{$0.isPending && !$0.trashed && ($0.nagMinutes != nil || $0.lead != nil || $0.later != nil)}){
                         self.refresh(store.data.items)
                     }
                 }
@@ -59,7 +59,7 @@ final class NotificationPresentation:NSObject,UNUserNotificationCenterDelegate {
         guard let raw=id.split(separator:".").first,let uuid=UUID(uuidString:String(raw)) else{return}
         var db=store.data
         let now=Date()
-        guard let i=db.items.firstIndex(where:{$0.id==uuid && !$0.trashed && $0.completed==nil}),
+        guard let i=db.items.firstIndex(where:{$0.id==uuid && !$0.trashed && $0.isPending}),
               let stamp=Double(id.split(separator:".").last ?? "") else{return}
         let time=Date(timeIntervalSince1970:stamp)
         guard let event=TaskAlarm.events([db.items[i]],quiet:true,now:time.addingTimeInterval(-1)).first(where:{$0.id==id}),

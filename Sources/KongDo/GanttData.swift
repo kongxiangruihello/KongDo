@@ -48,7 +48,7 @@ enum GanttZoom:String,CaseIterable {
 enum GanttEdge:Equatable {case left,body,right}
 extension Todo {
     func rescheduled(_ edge:GanttEdge,_ days:Int)->Todo? {
-        guard days != 0,completed==nil,termID==nil,let plan=GanttPlan(self),let due else{return nil}
+        guard days != 0,isPending,termID==nil,let plan=GanttPlan(self),let due else{return nil}
         var t=self
         switch edge {
         case .body:t.shiftPlan(days)
@@ -109,8 +109,8 @@ struct GanttGrid {
         plans=Dictionary(base.map{($0.id,$0)},uniquingKeysWith:{a,_ in a})
         planned=base.filter{$0.end<=day}.count
         actual=items.filter{$0.completed != nil}.count
-        late=items.filter{$0.completed==nil && ($0.finalDay ?? .distantFuture)<day}.count
-        projectLate=(g.deadline ?? .distantFuture)<day && g.stateName != "已完成" && items.contains{$0.completed==nil}
+        late=items.filter{$0.isPending && ($0.finalDay ?? .distantFuture)<day}.count
+        projectLate=(g.deadline ?? .distantFuture)<day && g.stateName != "已完成" && items.contains{$0.isPending}
         var dates=base.flatMap{[$0.start,$0.end]}
         for t in items {
             if let p=GanttPlan(t){dates += [p.start,p.end]}
@@ -140,7 +140,7 @@ extension GanttGrid {
     func risk(_ row:Todo)->String?{
         guard let plan=GanttPlan(row) else{return nil}
         if let limit=goal.deadline,plan.end>Civil.cal.startOfDay(for:limit) {return "超出项目期限"}
-        if let id=row.predecessor,let previous=tasks[id],previous.completed==nil,
+        if let id=row.predecessor,let previous=tasks[id],previous.isPending,
            let due=previous.finalDay,due>plan.start {return "前置任务尚未结束"}
         if plan.end<today {return "早于今天"}
         return nil

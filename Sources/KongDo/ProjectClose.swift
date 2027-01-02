@@ -4,8 +4,8 @@ extension Archive {
     func projectReport(_ g:LongGoal,now:Date)->String {
         let review=ProjectReview(g,self,.month,now:now)
         let tasks=g.tasks(items)
-        let pending=tasks.filter{$0.completed==nil}
-        let done=tasks.count-pending.count
+        let pending=tasks.filter{$0.isPending}
+        let done=tasks.filter{$0.completed != nil}.count
         let outputs=records.filter{$0.link==g.id}
         let total=resourcesFor(g.id).count+tasks.reduce(0){$0+$1.materials.count}
         let stage=Dictionary(uniqueKeysWithValues:g.phases.map{($0.id,g.phaseName($0))})

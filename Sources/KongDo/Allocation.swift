@@ -20,7 +20,7 @@ extension Todo {
     var work:[WorkBlock]{blocks ?? []}
     var planned:Int {work.reduce(0){$0+$1.minutes}}
     var estimateMinutes:Int {estimate ?? 60}
-    var schedulable:Bool {!trashed && completed==nil && termID==nil && !timed}
+    var schedulable:Bool {!trashed && isPending && termID==nil && !timed}
     var openMinutes:Int {max(0,estimateMinutes-planned)}
     func replaceable(_ block:WorkBlock,now:Date)->Bool {
         !block.done && !block.locked && (block.end<=now || block.start>now)
@@ -29,7 +29,7 @@ extension Todo {
 extension Archive {
     var calendarRows:[Todo]{
         var result=[Todo]()
-        for t in items where !t.trashed && t.completed==nil {
+        for t in items where !t.trashed && t.isPending {
             if t.due != nil {result.append(t)}
             for block in t.work {result.append(block.display(t))}
         }
@@ -51,7 +51,7 @@ extension Archive {
         return nil
     }
     mutating func moveBlock(_ id:UUID,to date:Date,minutes:Int?=nil,copy:Bool=false)->Bool {
-        guard let (i,j)=blockIndex(id),!items[i].trashed,items[i].completed==nil else{return false}
+        guard let (i,j)=blockIndex(id),!items[i].trashed,items[i].isPending else{return false}
         var b=items[i].work[j]
         guard copy || (!b.locked && !b.done) else{return false}
         b.start=date
@@ -97,8 +97,8 @@ struct Allocation {
         let gap=Double(rules.gap)*60
         var occupied=[DateInterval]()
         let jobs=items.filter{$0.schedulable && chosen.contains($0.id)}.sorted(by:Self.ordered)
-        let pending=Set(items.filter{!$0.trashed && $0.completed==nil}.map(\.id))
-        for task in items where !task.trashed && task.completed==nil {
+        let pending=Set(items.filter{!$0.trashed && $0.isPending}.map(\.id))
+        for task in items where !task.trashed && task.isPending {
             if task.timed,let start=task.blockStart,let end=task.due, start<horizon && end>=first {
                 occupied.append(DateInterval(start:start,end:end))
             }

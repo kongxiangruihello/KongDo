@@ -85,7 +85,7 @@ struct Planner:View {
         }
         guard let i=archive.items.firstIndex(where:{$0.id==id}) else{return false}
         let t=archive.items[i]
-        guard !t.trashed,t.completed==nil else{return false}
+        guard !t.trashed,t.isPending else{return false}
         if (add || duplicate) && t.termID==nil {
             let start=date.addingTimeInterval(Double(offset ?? 540)*60)
             let b=WorkBlock(start:start,minutes:t.timed ? min(1440,t.minutes):min(60,max(1,t.openMinutes==0 ? t.estimateMinutes:t.openMinutes)))
@@ -414,7 +414,7 @@ struct PlanForm:View {
             Text(original==nil ? "新建日程":"快速编辑日程").font(.title2.bold())
             TextField("任务名称",text:$item.title)
             ScheduleButton(item:$item)
-            if item.timed && store.data.items.contains(where:{$0.id != item.id && !$0.trashed && $0.completed==nil && item.overlaps($0)}){
+            if item.timed && store.data.items.contains(where:{$0.id != item.id && !$0.trashed && $0.isPending && item.overlaps($0)}){
                 Label("与已有任务时间重叠",systemImage:"exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
             Picker("清单",selection:$item.list){

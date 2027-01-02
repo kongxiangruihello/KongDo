@@ -164,7 +164,7 @@ struct GoalDetail:View {
         }
     }
     private func overview(_ tasks:[Todo],_ groups:[UUID:[Todo]])->some View {
-        let pending=tasks.filter{$0.completed==nil}.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}
+        let pending=tasks.filter{$0.isPending}.sorted{($0.due ?? .distantFuture)<($1.due ?? .distantFuture)}
         let today=Civil.cal.startOfDay(for:Date())
         let late=pending.filter{($0.due ?? .distantFuture)<today}
         return VStack(alignment:.leading,spacing:14){

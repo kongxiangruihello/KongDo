@@ -35,6 +35,7 @@ struct Habits:View {
                                     if h.byFocus || h.countsRounds {Image(systemName:"timer").foregroundStyle(.secondary)}
                                 }.padding(12).background((selection ?? list.first?.id)==h.id ? tones[h.color].opacity(0.14):Color.clear,in:RoundedRectangle(cornerRadius:10))
                             }.buttonStyle(.plain)
+                            .contextMenu{HabitSkipActions(store:store,habit:h,day:Civil.cal.startOfDay(for:now))}
                         }
                     }.padding(.horizontal,9)
                 }

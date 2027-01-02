@@ -75,7 +75,7 @@ struct TaskAlarm {
     let current:Bool
     static func events(_ items:[Todo],quiet:Bool,now:Date=Date())->[Self] {
         var events=[Self]()
-        for item in items where !item.trashed && item.completed==nil && (item.lead != nil || item.later != nil) {
+        for item in items where !item.trashed && item.isPending && (item.lead != nil || item.later != nil) {
             if Task.isCancelled {break}
             let title=quiet ? "有一项任务提醒":item.title
             let dates=item.alarmDates()

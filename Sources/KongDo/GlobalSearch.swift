@@ -40,7 +40,7 @@ struct SearchEntry:Identifiable {
         for t in data.school.terms {add(t.id,t.name,"学期",.academic,"\(t.weeks) 周")}
         for t in data.items where !t.trashed {
             if Task.isCancelled {return []}
-            let kind=t.termID != nil ? "课程":t.completed != nil ? "已完成":t.pages != nil ? "文献":"待办"
+            let kind=t.skipped != nil ? "已跳过":t.termID != nil ? "课程":t.completed != nil ? "已完成":t.pages != nil ? "文献":"待办"
             let detail=[t.list.flatMap{names[$0]} ?? "收集箱",t.labels,t.notes,t.steps.map(\.title).joined(separator:" ")].joined(separator:" ")
             let refs=t.materials.map{$0.name+" "+$0.address}.joined(separator:" ")
             let lesson=[t.subject,t.lessonPlan?.outline ?? "",t.classInfo?.location ?? ""].joined(separator:" ")
@@ -169,6 +169,7 @@ extension Archive {
         var result=[String:Int]()
         for task in items {
             if task.trashed {result["trash",default:0]+=1;continue}
+            if task.skipped != nil {result["skipped",default:0]+=1;continue}
             if task.completed != nil {result["done",default:0]+=1;continue}
             result["all",default:0]+=1
             result[task.list?.uuidString ?? "inbox",default:0]+=1
@@ -197,6 +198,7 @@ struct FilterDays {
         today=day;tomorrow=Civil.plus(day,1);after=Civil.plus(day,2);week=Civil.plus(day,7)
     }
     func includes(_ t:Todo,_ key:String)->Bool{
+        if !t.trashed && t.skipped != nil {return key=="skipped"}
         if t.trashed || t.completed != nil {return t.trashed ? key=="trash":key=="done"}
         switch key {
         case "today":return t.due.map{$0>=today && $0<tomorrow} ?? false
@@ -211,7 +213,7 @@ extension Todo {
     func containsAll(_ terms:[String])->Bool{
         terms.allSatisfy{token in
             title.localizedStandardContains(token) || labels.localizedStandardContains(token) ||
-            notes.localizedStandardContains(token) || steps.contains{$0.title.localizedStandardContains(token)} || materials.contains{$0.name.localizedStandardContains(token) || $0.address.localizedStandardContains(token)}
+            skipped?.reason.localizedStandardContains(token)==true || notes.localizedStandardContains(token) || steps.contains{$0.title.localizedStandardContains(token)} || materials.contains{$0.name.localizedStandardContains(token) || $0.address.localizedStandardContains(token)}
         }
     }
 }
