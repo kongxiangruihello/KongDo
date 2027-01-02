@@ -5,6 +5,7 @@ struct NavigationRail:View {
     @Binding var preference:Bool
     let automatic:Bool
     private var compact:Bool {preference || automatic}
+    @Environment(\.colorScheme) private var mode
     let palette:Palette
     let reduce:Bool
     let navigate:(Module)->Void
@@ -17,15 +18,15 @@ struct NavigationRail:View {
     var body:some View {
         VStack(spacing:7){
             HStack(spacing:8){
-                Image(nsImage:NSApp.applicationIconImage).resizable().frame(width:compact ? 34:38,height:compact ? 34:38)
-                if !compact {Text("KongDo").font(.system(size:18,weight:.semibold,design:.serif))}
+                Image(systemName:palette.symbol).font(.system(size:23,weight:.regular)).foregroundStyle(palette.accent(mode))
+                if !compact {Text("KongDo").font(.system(size:20,weight:.semibold,design:.serif))}
             }.frame(height:52)
             Button(action:commands){
                 HStack(spacing:8){
                     Image(systemName:"command")
                     if !compact {Text("快速命令");Spacer();Text("⌘K").font(.caption).opacity(0.72)}
                 }.padding(.horizontal,10).frame(maxWidth:.infinity).frame(height:32)
-                    .background(.white.opacity(0.10),in:RoundedRectangle(cornerRadius:9))
+                    .background(palette.accent(mode).opacity(0.065),in:RoundedRectangle(cornerRadius:9))
             }.keyboardShortcut("k",modifiers:.command).help("快速命令 · ⌘K")
             ScrollViewReader{proxy in
                 ScrollView(.vertical,showsIndicators:false){
@@ -56,8 +57,9 @@ struct NavigationRail:View {
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).help("窗口较窄，已自动精简导航。放宽窗口即可恢复。")
             } else if compact {collapse.frame(height:30)}
         }.padding(.horizontal,compact ? 7:11).padding(.vertical,10).frame(width:compact ? 58:168)
-            .foregroundStyle(.white).buttonStyle(.plain)
-            .background(LinearGradient(colors:[palette.tint.opacity(0.42),Color.clear],startPoint:.topLeading,endPoint:.bottomTrailing)).background(Color(red:0.05,green:0.12,blue:0.16))
+            .foregroundStyle(palette.title(mode)).buttonStyle(.plain)
+            .background(palette.rail(mode))
+            .overlay(alignment:.trailing){Rectangle().fill(palette.accent(mode).opacity(0.12)).frame(width:1)}
             .sheet(isPresented:$customize){RailLayout(order:$order,hidden:$hidden)}
     }
     private var collapse:some View {
@@ -75,14 +77,14 @@ struct NavigationRail:View {
                     Text("⌘"+String(m.shortcut).uppercased()).font(.system(size:10)).opacity(hover==m ? 0.95:0.52)
                 }
             }.padding(.horizontal,compact ? 0:10).frame(maxWidth:.infinity).frame(height:39)
-                .foregroundStyle(.white.opacity(active ? 1:0.84))
-                .background(active ? palette.tint.opacity(0.62):hover==m ? Color.white.opacity(0.12):.clear,in:RoundedRectangle(cornerRadius:9))
-                .overlay(alignment:.leading){if active {Capsule().fill(Color(red:0.98,green:0.79,blue:0.48)).frame(width:3,height:18)}}
+                .foregroundStyle(active ? palette.accent(mode):palette.title(mode).opacity(0.92))
+                .background(active ? palette.accent(mode).opacity(0.15):hover==m ? palette.accent(mode).opacity(0.075):.clear,in:RoundedRectangle(cornerRadius:9))
+                .overlay(alignment:.leading){if active {Capsule().fill(palette.accent(mode)).frame(width:3,height:18)}}
                 .contentShape(Rectangle())
         }.help(m.rawValue+" · ⌘"+String(m.shortcut).uppercased()+" · 拖动到目标上方排序").accessibilityLabel(m.rawValue)
             .draggable("kongdo.module."+m.rawValue){Label(m.rawValue,systemImage:m.symbol).padding(10)}
             .overlay(alignment:.top){
-                if destination==m {Capsule().fill(.white).frame(height:2).allowsHitTesting(false)}
+                if destination==m {Capsule().fill(palette.accent(mode)).frame(height:2).allowsHitTesting(false)}
             }
             .dropDestination(for:String.self){values,_ in
                 let prefix="kongdo.module."

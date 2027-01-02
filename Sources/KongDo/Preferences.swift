@@ -1,16 +1,5 @@
 import SwiftUI
 
-enum Palette:String,CaseIterable {
-    case jade="松石",ink="靛青",berry="梅紫",amber="赤陶"
-    var tint:Color {
-        switch self {
-        case .jade:return Color(red:0.02,green:0.48,blue:0.45)
-        case .ink:return Color(red:0.2,green:0.34,blue:0.62)
-        case .berry:return Color(red:0.52,green:0.28,blue:0.49)
-        case .amber:return Color(red:0.65,green:0.31,blue:0.17)
-        }
-    }
-}
 struct Preferences:View {
     @ObservedObject var store:Store
     @ObservedObject var alerts=Alerts.shared
@@ -39,9 +28,10 @@ struct Preferences:View {
                         Text("浅色").tag(1)
                         Text("深色").tag(2)
                     }.pickerStyle(.segmented)
-                    Picker("主题色",selection:$palette){
-                        ForEach(Palette.allCases,id:\.self){p in Text(p.rawValue).tag(p)}
-                    }.pickerStyle(.segmented)
+                    VStack(alignment:.leading,spacing:5){
+                        Text("工作区主题")
+                        ThemeOptions(palette:$palette)
+                    }
                     Toggle("精简导航栏",isOn:$compact)
                     Toggle("紧凑任务行",isOn:$dense)
                     Toggle("清单优先显示高优先级任务",isOn:$sort)
@@ -84,7 +74,7 @@ struct Preferences:View {
                     Button("检查更新…"){AppUpdateWindow.shared.show()}
                 }
             }.tabItem{Label("数据与更新",systemImage:"externaldrive")}
-        }.formStyle(.grouped).padding().frame(width:550,height:500).tint(palette.tint)
+        }.formStyle(.grouped).padding().frame(width:570,height:570).tint(palette.tint).environment(\.deskTheme,palette).preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onChange(of:hour){store.refreshNotifications()}
         .onChange(of:quiet){store.refreshNotifications()}

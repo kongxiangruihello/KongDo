@@ -1,5 +1,5 @@
 set -euo pipefail
-version=6.1.0
+version=6.2.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -27,6 +27,10 @@ for cpu in arm64 x86_64; do
 done
 [[ ${1:-all} == all || $1 == package ]] || exit 0
 mkdir -p "$app/Contents/Helpers"
+for art in Celadon Oxford Ginkgo; do
+  cp "Artwork/$art.jpg" "$app/Contents/Resources/$art.jpg"
+  cmp "Artwork/$art.jpg" "$app/Contents/Resources/$art.jpg"
+done
 helper="$app/Contents/Helpers/KongDoUpdater"
 lipo -create helper-arm64 helper-x86_64 -output "$helper"
 lipo "$helper" -verify_arch arm64 x86_64
@@ -45,7 +49,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>610</string>
+<key>CFBundleVersion</key><string>620</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>读取所选日期范围的日程供您预览并导入 KongDo。</string>
@@ -123,8 +127,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v6.0.1/KongDo-6.0.1.dmg -o "$qa/previous.dmg"
-echo "d45c48c0cf61d3eb19d1fb098d7df07accb046950d49bd9757c66ec96268bb3f  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v6.1.0/KongDo-6.1.0.dmg -o "$qa/previous.dmg"
+echo "bd1f5b3db0aa4b3246cb96c82b537d06c891571bcf2b21bcc8bb90a9c717129d  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -151,7 +155,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='6.0.1'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='6.1.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY

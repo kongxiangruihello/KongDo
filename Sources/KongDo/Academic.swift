@@ -163,7 +163,7 @@ struct SemesterPage:View {
     private func lesson(_ task:Todo,_ term:Term,_ suspended:Bool)->some View {
         let n=task.blockStart.map{term.number($0)} ?? -1
         return HStack(spacing:16){
-            Text((1...term.weeks).contains(n) ? "第 \(n) 周":"学期外").foregroundStyle(.teal).frame(width:70)
+            Text((1...term.weeks).contains(n) ? "第 \(n) 周":"学期外").foregroundStyle(Color.accentColor).frame(width:70)
             VStack(alignment:.leading,spacing:4){
                 if let v=store.data.school.breaks.first(where:{$0.containsClass(task)}){Text(v.season.rawValue+"期间").foregroundStyle(v.season.color).font(.caption)}
                 Text(task.title).font(.headline).strikethrough(task.completed != nil)

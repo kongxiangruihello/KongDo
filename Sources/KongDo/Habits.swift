@@ -45,7 +45,7 @@ struct Habits:View {
                 HabitPage(store:store,stats:HabitStats(h,store.book.history,now:now),edit:{edit=h}).id(h.id)
             } else {
                 VStack(spacing:18){
-                    Image(systemName:"leaf").font(.system(size:58,weight:.light)).foregroundStyle(.teal)
+                    Image(systemName:"leaf").font(.system(size:58,weight:.light)).foregroundStyle(Color.accentColor)
                     Text(archived ? "还没有归档的习惯":"从一个小目标开始").font(.title.bold())
                     if !archived {
                         Text("每天阅读 30 分钟，或每周游泳 2 次").foregroundStyle(.secondary)
@@ -90,7 +90,7 @@ struct HabitEditor:View {
                         ForEach(1...7,id:\.self){d in
                             Button(Habit.labels[d-1]){
                                 if habit.weekdays.contains(d) {habit.weekdays.remove(d)} else {habit.weekdays.insert(d)}
-                            }.buttonStyle(.borderedProminent).tint(habit.weekdays.contains(d) ? Color.teal:.gray)
+                            }.buttonStyle(.borderedProminent).tint(habit.weekdays.contains(d) ? Color.accentColor:.gray)
                         }
                     }
                 }

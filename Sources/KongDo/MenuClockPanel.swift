@@ -10,7 +10,8 @@ struct MenuClockPanel:View {
     @State private var showDays=false
     @State private var date=Date()
     @State private var filter="today"
-    private let blue=Color(red:0.29,green:0.45,blue:0.98)
+    @AppStorage("palette") private var palette=Palette.jade
+    private var blue:Color {palette.tint}
     var body:some View {
         VStack(spacing:0){
             if let d=store.data.pinned,!showDays {DayRibbon(entry:d,compact:true){showDays=true}}
@@ -38,6 +39,7 @@ struct MenuClockPanel:View {
         }.frame(width:312,height:554)
         .background(Color(nsColor:.textBackgroundColor))
         .tint(blue)
+        .environment(\.deskTheme,palette)
         .preferredColorScheme(appearance==0 ? nil:appearance==1 ? .light:.dark)
         .onAppear{tab=2;date=Date();store.installClock()}
         .onDisappear{tab=2;showDays=false}

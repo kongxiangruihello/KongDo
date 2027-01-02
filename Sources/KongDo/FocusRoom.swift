@@ -23,7 +23,9 @@ struct FocusRoom:View {
     var current:ClockKind {run?.kind ?? kind}
     var habitLinks:[Habit]{(store.data.habits ?? []).filter{$0.byFocus && !$0.archived && $0.scheduled(Date())}}
     var tasks:[Todo]{store.data.items.filter{!$0.trashed && $0.completed==nil}}
-    var color:Color {immersive ? Color(red:0.82,green:0.76,blue:0.59):current.rest ? .indigo:Color(red:0.29,green:0.45,blue:0.98)}
+    @Environment(\.deskTheme) private var theme
+    @Environment(\.colorScheme) private var scheme
+    var color:Color {immersive ? theme.accent(.dark):current.rest ? .indigo:theme.accent(scheme)}
     var length:Binding<Int>{
         switch current {
         case .tomato:return $work
@@ -222,7 +224,7 @@ struct FocusRoom:View {
                 Spacer(minLength:22)
             }.frame(maxWidth:.infinity,maxHeight:.infinity)
         }.background{
-            if immersive {MountainScroll(tint:Color(red:0.055,green:0.18,blue:0.23)).overlay(Color.black.opacity(0.48)).ignoresSafeArea()}
+            if immersive {theme.rail(.dark).overlay(alignment:.bottomTrailing){ThemeArt(palette:theme).opacity(0.13)}.ignoresSafeArea()}
             else {Color(nsColor:.textBackgroundColor)}
         }.onAppear{day=Date()}
         .onReceive(NotificationCenter.default.publisher(for:.NSCalendarDayChanged)){_ in day=Date()}

@@ -98,14 +98,14 @@ struct PortfolioPage:View {
                             Text(k.rawValue).font(.callout)
                             Text(goal>0 ? "\(n) / \(goal)":"\(n) 项").font(.folio(22))
                             if goal>0 {
-                                ProgressView(value:Double(min(n,goal)),total:Double(goal)).tint(.white)
+                                ProgressView(value:Double(min(n,goal)),total:Double(goal)).tint(palette.tint)
                                 Text(String(n*100/goal)+"% · "+(n>=goal ? "已达标":"还差 \(goal-n) 项")).font(.caption)
                             } else if mode==1 {Text("未设目标").font(.caption)}
                         }.frame(maxWidth:.infinity,alignment:.leading)
                     }
                 }
-            }.padding(20).foregroundStyle(.white).frame(maxWidth:.infinity,alignment:.leading)
-                .background(MountainScroll(tint:palette.tint)).clipShape(RoundedRectangle(cornerRadius:12))
+            }.padding(20).foregroundStyle(.primary).frame(maxWidth:.infinity,alignment:.leading)
+                .background(ThemeWash(palette:palette)).clipShape(RoundedRectangle(cornerRadius:12))
             if report.load.total.sessions>0 {
                 Label(report.load.total.line(report.load.unit)+" · 每学时 "+String(report.load.unit)+" 分钟",systemImage:"graduationcap")
             }

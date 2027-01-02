@@ -73,6 +73,7 @@ struct Workspace:View {
         .font(.system(size:14))
         .controlSize(.regular)
         .buttonBorderShape(.roundedRectangle(radius:8))
+        .environment(\.deskTheme,palette)
         .accentColor(palette.tint)
         .tint(palette.tint)
         .preferredColorScheme(store.immersive ? .dark:appearance==0 ? nil:appearance==1 ? .light:.dark)

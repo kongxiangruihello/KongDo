@@ -6,6 +6,9 @@ import SwiftUI
     @AppStorage("compactRail") private var compactRail=false
     @AppStorage("appearance") var appearance=0
     init(){
+        if UserDefaults.standard.string(forKey:"palette")=="梅紫" {
+            UserDefaults.standard.set(Palette.jade.rawValue,forKey:"palette")
+        }
         if CommandLine.arguments.contains("--panel-check"){
             do {try menuPanelChecks();exit(0)} catch {print(error);exit(1)}
         }

@@ -151,6 +151,14 @@ struct DeskLayoutEditor:View {
 }
 
 @MainActor func deskRenderChecks(_ scheme:ColorScheme){
+    for theme in Palette.allCases {
+        guard let url=Bundle.main.url(forResource:theme.asset,withExtension:"jpg"),
+              let image=NSImage(contentsOf:url),image.isValid,image.size.width>0 else{fatalError("Missing theme illustration")}
+        print("Theme artwork verified: \(theme.name) \(scheme)")
+        checkTheme(theme,scheme)
+    }
+}
+@MainActor private func checkTheme(_ theme:Palette,_ scheme:ColorScheme){
     let today=Date()
     let sample=Todo(title:"备课",completed:today)
     autoreleasepool {
@@ -172,7 +180,7 @@ struct DeskLayoutEditor:View {
                 }.studyHeader()
                 grid.line(480)
                 ProjectTile(row:summary,folder:"科研",compact:true,open:{_ in},pin:{})
-            }.environment(\.colorScheme,scheme).environment(\.narrowDesk,layout.narrow)
+            }.environment(\.colorScheme,scheme).environment(\.narrowDesk,layout.narrow).environment(\.deskTheme,theme)
             let probe=ImageRenderer(content:strip)
             probe.proposedSize=ProposedViewSize(width:available,height:nil)
             var measured=CGSize.zero
@@ -192,7 +200,7 @@ struct DeskLayoutEditor:View {
             }
             ProjectTile(row:summary,folder:"科研",compact:true,open:{_ in},pin:{}).frame(width:745)
             ProjectTile(row:summary,folder:"科研",compact:false,open:{_ in},pin:{}).frame(width:330)
-            DeskMasthead(date:today,season:"春季学期",completed:3,total:7,tint:Palette.jade.tint,highlight:"09:00  ·  中国近现代思想史专题研究")
+            DeskMasthead(date:today,season:"春季学期",completed:3,total:7,palette:theme,highlight:"09:00  ·  中国近现代思想史专题研究")
             HStack(spacing:44){
                 PomodoroDial(remaining:3600,ratio:0,size:300,color:.blue,paused:false)
                 PomodoroDial(remaining:1800,ratio:0.5,size:300,color:.blue,paused:true)
@@ -201,7 +209,7 @@ struct DeskLayoutEditor:View {
                 CompletionMap(items:[sample],now:today,open:{_ in})
                 TimeBalance(archive:Archive(items:[sample]),now:today)
             }
-        }.frame(width:940).background(StudyPaper()).environment(\.colorScheme,scheme)
+        }.frame(width:940).background(StudyPaper()).environment(\.deskTheme,theme).environment(\.colorScheme,scheme)
         let renderer=ImageRenderer(content:view)
         var rendered=false
         renderer.render{size,draw in

@@ -264,13 +264,13 @@ struct GoalCenter:View {
                         Text(key).font(.caption).lineLimit(1)
                         Text("\(rows.filter{matches($0,key)}.count)").font(.title2.bold()).monospacedDigit()
                     }.frame(maxWidth:.infinity).padding(.vertical,10)
-                    .background(filter==key ? Color.teal.opacity(0.15):Color.clear,in:RoundedRectangle(cornerRadius:10))
+                    .background(filter==key ? Color.accentColor.opacity(0.15):Color.clear,in:RoundedRectangle(cornerRadius:10))
                 }.buttonStyle(.plain)
             }
             Divider().frame(height:43)
             VStack(spacing:5){
                 Text("任务进度").font(.caption)
-                Text(total==0 ? "—":"\(100*done/total)%").font(.title2.bold()).foregroundStyle(.teal)
+                Text(total==0 ? "—":"\(100*done/total)%").font(.title2.bold()).foregroundStyle(Color.accentColor)
             }.frame(maxWidth:.infinity).help("当前范围内未归档项目共完成 \(done) / \(total) 项任务")
         }.padding(8).studySurface()
         .overlay(alignment:.bottom){
@@ -286,7 +286,7 @@ struct GoalCenter:View {
                 ForEach(["全部项目","需关注","计划中","已暂停","已归档"],id:\.self){key in
                     Button{filter=key}label:{
                         HStack{Text(key);Spacer();Text("\(all.filter{matches($0,key)}.count)")}
-                            .padding(7).background(filter==key ? Color.teal.opacity(0.15):.clear,in:RoundedRectangle(cornerRadius:7))
+                            .padding(7).background(filter==key ? Color.accentColor.opacity(0.15):.clear,in:RoundedRectangle(cornerRadius:7))
                     }.buttonStyle(.plain)
                 }
                 Toggle("仅科研项目",isOn:$research).toggleStyle(.switch)
@@ -314,7 +314,7 @@ struct GoalCenter:View {
         Button{folder=key}label:{
             Label(name,systemImage:folder==key ? "folder.fill":"folder")
                 .lineLimit(1).frame(maxWidth:.infinity,alignment:.leading).padding(6)
-                .foregroundStyle(folder==key ? Color.teal:Color.primary).contentShape(Rectangle())
+                .foregroundStyle(folder==key ? Color.accentColor:Color.primary).contentShape(Rectangle())
         }.buttonStyle(.plain).help(name)
     }
     @ViewBuilder private func entry(_ row:ProjectSummary,_ ids:[UUID])->some View {

@@ -114,8 +114,8 @@ private struct JournalLeaf:View {
                 VStack(alignment:.leading,spacing:8){
                     Text(date.formatted(.dateTime.year().month().day().weekday(.wide))).font(.folio(25))
                     Text(day.totals).monospacedDigit()
-                }.foregroundStyle(.white).padding(20).frame(maxWidth:.infinity,alignment:.leading)
-                    .background(MountainScroll(tint:palette.tint)).clipShape(RoundedRectangle(cornerRadius:12))
+                }.padding(20).foregroundStyle(.primary).frame(maxWidth:.infinity,alignment:.leading)
+                    .background(ThemeWash(palette:palette)).clipShape(RoundedRectangle(cornerRadius:12))
                 HStack{
                     Text("随写随存").foregroundStyle(.secondary)
                     Spacer()
