@@ -114,20 +114,31 @@ struct HabitPage:View {
         let count=stats.count(d)
         let valid=h.scheduled(d) && d<=stats.today
         let record=h.skips?[Habit.key(d)]
-        let fill=record != nil ? Color.orange.opacity(0.3):count>0 ? color.opacity(0.22+0.78*min(1,Double(count)/Double(h.target))):Color.secondary.opacity(valid ? 0.12:0.04)
-        return RoundedRectangle(cornerRadius:small ? 2:6).fill(visible ? fill:.clear)
-            .frame(height:small ? 13:29)
-            .overlay{
-                if visible && !small {
-                    Text(String(c.component(.day,from:d))).font(.callout).foregroundStyle(valid ? Color.primary:.secondary)
-                }
-            }
-            .overlay{if visible && date==d {RoundedRectangle(cornerRadius:small ? 2:6).stroke(color,lineWidth:2)}}
+        let detail:String=record?.label ?? (String(count)+" "+h.unit)
+        let hint:String=d.formatted(date:.abbreviated,time:.omitted)+" · "+detail
+        let tile=dayTile(d,small,valid,count,record != nil)
+        return tile.opacity(visible ? 1:0)
             .onTapGesture{if visible && d<=stats.today {chosen=d}}
             .contextMenu{
                 if visible && valid {HabitSkipActions(store:store,habit:h,day:d)}
             }
-            .help(d.formatted(date:.abbreviated,time:.omitted)+" · "+(record?.label ?? ("\(count) "+h.unit)))
+            .help(hint)
+    }
+    private func dayTile(_ d:Date,_ small:Bool,_ valid:Bool,_ count:Int,_ skipped:Bool)->some View {
+        let fill:Color
+        if skipped {fill=Color.orange.opacity(0.3)}
+        else if count>0 {
+            let progress=min(1.0,Double(count)/Double(h.target))
+            fill=color.opacity(0.22+0.78*progress)
+        } else {fill=Color.secondary.opacity(valid ? 0.12:0.04)}
+        let shape=RoundedRectangle(cornerRadius:small ? 2:6)
+        let ink:Color=valid ? Color.primary:Color.secondary
+        let number=String(c.component(.day,from:d))
+        return ZStack {
+            shape.fill(fill)
+            if !small {Text(number).font(.callout).foregroundStyle(ink)}
+            if date==d {shape.stroke(color,lineWidth:2)}
+        }.frame(height:small ? 13:29)
     }
     private var monthMap:some View {
         let first=c.dateInterval(of:.month,for:date)!.start
