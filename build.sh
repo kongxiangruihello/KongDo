@@ -130,6 +130,12 @@ hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
 hdiutil detach "$qa/mount"
 swiftc -parse-as-library Sources/KongDoUpdateKit/UpdateInstallCore.swift Sources/KongDo/AppUpdate.swift Sources/KongDo/AppUpdateInstaller.swift UpgradeCheck.swift -o "$qa/check"
+# The virtual Intel host cannot accelerate the home Canvas. Launch into the
+# real data center. Only change preferences on disposable hosted CI machines.
+if [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  defaults write com.kongoffice.KongDo landing -string "数据"
+  defaults read com.kongoffice.KongDo landing
+fi
 "$qa/check" "$qa" "$version"
 result="$qa/Updates/last-install.json"
 for i in {1..100}; do
@@ -137,6 +143,9 @@ for i in {1..100}; do
   sleep 1
 done
 cat "$result"
+if grep -q rolledBack "$result"; then
+  find "$HOME/Library/Logs/DiagnosticReports" -name 'KongDo*.ips' -exec head -c 12000 {} \; || true
+fi
 python3 - "$result" "$version" <<'PY'
 import sys,json
 from pathlib import Path
