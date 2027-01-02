@@ -147,6 +147,13 @@ struct MenuClockPanel:View {
     store.snapshot.putNote(sample)
     let leaf=NSHostingView(rootView:MarkdownLeaf(store:store,note:sample,visit:{_ in}).frame(width:720,height:540))
     precondition(leaf.fittingSize.width>=520)
+    for width:CGFloat in [234,260,335] {
+        let browser=NoteBrowser(store:store,scope:.constant(NoteScope()),selected:.constant(sample.id),list:[sample],create:{},load:{},trash:{},remove:{_ in})
+        let host=NSHostingView(rootView:browser.frame(width:width,height:580))
+        let measured=host.fittingSize
+        precondition(measured.width==width && measured.height==580)
+    }
+    print("Note browser host passed: 234, 260 and 335 points")
     let editor=LiveMarkdownEditor(text:.constant(sample.source),live:true,cursor:NoteCursor())
     let view=NSTextView(frame:NSRect(x:0,y:0,width:500,height:300))
     view.string=sample.source

@@ -16,26 +16,19 @@ struct NoteShelves:View {
         folded=[];select(to);return true
     }
     private func drop(_ values:[String],_ parent:String)->Bool{
-        guard let first=values.first else{return false}
+        guard values.count==1,let first=values.first else{return false}
         if first.hasPrefix("KongDoFolder:"){
             let path=String(first.dropFirst(13))
             let destination=(parent.isEmpty ? "":parent+"/")+String(path.split(separator:"/").last ?? "")
             return change(path,destination)
         }
-        guard first.hasPrefix("KongDoNote:"),let id=UUID(uuidString:String(first.dropFirst(11))),
-              var n=notes.first(where:{$0.id==id}) else{return false}
+        guard first.hasPrefix("KongDoNote:"),let id=UUID(uuidString:String(first.dropFirst(11))) else{return false}
         var db=store.data
-        n.folder=parent;db.putNote(n)
-        return store.commit(db)
+        return db.relocateNote(id,to:parent) && store.commit(db)
     }
     @Binding var folder:String
-    @Binding var stars:Bool
-    @Binding var tag:String
     @State private var folded=Set<String>()
-    let trash:()->Void
-    private func select(_ path:String,_ favorite:Bool=false){
-        folder=path;stars=favorite;tag=""
-    }
+    private func select(_ path:String){folder=path}
     private func row(_ name:String,_ icon:String,_ count:Int,_ active:Bool,action:@escaping()->Void)->some View{
         Button(action:action){
             HStack{
@@ -68,29 +61,27 @@ struct NoteShelves:View {
     }
     var body:some View {
         let counts=notes.reduce(into:Dictionary(uniqueKeysWithValues:store.data.directoryPaths.map{($0,0)})){map,note in for key in note.parents {map[key,default:0]+=1}}
-        VStack(alignment:.leading,spacing:8){
-            Text("笔记本").font(.folio(20)).padding(.horizontal,6)
-            row("全部笔记","books.vertical",notes.count,folder.isEmpty && !stars){select("")}
-                .deskDrop(.accentColor){values,_ in drop(values,"")}
-            row("我的收藏","star",notes.filter{$0.favorite==true}.count,stars){select("",true)}
-            Divider()
+        VStack(alignment:.leading,spacing:4){
             HStack{
-                Text("文件夹").font(.caption.bold()).foregroundStyle(.secondary)
-                Spacer()
-                Button{prompt("",false)}label:{Image(systemName:"folder.badge.plus")}.buttonStyle(.plain).help("新建文件夹")
+                row("全部文件夹","tray",notes.count,folder.isEmpty){select("")}
+                    .deskDrop(.accentColor){values,_ in drop(values,"")}
+                    .help("显示全部文件夹 · 拖到这里移出文件夹")
+                Button{prompt("",false)}label:{Image(systemName:"folder.badge.plus")}
+                    .buttonStyle(.plain).help("新建文件夹")
             }
-            ScrollView{
-                LazyVStack(alignment:.leading,spacing:1){
-                    if counts.isEmpty {Text("在「整理与关联」中输入文件夹路径，例如 教学/讲稿。").font(.caption).foregroundStyle(.secondary)}
-                    ForEach(counts.keys.sorted(),id:\.self){path in
-                        if !folded.contains(where:{path.hasPrefix($0+"/")}){branch(path,counts)}
+            if counts.isEmpty {
+                Text("点右上角新建文件夹").font(.caption).foregroundStyle(.secondary)
+            }else{
+                ScrollView{
+                    LazyVStack(alignment:.leading,spacing:1){
+                        ForEach(counts.keys.sorted(),id:\.self){path in
+                            if !folded.contains(where:{path.hasPrefix($0+"/")}){branch(path,counts)}
+                        }
                     }
                 }
             }
-            Divider()
-            Button("回收站",systemImage:"trash",action:trash).buttonStyle(.plain).padding(5)
-        }.padding(.horizontal,10).padding(.vertical,22).frame(minWidth:154,idealWidth:175,maxWidth:235)
-            .background(Color.accentColor.opacity(0.035))
+        }.padding(7).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.topLeading)
+            .background(Color.accentColor.opacity(0.045),in:RoundedRectangle(cornerRadius:9))
             .alert(old.isEmpty ? "新建文件夹":"重命名或移动",isPresented:$editing){
                 TextField("用 / 分隔层级",text:$name)
                 Button("取消",role:.cancel){}

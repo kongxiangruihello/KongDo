@@ -130,49 +130,21 @@ struct MarkdownPreview:View {
 
 struct MarkdownDesk:View {
     @ObservedObject var store:Store
-    @Environment(\.narrowDesk) private var compactDesk
     @AppStorage("noteDisplay") private var display=0
     @State private var selected:UUID?
-    @State private var query=""
-    @State private var folder=""
-    @State private var tag=""
-    @State private var stars=false
+    @State private var scope=NoteScope()
     @State private var bin=false
-    @AppStorage("noteTree") private var tree=true
+    @State private var deleting:MarkdownNote?
     private func visit(_ id:UUID){
         guard store.data.activeNotes.contains(where:{$0.id==id}) else{store.message="关联笔记已不存在";return}
-        folder="";tag="";stars=false;query="";selected=id
-    }
-    private var filters:some View {
-        let all=store.data.activeNotes
-        return HStack{
-            if !tree {Menu{
-                Button("全部文件夹"){folder=""}
-                ForEach(Set(all.flatMap(\.parents)).sorted(),id:\.self){f in Button(f){folder=f}}
-            }label:{Text(folder.isEmpty ? "文件夹":folder).lineLimit(1)}}
-            Menu{
-                Button("全部标签"){tag=""}
-                ForEach(Set(all.flatMap(\.keywords)).sorted(),id:\.self){t in Button(t){tag=t}}
-            }label:{Text(tag.isEmpty ? "标签":tag).lineLimit(1)}
-            if !tree {Button{bin=true}label:{Image(systemName:"trash")}.help("回收站")}
-            Button{stars.toggle()}label:{Image(systemName:stars ? "star.fill":"star")}.help("只看收藏")
-        }
-    }
-    @State private var deleting:MarkdownNote?
-    private var rows:[MarkdownNote]{
-        store.data.activeNotes.filter{n in
-            (!stars || n.favorite==true) && (folder.isEmpty || n.parents.contains(folder)) && (tag.isEmpty || n.keywords.contains(tag)) &&
-            (query.isEmpty || n.name.localizedStandardContains(query) || n.searchable.localizedStandardContains(query))
-        }
-            .sorted{a,b in a.pinned==b.pinned ? a.modified>b.modified:a.pinned}
+        scope=NoteScope();selected=id
     }
     private func add(_ note:MarkdownNote){
         var db=store.data
-        var note=note
+        var note=scope.prepare(note)
         note.unpack()
-        note.folder=folder;note.tags=tag;note.favorite=stars
         db.putNote(note)
-        if store.commit(db){if note.source.isEmpty {display=3};query="";selected=note.id}
+        if store.commit(db){if note.source.isEmpty {display=3};scope.query="";selected=note.id}
     }
     private func load(){
         let panel=NSOpenPanel()
@@ -182,50 +154,22 @@ struct MarkdownDesk:View {
         catch {store.message="无法读取 UTF-8 笔记 · "+error.localizedDescription}
     }
     var body:some View {
-        let list=rows
-        let active=selected.flatMap{id in store.data.activeNotes.first{$0.id==id}} ?? list.first
+        let list=scope.visible(store.data.notesList)
+        let active=selected.flatMap{id in list.first{$0.id==id}} ?? list.first
         HSplitView{
             if !store.noteRoom {
-            if tree {
-                NoteShelves(store:store,folder:$folder,stars:$stars,tag:$tag,trash:{bin=true}).frame(maxWidth:compactDesk ? 168:235)
-            }
-            VStack(alignment:.leading,spacing:12){
-                HStack{
-                    Button{tree.toggle()}label:{Image(systemName:"sidebar.left")}.buttonStyle(.plain).help("显示或隐藏文件夹 · ⌥⌘S").keyboardShortcut("s",modifiers:[.option,.command])
-                    StudyHeading("笔记","NOTES")
-                    Spacer()
-                    Button{load()}label:{Image(systemName:"square.and.arrow.down")}.help("导入 Markdown 副本")
-                    Button{add(MarkdownNote())}label:{Image(systemName:"plus")}.buttonStyle(.borderedProminent).help("新建笔记 · ⌘N").keyboardShortcut("n")
-                }
-                TextField("搜索标题、正文、标签",text:$query)
-                filters
-                HStack{
-                    Text(folder.isEmpty ? (stars ? "我的收藏":"全部笔记"):folder).lineLimit(1).truncationMode(.head)
-                    Spacer()
-                    Text("\(list.count) 篇").monospacedDigit()
-                }.font(.caption).foregroundStyle(.secondary)
-                List(list,selection:$selected){note in
-                    VStack(alignment:.leading,spacing:5){
-                        HStack{
-                            if note.favorite==true {Image(systemName:"star.fill").foregroundStyle(.orange)}
-                            if note.pinned {Image(systemName:"pin.fill").foregroundStyle(.orange)}
-                            Text(note.name).font(.headline).lineLimit(1)
-                        }
-                        Text(String(note.source.prefix(90)).replacingOccurrences(of:"!\\[[^\\]]*\\]\\(kongdo-image:[^)]+\\)",with:"〔图片〕",options:.regularExpression)).lineLimit(2).foregroundStyle(.secondary)
-                        if !note.path.isEmpty {Text(note.path).font(.caption).lineLimit(1)}
-                        Text(note.modified.formatted(date:.abbreviated,time:.shortened)).font(.caption).foregroundStyle(.secondary)
-                    }.padding(.vertical,9).tag(note.id).draggable("KongDoNote:"+note.id.uuidString)
-                    .contextMenu{
-                        Button(note.pinned ? "取消置顶":"置顶"){
-                            var copy=note;copy.pinned.toggle();store.data.putNote(copy)
-                        }
-                        Button("删除笔记",role:.destructive){deleting=note}
-                    }
-                }.scrollContentBackground(.hidden)
-            }.padding(12).frame(minWidth:236,idealWidth:252,maxWidth:compactDesk ? 258:340)
+                NoteBrowser(store:store,scope:$scope,selected:$selected,list:list,
+                            create:{add(MarkdownNote())},load:load,trash:{bin=true},remove:{deleting=$0})
             }
             if let active {
                 MarkdownLeaf(store:store,note:active,visit:visit).id(active.id)
+            } else if scope.filtered {
+                ContentUnavailableView{
+                    Label("没有符合条件的笔记",systemImage:"magnifyingglass")
+                } description:{Text("可调整左侧筛选，或在当前分类下新建笔记。")} actions:{
+                    Button("查看全部"){scope=NoteScope()}
+                    Button("新建笔记"){add(MarkdownNote())}
+                }.frame(maxWidth:.infinity,maxHeight:.infinity)
             } else {
                 ContentUnavailableView{
                     Label("暂无笔记",systemImage:"note.text")
@@ -235,10 +179,10 @@ struct MarkdownDesk:View {
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }
         }
-        .onChange(of:[query,folder,tag,String(stars)]){
+        .onChange(of:list.map(\.id),initial:true){
             if !list.contains(where:{$0.id==selected}) {selected=list.first?.id}
         }
-        .onAppear{if selected==nil {selected=list.first?.id}}
+        .onChange(of:active?.id){if active==nil {store.noteRoom=false}}
         .onChange(of:store.searchTarget,initial:true){
             if let id=store.searchTarget,store.data.activeNotes.contains(where:{$0.id==id}){visit(id);store.searchTarget=nil}
         }
@@ -378,7 +322,7 @@ struct MarkdownLeaf:View {
                 Picker("视图",selection:$mode){
                     Text("即时").tag(3)
                     Text("编辑").tag(0);Text("分栏").tag(1);Text("预览").tag(2)
-                }.labelsHidden().pickerStyle(.segmented).frame(width:230)
+                }.labelsHidden().pickerStyle(.menu).frame(width:92).help("切换即时、编辑、分栏和预览")
                 JournalExport(store:store,name:draft.name.replacingOccurrences(of:"/",with:"-"),text:draft.source,markdown:draft)
                 }
             }
@@ -432,6 +376,7 @@ struct MarkdownLeaf:View {
 }
 
 func notebookChecks()throws{
+    noteBrowserChecks()
     let body="# 第一章\n\n**写作**\n- [x] 读书\n> 引文\n~~~swift\nlet a = 1\n~~~"
     let note=MarkdownNote(title:"读书记录",source:body)
     let blocks=MarkdownBlock.parse(body)

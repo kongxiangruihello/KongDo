@@ -1,5 +1,5 @@
 set -euo pipefail
-version=6.5.0
+version=6.6.0
 app=stage/KongDo.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" AppIcon.iconset
 if [[ ${1:-all} == all || $1 == icon ]]; then
@@ -49,7 +49,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>650</string>
+<key>CFBundleVersion</key><string>660</string>
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSCalendarsFullAccessUsageDescription</key><string>读取所选日期范围的日程供您预览并导入 KongDo。</string>
@@ -127,8 +127,8 @@ echo "::notice::Testing update"
 qa="$PWD/qa"
 mkdir "$qa"
 cp "$dmg" "$qa/test.dmg"
-curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v6.4.0/KongDo-6.4.0.dmg -o "$qa/previous.dmg"
-echo "410ac8dde01150873300c42ed7bfb12a644ed5004210cc4d3ed82b9884529698  $qa/previous.dmg" | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/kongxiangruihello/KongDo/releases/download/v6.5.0/KongDo-6.5.0.dmg -o "$qa/previous.dmg"
+echo "e6d515f80740758774be47878934029bd3ff9e015439dd31e2ac474fe228849a  $qa/previous.dmg" | shasum -a 256 -c -
 mkdir "$qa/mount"
 hdiutil attach -readonly -nobrowse -mountpoint "$qa/mount" "$qa/previous.dmg"
 ditto "$qa/mount/KongDo.app" "$qa/KongDo.app"
@@ -155,7 +155,7 @@ import sys,json
 from pathlib import Path
 from urllib.parse import urlsplit,unquote
 r=json.load(open(sys.argv[1]))
-assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='6.4.0'
+assert r['status']=='installed' and r['version']==sys.argv[2] and r['previousVersion']=='6.5.0'
 assert Path(unquote(urlsplit(r['backup']).path)).is_dir()
 print('Isolated DMG upgrade, helper relaunch and retained backup verified')
 PY
